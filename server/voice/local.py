@@ -1,0 +1,134 @@
+"""Offline speech on the laptop: faster-whisper hears, Phonon speaks. Models load on first use."""
+
+import json
+import logging
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Iterable
+from pathlib import Path
+from typing import Protocol
+
+import ptts
+from faster_whisper import WhisperModel
+
+from server.settings import ROOT
+from server.voice.base import Transcript, VoiceError, check_suffix, wav_bytes
+
+log = logging.getLogger(__name__)
+
+GLOSSARY = ROOT / "server" / "glossary.json"
+VOICE_CATALOG = ROOT / "models" / "hf" / "phonon-voices" / "voices.jsonl"
+LANGUAGE = "en"
+WHISPER_DEVICE = "cpu"
+# Whisper keeps only the last 223 prompt tokens; twelve terms with their expansions are about 95.
+PROMPT_TERMS = 12
+PHONON_QUANT = "q8_0"
+PHONON_COMMAND = "ptts"
+MS_PER_S = 1000
+
+
+class Segment(Protocol):
+    @property
+    def text(self) -> str: ...
+
+
+class Whisper(Protocol):
+    def transcribe(self, audio: str, *, language: str,
+                   initial_prompt: str) -> tuple[Iterable[Segment], object]: ...
+
+
+def hotword_prompt(glossary: Path = GLOSSARY, terms: int = PROMPT_TERMS) -> str:
+    entries = json.loads(glossary.read_text())[:terms]
+    hints = ", ".join(f"{e['term']} ({e['definition'].split(':')[0]})" for e in entries)
+    return f"Drilling report: {hints}."
+
+
+class WhisperSTT:
+    def __init__(self, load: Callable[[], Whisper], prompt: str) -> None:
+        self._load = load
+        self._prompt = prompt
+        self._model: Whisper | None = None
+        self._lock = threading.Lock()
+
+    @classmethod
+    def from_settings(cls, model: str, compute_type: str) -> "WhisperSTT":
+        return cls(lambda: WhisperModel(model, device=WHISPER_DEVICE, compute_type=compute_type),
+                   hotword_prompt())
+
+    def _whisper(self) -> Whisper:
+        with self._lock:
+            if self._model is None:
+                self._model = self._load()
+            return self._model
+
+    def transcribe(self, audio: bytes, suffix: str) -> Transcript:
+        check_suffix(suffix)
+        model = self._whisper()
+        start = time.perf_counter()
+        with tempfile.NamedTemporaryFile(suffix=suffix) as file:
+            file.write(audio)
+            file.flush()
+            try:
+                segments, _ = model.transcribe(file.name, language=LANGUAGE,
+                                               initial_prompt=self._prompt)
+                text = " ".join(segment.text.strip() for segment in segments).strip()
+            except (OSError, ValueError, RuntimeError) as err:
+                raise VoiceError(
+                    f"could not transcribe {len(audio)} bytes of {suffix} audio: {err}") from err
+        return Transcript(text, (time.perf_counter() - start) * MS_PER_S)
+
+
+class PhononTTS:
+    def __init__(self, voice: str, catalog: Path, timeout_s: float) -> None:
+        self._voice = voice
+        self._catalog = catalog
+        self._timeout_s = timeout_s
+        self._speaker: Callable[[str], bytes] | None = None
+        self._lock = threading.Lock()
+
+    def speak(self, text: str) -> bytes:
+        with self._lock:
+            if self._speaker is None:
+                self._speaker = self._load()
+            speaker = self._speaker
+        return speaker(text)
+
+    def _load(self) -> Callable[[str], bytes]:
+        try:
+            tts = ptts.TTS(lang=LANGUAGE, quant=PHONON_QUANT, voice=self._voice,
+                           voice_catalog=self._catalog)
+        except Exception as err:
+            command = shutil.which(PHONON_COMMAND)
+            if command is None:
+                raise VoiceError(f"Phonon could not load and {PHONON_COMMAND!r} is not on PATH: "
+                                 f"{err}") from err
+            log.warning("Phonon could not load in process, using %s: %s", command, err,
+                        extra={"command": command, "reason": str(err)})
+            return lambda text: self._speak_with_command(command, text)
+        # ptts does not document whether one model may synthesize on two threads at once.
+        synth_lock = threading.Lock()
+
+        def speak(text: str) -> bytes:
+            with synth_lock:
+                samples = tts.synth(text)
+            return wav_bytes(samples, tts.sample_rate)
+
+        return speak
+
+    def _speak_with_command(self, command: str, text: str) -> bytes:
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "speech.wav"
+            try:
+                subprocess.run(
+                    [command, "--lang", LANGUAGE, "--quant", PHONON_QUANT, "--voice", self._voice,
+                     "--voice-catalog", str(self._catalog), "-o", str(output), "--", text],
+                    check=True, capture_output=True, text=True, timeout=self._timeout_s)
+            except subprocess.CalledProcessError as err:
+                raise VoiceError(f"{command} exited with {err.returncode}: "
+                                 f"{err.stderr.strip()}") from err
+            except subprocess.TimeoutExpired as err:
+                raise VoiceError(f"{command} took longer than {self._timeout_s} s") from err
+            return output.read_bytes()
