@@ -35,6 +35,17 @@
 
   <main>
     <section id="panel-log" class="panel" role="tabpanel" aria-labelledby="tab-log">
+      <div class="switch">
+        <input id="log-ondevice" type="checkbox" role="switch"
+               aria-describedby="log-ondevice-hint log-ondevice-status">
+        <label for="log-ondevice">On this phone</label>
+      </div>
+      <p id="log-ondevice-hint" class="hint">
+        Flags problems with a model stored on this phone. The first download needs the laptop;
+        after that it works offline.
+      </p>
+      <progress id="log-ondevice-progress" max="1" value="0" hidden></progress>
+      <p id="log-ondevice-status" class="message" aria-live="polite"></p>
       <label for="log-wellbore">Wellbore</label>
       <select id="log-wellbore">
         <option value="">Any wellbore</option>
@@ -54,7 +65,7 @@
           <span id="log-problem"></span>
           <span id="log-ms" class="muted"></span>
         </p>
-        <h2>Similar past entries</h2>
+        <h2 id="log-similar-title">Similar past entries</h2>
         <ul id="log-similar" class="entries"></ul>
       </div>
     </section>

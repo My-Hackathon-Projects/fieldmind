@@ -1,5 +1,6 @@
 const TOKEN_KEY = "fieldmind.token";
 const SERVICE_UNAVAILABLE = 503;
+export const UNREACHABLE = 0;
 export const SERVER_DOWN_EVENT = "fieldmind:server-down";
 // Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
 const REQUEST_TIMEOUT_MS = 90000;
@@ -67,9 +68,9 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
     });
   } catch (err) {
     if (err.name === "TimeoutError") {
-      throw new ApiError(`${path} did not answer in ${REQUEST_TIMEOUT_MS / 1000} s.`, 0);
+      throw new ApiError(`${path} did not answer in ${REQUEST_TIMEOUT_MS / 1000} s.`, UNREACHABLE);
     }
-    throw new ApiError(`Cannot reach the laptop (${err.message}). Check the Wi-Fi.`, 0);
+    throw new ApiError(`Cannot reach the laptop (${err.message}). Check the Wi-Fi.`, UNREACHABLE);
   }
   if (!response.ok) {
     if (response.status === SERVICE_UNAVAILABLE) {

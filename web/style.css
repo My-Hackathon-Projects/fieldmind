@@ -181,6 +181,36 @@ textarea {
   color: #fff;
 }
 
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-height: var(--tap);
+}
+
+.switch input {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.switch label {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+progress {
+  width: 100%;
+  margin-top: var(--gap);
+  accent-color: var(--accent);
+}
+
 .message {
   min-height: 1.45em;
   margin: var(--gap) 0;

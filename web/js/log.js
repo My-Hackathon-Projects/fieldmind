@@ -1,8 +1,13 @@
-import { getJson, postJson } from "./api.js";
+import { UNREACHABLE, getJson, postJson } from "./api.js";
 import { bindDictation } from "./dictation.js";
+import { modelInput } from "./ondevice.js";
+import { initPhoneMode } from "./phonemode.js";
 import { entryItem, formatMs, problemBadge, showError, showStatus } from "./ui.js";
 
 const EARLIER_ENTRIES = 2;
+const PROBLEM_LABEL = "problem";
+const NEEDS_LAPTOP = "Activity needs the laptop";
+const ON_PHONE = "on this phone";
 const byId = (id) => document.getElementById(id);
 
 async function loadWellbores(picker, message) {
@@ -14,11 +19,41 @@ async function loadWellbores(picker, message) {
   }
 }
 
+// The activity label and similar entries need the laptop's models and store. Without the laptop
+// the phone still shows its own problem flag, so an unreachable laptop is not an error here.
+async function fromLaptop(request) {
+  if (!navigator.onLine) return null;
+  try {
+    return await postJson("/api/classify", request);
+  } catch (err) {
+    if (err.status === UNREACHABLE) return null;
+    throw err;
+  }
+}
+
+async function classifyOnPhone(classifier, request) {
+  const [phone, laptop] = await Promise.allSettled([
+    classifier.classify(modelInput(request.text, request.earlier)), fromLaptop(request)]);
+  if (phone.status === "rejected") throw phone.reason;
+  const labels = laptop.status === "fulfilled" ? laptop.value : null;
+  return {
+    result: {
+      activity: labels?.activity ?? NEEDS_LAPTOP,
+      problem: phone.value.label === PROBLEM_LABEL,
+      ms: phone.value.ms,
+      similar: labels?.similar ?? [],
+      where: ON_PHONE,
+    },
+    laptopError: laptop.status === "rejected" ? laptop.reason : null,
+  };
+}
+
 function render(entry, result) {
   byId("log-entry").textContent = entry;
   byId("log-activity").textContent = result.activity;
   byId("log-problem").replaceChildren(problemBadge(result.problem));
-  byId("log-ms").textContent = formatMs(result.ms);
+  byId("log-ms").textContent = [result.where, formatMs(result.ms)].filter(Boolean).join(", ");
+  byId("log-similar-title").hidden = result.similar.length === 0;
   byId("log-similar").replaceChildren(...result.similar.map(entryItem));
   byId("log-result").hidden = false;
 }
@@ -33,6 +68,8 @@ export function initLog() {
   const textbox = byId("log-text");
   const classify = byId("log-classify");
   const message = byId("log-message");
+  const phone = initPhoneMode(byId("log-ondevice"), byId("log-ondevice-status"),
+    byId("log-ondevice-progress"));
   let earlier = [];
 
   bindDictation(byId("log-speak"), textbox, message);
@@ -47,17 +84,25 @@ export function initLog() {
       showError(message, new Error("Type or speak an entry first."));
       return;
     }
+    const classifier = phone.isOn() ? phone.classifier() : null;
+    if (phone.isOn() && !classifier) {
+      showError(message, new Error(
+        "The model is not ready on this phone yet. Wait for \"Ready on this phone\"."));
+      return;
+    }
     clearResult();
     classify.disabled = true;
     showStatus(message, "Classifying...");
+    const request = { text: entry, earlier, wellbore: picker.value || null };
     try {
-      const result = await postJson("/api/classify", {
-        text: entry, earlier, wellbore: picker.value || null,
-      });
+      const { result, laptopError } = classifier
+        ? await classifyOnPhone(classifier, request)
+        : { result: await postJson("/api/classify", request), laptopError: null };
       earlier = [...earlier, entry].slice(-EARLIER_ENTRIES);
       textbox.value = "";
       render(entry, result);
-      showStatus(message, "");
+      if (laptopError) showError(message, laptopError);
+      else showStatus(message, "");
     } catch (err) {
       showError(message, err);
     } finally {

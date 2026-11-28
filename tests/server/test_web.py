@@ -87,6 +87,14 @@ def test_index_has_no_inline_script_style_or_handlers() -> None:
     assert _audit_index().problems == []
 
 
+def test_modules_add_no_markup_inline_style_or_code_strings() -> None:
+    forbidden = re.compile(r"innerHTML|outerHTML|insertAdjacentHTML|document\.write|\.style\b"
+                           r"|cssText|setAttribute\(\s*[\"']style|\beval\(|new Function")
+    found = [f"{module.name}: {match.group(0)}" for module in sorted(WEB.glob("js/*.js"))
+             for match in forbidden.finditer(module.read_text(encoding="utf-8"))]
+    assert found == []
+
+
 def test_index_loads_only_local_resources_that_exist() -> None:
     urls = _audit_index().urls
     assert urls

@@ -13,6 +13,7 @@ const SHELL = [
   "/js/log.js",
   "/js/main.js",
   "/js/ondevice.js",
+  "/js/phonemode.js",
   "/js/recorder.js",
   "/js/status.js",
   "/js/tabs.js",
