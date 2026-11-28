@@ -1,10 +1,12 @@
-"""Read the one recording of a speech upload without letting the request body grow unbounded."""
+"""Read the one recording of a speech upload.
+
+The request limits cap the upload's body at upload_body_limit before this reads it.
+"""
 
 from pathlib import Path
 
 from fastapi import HTTPException, Request, status
 from starlette.datastructures import UploadFile
-from starlette.types import Message, Receive
 
 from server.voice.base import VoiceError, check_suffix
 
@@ -20,19 +22,8 @@ def _too_large(max_bytes: int) -> HTTPException:
                          f"the recording is larger than {max_bytes} bytes")
 
 
-def _capped(receive: Receive, body_limit: int, max_bytes: int) -> Receive:
-    received = 0
-
-    async def capped() -> Message:
-        nonlocal received
-        message = await receive()
-        if message["type"] == "http.request":
-            received += len(message.get("body", b""))
-            if received > body_limit:
-                raise _too_large(max_bytes)
-        return message
-
-    return capped
+def upload_body_limit(max_bytes: int) -> int:
+    return max_bytes + MULTIPART_OVERHEAD_BYTES
 
 
 def audio_suffix(upload: UploadFile) -> str:
@@ -47,12 +38,7 @@ def audio_suffix(upload: UploadFile) -> str:
 
 async def read_audio(request: Request, max_bytes: int) -> tuple[bytes, str]:
     """The recording and its file suffix; 413 past max_bytes, 422 when missing or unsupported."""
-    body_limit = max_bytes + MULTIPART_OVERHEAD_BYTES
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > body_limit:
-        raise _too_large(max_bytes)
-    capped = Request(request.scope, _capped(request.receive, body_limit, max_bytes))
-    async with capped.form(max_files=1) as form:
+    async with request.form(max_files=1) as form:
         upload = form.get(AUDIO_FIELD)
         if not isinstance(upload, UploadFile):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,

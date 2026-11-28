@@ -1,4 +1,4 @@
-"""The FieldMind app: API routes, error mapping, security headers and the static PWA.
+"""The FieldMind app: request limits, API routes, error mapping, security headers and the PWA.
 
 create_app takes its services so tests can pass fakes; the module-level app builds the real ones
 once at start-up.
@@ -9,10 +9,12 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from server.api import EntrySearch, EntryStore, Models, Services, model_files, protected, public
+from server.limits import RequestLimits
 from server.llm import LlmClient, ModelError, ModelUnavailable
 from server.pairing import pairing_banner
 from server.prompts import load_prompts
@@ -26,9 +28,18 @@ from server.voice.select import voice_backends
 log = logging.getLogger(__name__)
 
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
+# The submitted value and the rule's context are left out, so a 422 never echoes the request.
+VALIDATION_ERROR_FIELDS = ("type", "loc", "msg")
 
 
 def _add_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, err: RequestValidationError) -> JSONResponse:
+        errors = [{field: error[field] for field in VALIDATION_ERROR_FIELDS}
+                  for error in err.errors()]
+        return JSONResponse({"detail": errors},
+                            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+
     @app.exception_handler(ModelUnavailable)
     async def model_unavailable(request: Request, err: ModelUnavailable) -> JSONResponse:
         log.warning("%s", err, extra={"server": err.server, "path": request.url.path})
@@ -49,6 +60,8 @@ def _add_error_handlers(app: FastAPI) -> None:
 
 def build_app(settings: Settings, lifespan: Lifespan | None = None) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    # Added first so it runs inside the security headers, and its refusals carry them too.
+    app.add_middleware(RequestLimits, settings=settings)
     add_security_headers(app)
     _add_error_handlers(app)
     app.include_router(public)
