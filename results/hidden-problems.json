@@ -1,0 +1,510 @@
+{
+ "about": "Hidden-problem check: test-well entries the crew logged as ok that the shipped detector (model P(problem) at least 0.25, or a safety term) flags. Seeded sample of the flagged entries (python -m pipeline.evaluation.hidden_problems); position is the entry's place among the test-well entries of data/activities.parquet, fingerprint as in pipeline.evaluation.leakage. Each entry was read with its two earlier entries. Test wells are used here only for analysis, never for tuning.",
+ "judge": "a language model reading the entry text, not a drilling engineer; indicative only",
+ "seed": 20261129,
+ "population": 174,
+ "entries": [
+  {
+   "position": 118,
+   "report": "15_9_F_10_2009_04_16",
+   "fingerprint": "3170ac989ae898cc",
+   "flagged_by": [
+    "model P(problem) 0.964"
+   ],
+   "verdict": "not a problem",
+   "reason": "planned derrick and top drive inspection"
+  },
+  {
+   "position": 208,
+   "report": "15_9_F_10_2009_04_21",
+   "fingerprint": "3d7dbddbba9f5768",
+   "flagged_by": [
+    "model P(problem) 0.504"
+   ],
+   "verdict": "not a problem",
+   "reason": "planned maintenance on the top drive"
+  },
+  {
+   "position": 239,
+   "report": "15_9_F_10_2009_04_23",
+   "fingerprint": "e9df1c8123db2449",
+   "flagged_by": [
+    "safety term LCM"
+   ],
+   "verdict": "unclear",
+   "reason": "lost-circulation material spotted before a formation test; may be a precaution, no losses stated"
+  },
+  {
+   "position": 257,
+   "report": "15_9_F_10_2009_04_24",
+   "fingerprint": "2f9ce5dca944c675",
+   "flagged_by": [
+    "model P(problem) 0.405"
+   ],
+   "verdict": "not a problem",
+   "reason": "crew hand-over; the damaged tool is in the entry before, not in this one"
+  },
+  {
+   "position": 261,
+   "report": "15_9_F_10_2009_04_24",
+   "fingerprint": "87417e91c4ac9940",
+   "flagged_by": [
+    "model P(problem) 0.632"
+   ],
+   "verdict": "real problem",
+   "reason": "replaces a damaged rotary steerable tool found on the previous trip"
+  },
+  {
+   "position": 306,
+   "report": "15_9_F_10_2009_04_28",
+   "fingerprint": "5209b7362ed2a5f4",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "mud losses while circulating"
+  },
+  {
+   "position": 310,
+   "report": "15_9_F_10_2009_04_29",
+   "fingerprint": "e445cafaae0c7ff3",
+   "flagged_by": [
+    "safety term LCM"
+   ],
+   "verdict": "real problem",
+   "reason": "lost-circulation pill pumped while pulling out during losses"
+  },
+  {
+   "position": 321,
+   "report": "15_9_F_10_2009_04_30",
+   "fingerprint": "21edf4007055c025",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "static losses at the flow check, after rising overpull"
+  },
+  {
+   "position": 327,
+   "report": "15_9_F_10_2009_04_30",
+   "fingerprint": "b42326d7701db7fd",
+   "flagged_by": [
+    "safety term pack off"
+   ],
+   "verdict": "real problem",
+   "reason": "hole packed off with 10 to 15 t overpull"
+  },
+  {
+   "position": 334,
+   "report": "15_9_F_10_2009_04_30",
+   "fingerprint": "4fe86315d9895fc1",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "static losses at the flow check"
+  },
+  {
+   "position": 356,
+   "report": "15_9_F_10_2009_05_01",
+   "fingerprint": "f3e86f055985837d",
+   "flagged_by": [
+    "model P(problem) 0.815"
+   ],
+   "verdict": "not a problem",
+   "reason": "planned washpipe change with a passed leak test"
+  },
+  {
+   "position": 378,
+   "report": "15_9_F_10_2009_05_03",
+   "fingerprint": "bade3869a39de61f",
+   "flagged_by": [
+    "safety term pack off"
+   ],
+   "verdict": "real problem",
+   "reason": "casing could not pass an obstruction and packed off"
+  },
+  {
+   "position": 381,
+   "report": "15_9_F_10_2009_05_03",
+   "fingerprint": "6dcb3ff6c6d1225d",
+   "flagged_by": [
+    "safety term pack off"
+   ],
+   "verdict": "real problem",
+   "reason": "casing string packed off while working it down"
+  },
+  {
+   "position": 382,
+   "report": "15_9_F_10_2009_05_03",
+   "fingerprint": "949c9c84ce8056b5",
+   "flagged_by": [
+    "safety term pack off",
+    "safety term lost circulation"
+   ],
+   "verdict": "real problem",
+   "reason": "repeated pack-offs and lost returns"
+  },
+  {
+   "position": 503,
+   "report": "15_9_F_10_2009_05_12",
+   "fingerprint": "3579c6c574aab5e9",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "losses to the formation after a pack-off"
+  },
+  {
+   "position": 510,
+   "report": "15_9_F_10_2009_05_12",
+   "fingerprint": "bf326f9b3f6baf49",
+   "flagged_by": [
+    "safety term pack off"
+   ],
+   "verdict": "real problem",
+   "reason": "tight hole with packing-off tendency and torque peaks"
+  },
+  {
+   "position": 527,
+   "report": "15_9_F_10_2009_05_14",
+   "fingerprint": "712c8179921d94c3",
+   "flagged_by": [
+    "model P(problem) 0.439"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine slug; the losses are in the earlier entry"
+  },
+  {
+   "position": 529,
+   "report": "15_9_F_10_2009_05_14",
+   "fingerprint": "15f822663bfbd045",
+   "flagged_by": [
+    "safety term pack off"
+   ],
+   "verdict": "real problem",
+   "reason": "tight spot that could not be passed, signs of packing off"
+  },
+  {
+   "position": 535,
+   "report": "15_9_F_10_2009_05_15",
+   "fingerprint": "8ad6d2a034d8da91",
+   "flagged_by": [
+    "model P(problem) 0.277"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine slug with no sign of trouble"
+  },
+  {
+   "position": 539,
+   "report": "15_9_F_10_2009_05_15",
+   "fingerprint": "0a95b7c777379fb6",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "losses seen at the flow check"
+  },
+  {
+   "position": 626,
+   "report": "15_9_F_10_2009_05_19",
+   "fingerprint": "900af55670993f66",
+   "flagged_by": [
+    "model P(problem) 0.433"
+   ],
+   "verdict": "not a problem",
+   "reason": "planned slip and cut of the drilling line"
+  },
+  {
+   "position": 642,
+   "report": "15_9_F_10_2009_05_20",
+   "fingerprint": "ba33719decaf42ba",
+   "flagged_by": [
+    "safety term LCM"
+   ],
+   "verdict": "unclear",
+   "reason": "balanced lost-circulation pill; no losses stated, may be a precaution"
+  },
+  {
+   "position": 698,
+   "report": "15_9_F_10_2009_05_26",
+   "fingerprint": "67af16eeb7a6f734",
+   "flagged_by": [
+    "safety term gain"
+   ],
+   "verdict": "unclear",
+   "reason": "pit gain investigated by a flow check that showed the well static"
+  },
+  {
+   "position": 740,
+   "report": "15_9_F_10_2009_05_30",
+   "fingerprint": "835e96a4421f0dda",
+   "flagged_by": [
+    "safety term overpull"
+   ],
+   "verdict": "real problem",
+   "reason": "more than 20 t overpull, pumped out of hole"
+  },
+  {
+   "position": 747,
+   "report": "15_9_F_10_2009_05_30",
+   "fingerprint": "0023c6cbdcf28e56",
+   "flagged_by": [
+    "model P(problem) 0.54"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine slug"
+  },
+  {
+   "position": 756,
+   "report": "15_9_F_10_2009_05_31",
+   "fingerprint": "6f57685d3bf21263",
+   "flagged_by": [
+    "model P(problem) 0.331"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine preparation of a BOP test plug"
+  },
+  {
+   "position": 771,
+   "report": "15_9_F_10_2009_06_01",
+   "fingerprint": "f3687ab7d22b7a02",
+   "flagged_by": [
+    "model P(problem) 0.309"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine trip in hole"
+  },
+  {
+   "position": 780,
+   "report": "15_9_F_10_2009_06_01",
+   "fingerprint": "77ffe6f87a602137",
+   "flagged_by": [
+    "model P(problem) 0.269"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine trip in hole"
+  },
+  {
+   "position": 942,
+   "report": "15_9_F_10_2009_06_11",
+   "fingerprint": "11aadbae18f637f8",
+   "flagged_by": [
+    "model P(problem) 0.442"
+   ],
+   "verdict": "not a problem",
+   "reason": "saver sub change on the top drive, reads as routine maintenance"
+  },
+  {
+   "position": 1398,
+   "report": "15_9_F_11_B_2013_06_02",
+   "fingerprint": "d46686b66af79076",
+   "flagged_by": [
+    "model P(problem) 0.322"
+   ],
+   "verdict": "real problem",
+   "reason": "casing joint laid out after a failed make-up"
+  },
+  {
+   "position": 1467,
+   "report": "15_9_F_11_B_2013_06_08",
+   "fingerprint": "12c935017ffae170",
+   "flagged_by": [
+    "model P(problem) 0.99"
+   ],
+   "verdict": "real problem",
+   "reason": "MWD tools did not communicate and were troubleshot"
+  },
+  {
+   "position": 1468,
+   "report": "15_9_F_11_B_2013_06_08",
+   "fingerprint": "7aa591d34df0dbe3",
+   "flagged_by": [
+    "model P(problem) 0.695"
+   ],
+   "verdict": "not a problem",
+   "reason": "toolbox talk and radioactive source installed after the fix"
+  },
+  {
+   "position": 1518,
+   "report": "15_9_F_11_B_2013_06_15",
+   "fingerprint": "8d92cf9ecfe19360",
+   "flagged_by": [
+    "model P(problem) 0.485"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine change of handling equipment for the liner hanger"
+  },
+  {
+   "position": 1735,
+   "report": "15_9_F_11_B_2013_06_30",
+   "fingerprint": "fa4a6018ad079c33",
+   "flagged_by": [
+    "model P(problem) 0.302"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine function test of a running tool"
+  },
+  {
+   "position": 1750,
+   "report": "15_9_F_11_B_2013_07_01",
+   "fingerprint": "ec9e24d78013ccb2",
+   "flagged_by": [
+    "safety term kick"
+   ],
+   "verdict": "not a problem",
+   "reason": "wrong match: 'kick stand' is equipment, not a kick"
+  },
+  {
+   "position": 1790,
+   "report": "15_9_F_11_B_2013_07_06",
+   "fingerprint": "97ee3f0050ef7b89",
+   "flagged_by": [
+    "safety term stuck pipe",
+    "safety term jarred"
+   ],
+   "verdict": "real problem",
+   "reason": "wireline plug stuck in the mandrel and jarred free"
+  },
+  {
+   "position": 1874,
+   "report": "15_9_F_11_B_2013_07_15",
+   "fingerprint": "92f53063ff8a92b3",
+   "flagged_by": [
+    "model P(problem) 0.327"
+   ],
+   "verdict": "unclear",
+   "reason": "cablehead rebuilt between perforation runs; routine or after a fault is not stated"
+  },
+  {
+   "position": 1917,
+   "report": "15_9_F_11_B_2013_07_19",
+   "fingerprint": "afcd01e921e9d6f7",
+   "flagged_by": [
+    "model P(problem) 0.26"
+   ],
+   "verdict": "unclear",
+   "reason": "cablehead rebuilt again; routine or after a fault is not stated"
+  },
+  {
+   "position": 2026,
+   "report": "15_9_F_11_B_2015_10_31",
+   "fingerprint": "c85c56906a453a99",
+   "flagged_by": [
+    "model P(problem) 1.0"
+   ],
+   "verdict": "real problem",
+   "reason": "tractor power supply failed and was replaced"
+  },
+  {
+   "position": 2034,
+   "report": "15_9_F_11_B_2015_11_01",
+   "fingerprint": "e4f0ccd0b61c37c7",
+   "flagged_by": [
+    "model P(problem) 0.864"
+   ],
+   "verdict": "real problem",
+   "reason": "no communication with the downhole tool, sub could not switch"
+  },
+  {
+   "position": 2067,
+   "report": "15_9_F_11_B_2015_11_02",
+   "fingerprint": "4c6891c9b40a8e2b",
+   "flagged_by": [
+    "model P(problem) 0.997"
+   ],
+   "verdict": "real problem",
+   "reason": "tractor communication fault traced to a loose connection"
+  },
+  {
+   "position": 2256,
+   "report": "15_9_F_11_B_2016_09_20",
+   "fingerprint": "495af49247acf85a",
+   "flagged_by": [
+    "model P(problem) 0.934"
+   ],
+   "verdict": "real problem",
+   "reason": "leak found on the bleed-off manifold during a pressure test"
+  },
+  {
+   "position": 2310,
+   "report": "15_9_F_11_B_2016_09_22",
+   "fingerprint": "cab64fd9a9f03132",
+   "flagged_by": [
+    "model P(problem) 0.711"
+   ],
+   "verdict": "real problem",
+   "reason": "BOP lifter sensor fault troubleshot"
+  },
+  {
+   "position": 2346,
+   "report": "15_9_F_11_B_2016_09_23",
+   "fingerprint": "37d622011c00bff5",
+   "flagged_by": [
+    "model P(problem) 0.89"
+   ],
+   "verdict": "real problem",
+   "reason": "faulty transducer on the iron roughneck replaced"
+  },
+  {
+   "position": 2425,
+   "report": "15_9_F_11_B_2016_09_26",
+   "fingerprint": "41580e49f3bf2fb4",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "losses after the casing cut, small and short"
+  },
+  {
+   "position": 2824,
+   "report": "15_9_F_11_T2_2013_04_23",
+   "fingerprint": "70e7b4a2d13c6f8a",
+   "flagged_by": [
+    "model P(problem) 0.971"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine service and inspection of drilling equipment"
+  },
+  {
+   "position": 2839,
+   "report": "15_9_F_11_T2_2013_04_24",
+   "fingerprint": "6fd117a93af5258f",
+   "flagged_by": [
+    "safety term pack off"
+   ],
+   "verdict": "real problem",
+   "reason": "a connection on the fill-up tool backed out while running casing"
+  },
+  {
+   "position": 2885,
+   "report": "15_9_F_11_T2_2013_04_29",
+   "fingerprint": "a9d683f26a9d4014",
+   "flagged_by": [
+    "model P(problem) 0.323"
+   ],
+   "verdict": "not a problem",
+   "reason": "planned slip and cut of the drilling line"
+  },
+  {
+   "position": 2907,
+   "report": "15_9_F_11_T2_2013_05_02",
+   "fingerprint": "2676c3f813339106",
+   "flagged_by": [
+    "safety term losses"
+   ],
+   "verdict": "real problem",
+   "reason": "minor losses with erratic torque and pump pressure"
+  },
+  {
+   "position": 2970,
+   "report": "15_9_F_11_T2_2013_05_10",
+   "fingerprint": "b50cd806dbb67db0",
+   "flagged_by": [
+    "safety term overpull"
+   ],
+   "verdict": "real problem",
+   "reason": "tight spots with up to 20 t overpull"
+  }
+ ]
+}
