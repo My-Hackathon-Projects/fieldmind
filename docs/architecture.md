@@ -8,9 +8,8 @@ Every external fact links to its source in section 18.
 
 | Label | Meaning |
 | --- | --- |
-| ✅ Verified | Checked against the official docs, model card or dataset page |
-| ⚠️ Check | Could not be confirmed from a public page, or the vendor changes it often. The section says how to check it in one minute |
-| 🧪 Test early | Works on paper; try it on your own devices first |
+| Check | Could not be confirmed from a public page, or the vendor changes it often. The section says how to check it in one minute |
+| Test early | Works on paper; try it on your own devices first |
 
 ---
 
@@ -53,17 +52,17 @@ This mirrors how rigs really work: an edge server on the rig's own network, with
 
 ### Why not everything on the phone (verified constraints)
 
-1. **ClickHouse chDB has no iOS or Android build.** It ships for macOS and Linux on x86_64 and ARM64 only. ✅ If ClickHouse is one of our 4 partner technologies, it must run on the laptop.
+1. **ClickHouse chDB has no iOS or Android build.** It ships for macOS and Linux on x86_64 and ARM64 only. If ClickHouse is one of our 4 partner technologies, it must run on the laptop.
 2. **The answer model (Gemma 3 4B, 2.49 GB at Q4_K_M) plus Whisper** is too heavy to run next to the classifier on a phone, and too risky to build natively in 2 days.
-3. **distil labs officially supports only vLLM for local serving** (GPU). ✅ We merge the adapter and convert it to GGUF (section 8). That same GGUF file is what llama.cpp needs on iOS.
+3. **distil labs officially supports only vLLM for local serving** (GPU). We merge the adapter and convert it to GGUF (section 8). That same GGUF file is what llama.cpp needs on iOS.
 4. **A 2-person team has about 30 hours.** A native iOS plus Android app is not realistic. A PWA is.
 
 **Phone classifier (P0, GitHub issue #36):** run the classifier directly on the iPhone 17. llama.cpp has an official iOS XCFramework, and the Q8_0 GGUF from section 8 is the file it needs. The demo runs on the laptop first (about 2 minutes), then on the phone for the final pitch. The laptop still runs speech, the answer model and chDB.
 
 ### The two rules this architecture is built to satisfy
 
-- **Going Offline track:** train with distil labs, use the trained model in the demo, show results against the base model on held-out examples. ✅ Sections 7, 8 and 13.
-- **At least 4 partner technologies:** distil labs, Gradium (Phonon), ClickHouse (chDB), Aikido, Tavily (build time). ✅ Section 15.
+- **Going Offline track:** train with distil labs, use the trained model in the demo, show results against the base model on held-out examples. Sections 7, 8 and 13.
+- **At least 4 partner technologies:** distil labs, Gradium (Phonon), ClickHouse (chDB), Aikido, Tavily (build time). Section 15.
 
 ---
 
@@ -197,13 +196,13 @@ flowchart LR
 
 | Item | Minimum | Recommended | Why |
 | --- | --- | --- | --- |
-| Laptop OS | macOS 12+ or Linux (x86_64 or ARM64) | Apple Silicon Mac | chDB does not support Windows. ✅ On Windows, use WSL2 (Ubuntu) and accept the extra network step. |
+| Laptop OS | macOS 12+ or Linux (x86_64 or ARM64) | Apple Silicon Mac | chDB does not support Windows. On Windows, use WSL2 (Ubuntu) and accept the extra network step. |
 | Laptop | Apple M5 Pro, 24 GB RAM (our laptop) | n/a | Two Q8_0 classifiers (about 600 MB for the 0.6B), Gemma 3 4B Q4_K_M (2.49 GB), Whisper small (about 0.5 GB), plus Python |
 | Free disk | 15 GB | 25 GB | Models, Python packages, llama.cpp build, HF cache for the merge step |
 | Phones | Any iPhone (iOS 16+) or Android with Chrome for the PWA | iPhone 17, which also runs the classifier (issue #36) | Test both early |
 | Router | Any Wi-Fi router or travel router (e.g. a GL.iNet), **no WAN cable** | Same | A network with no internet that both devices join |
 
-### 3.2 Network setup (🧪 Test early)
+### 3.2 Network setup (test early)
 
 1. Power the router with **nothing in its WAN port**. Join the laptop and the phone to it.
 2. Give the laptop a fixed IP. Either reserve it in the router's DHCP page or set it manually (e.g. `192.168.8.10`). The HTTPS certificate is issued for this IP, so it must not change.
@@ -214,7 +213,7 @@ Alternatives, in order: an Android phone's hotspot with mobile data switched off
 
 ### 3.3 HTTPS on the phone (needed for the microphone)
 
-Browsers only allow `getUserMedia` (microphone) and service workers in a **secure context**: HTTPS, or `localhost`. ✅ A phone reaching `http://192.168.8.10` is not a secure context, so the mic button would silently fail. We use **mkcert**, which creates a local certificate authority and a certificate trusted by your own devices.
+Browsers only allow `getUserMedia` (microphone) and service workers in a **secure context**: HTTPS, or `localhost`. A phone reaching `http://192.168.8.10` is not a secure context, so the mic button would silently fail. We use **mkcert**, which creates a local certificate authority and a certificate trusted by your own devices.
 
 ```bash
 # macOS (Linux: install from the mkcert GitHub releases, plus libnss3-tools)
@@ -226,9 +225,9 @@ mkcert -cert-file certs/cert.pem -key-file certs/key.pem \
 mkcert -CAROOT                                     # folder that holds rootCA.pem
 ```
 
-**iPhone** ✅: AirDrop or email `rootCA.pem` (never `rootCA-key.pem`) to the phone → Settings → "Profile Downloaded" → Install → then Settings → General → About → Certificate Trust Settings → turn on full trust for the mkcert root.
+**iPhone**: AirDrop or email `rootCA.pem` (never `rootCA-key.pem`) to the phone → Settings → "Profile Downloaded" → Install → then Settings → General → About → Certificate Trust Settings → turn on full trust for the mkcert root.
 
-**Android** 🧪: copy `rootCA.pem` to the phone → Settings → Security → Encryption & credentials → Install a certificate → CA certificate. Menu names differ by maker. Chrome on Android trusts user-installed CAs for websites, but test it early. If it fails, demo on the iPhone and the laptop.
+**Android** (test early): copy `rootCA.pem` to the phone → Settings → Security → Encryption & credentials → Install a certificate → CA certificate. Menu names differ by maker. Chrome on Android trusts user-installed CAs for websites, but test it early. If it fails, demo on the iPhone and the laptop.
 
 **Never commit anything in `certs/`, and never share `rootCA-key.pem`.** Anyone with that key can impersonate any website to your devices. After the hackathon run `mkcert -uninstall` and delete the profile from the phone.
 
@@ -266,7 +265,7 @@ The ignore list is in `.gitignore` and the environment variable names are in `.e
 
 ## 5. Step 1: get and prepare the data
 
-### 5.1 The dataset (✅ verified on the dataset page)
+### 5.1 The dataset (verified on the dataset page)
 
 | Item | Value |
 | --- | --- |
@@ -316,9 +315,9 @@ Run the cheap baselines **before** training, because they decide the story.
 
 ## 7. Step 3: train the classifiers with distil labs
 
-> ⚠️ **The distil labs platform changed in 2026.** Older guides use `task: classification`, CSV files and `distil model ...` commands; **those are rejected now.** What follows is from the current docs. Also read the hackathon's own distil instructions (they may give credits or a shortcut) and run `distil update` first.
+> Check: **The distil labs platform changed in 2026.** Older guides use `task: classification`, CSV files and `distil model ...` commands; **those are rejected now.** What follows is from the current docs. Also read the hackathon's own distil instructions (they may give credits or a shortcut) and run `distil update` first.
 
-### 7.1 Install and log in ✅
+### 7.1 Install and log in
 
 ```bash
 curl -fsSL https://cli-assets.distillabs.ai/install.sh | sh
@@ -327,7 +326,7 @@ distil signup        # new account (or: distil auth  for an existing one)
 distil whoami
 ```
 
-### 7.2 What distil needs (✅ current format)
+### 7.2 What distil needs (current format)
 
 Classification is a **question-answering** task whose answer is one label. Each training directory holds:
 
@@ -355,7 +354,7 @@ The settings are in `distil/activity/config.yaml` and `distil/problem/config.yam
 | Mutators | Steer what each synthetic row is about (labels, context, problem cases). The values and weights are explained in `docs/evaluation.md`. |
 | `train_generation_target: 1500` | About 1,500 synthetic rows per task. |
 
-### 7.5 Run it ✅
+### 7.5 Run it
 
 ```bash
 # For each of distil/activity and distil/problem:
@@ -380,19 +379,19 @@ The distil onboarding guide also shows an explicit generation step (`distil data
 
 Run status checks in a loop in a second terminal, not by hand: `watch -n 30 distil slm status <slm-id>`.
 
-**What you get** (✅ local deployment page): `models/activity/config.yaml`, and from the tarball `model-adapter/` (the LoRA adapter, which is "the trained model"), `model_client.py` (the exact system prompt, sampling settings and thinking setting used in training) and `README.md`. Base weights are not included.
+**What you get** (local deployment page): `models/activity/config.yaml`, and from the tarball `model-adapter/` (the LoRA adapter, which is "the trained model"), `model_client.py` (the exact system prompt, sampling settings and thinking setting used in training) and `README.md`. Base weights are not included.
 
 ---
 
 ## 8. Step 4: run the trained model offline on the laptop
 
-distil's documented local server is **vLLM**, which needs an NVIDIA GPU. ✅ "Ollama is not supported."
+distil's documented local server is **vLLM**, which needs an NVIDIA GPU. "Ollama is not supported."
 
 - **If a team laptop has an NVIDIA GPU:** use the documented route and skip to 8.4:
   `vllm serve Qwen/Qwen3-0.6B --served-model-name base --enable-lora --lora-modules model=./models/activity/model-adapter --max-lora-rank 64 --api-key EMPTY` (add the Qwen family flags from the local deployment page).
 - **On the Mac (our case):** merge the LoRA into the base model and run it with llama.cpp. This uses standard, documented open-source tools (PEFT and llama.cpp), but it is **our** route, not distil's, so section 8.5 proves it gives the same answers.
 
-### 8.1 Install llama.cpp ✅
+### 8.1 Install llama.cpp
 
 `brew install llama.cpp` gives `llama-server` and `llama-quantize`. The `gguf` target in the `Makefile` expects the converter source in `tools/llama.cpp-src` and its Python environment in `tools/.venv-convert`.
 
@@ -406,7 +405,7 @@ distil's documented local server is **vLLM**, which needs an NVIDIA GPU. ✅ "Ol
 
 **Why Q8_0 and not Q4:** a small model loses noticeably more accuracy at 4 bits than a big one does, and at about 600 MB for the 0.6B, Q8_0 is already small. Q8_0 and F16 agree on every test row (`docs/evaluation.md`).
 
-Also download the **base** model in the same format for the fair comparison (✅ `ggml-org/Qwen3-0.6B-GGUF` has Q8_0 at 805 MB):
+Also download the **base** model in the same format for the fair comparison (`ggml-org/Qwen3-0.6B-GGUF` has Q8_0 at 805 MB):
 
 ```bash
 hf download ggml-org/Qwen3-0.6B-GGUF --include "*Q8_0*" --local-dir models/
@@ -423,7 +422,7 @@ llama-server -m models/gemma-3-4b-it-Q4_K_M.gguf --host 127.0.0.1 --port 8083 -c
 llama-server -m models/Qwen3-0.6B-Q8_0.gguf --host 127.0.0.1 --port 8084 -c 2048 --jinja --api-key "$FM_LLM_KEY"
 ```
 
-`llama-server` exposes an OpenAI-style `/v1/chat/completions`, a `/health` endpoint, `--api-key`, and per-request `grammar` / `json_schema` constraints ✅. On the M5 Pro a classifier takes about 121 to 131 ms median per entry.
+`llama-server` exposes an OpenAI-style `/v1/chat/completions`, a `/health` endpoint, `--api-key`, and per-request `grammar` / `json_schema` constraints . On the M5 Pro a classifier takes about 121 to 131 ms median per entry.
 
 **Constrained output:** each request to a classifier sends a GBNF grammar that only allows the label strings, so the model can never return anything else. Example for the problem model: `root ::= "problem" | "ok"`.
 
@@ -449,9 +448,9 @@ Our GGUF must answer like distil's own evaluation. `distil slm download-predicti
 
 | Job | Model | Licence | Size | Install |
 | --- | --- | --- | --- | --- |
-| Answer writer | Gemma 3 4B instruct, `ggml-org/gemma-3-4b-it-GGUF`, Q4_K_M | Gemma terms of use | 2.49 GB ✅ | `hf download ggml-org/gemma-3-4b-it-GGUF --include "*Q4_K_M*" --local-dir models/` |
-| Speech to text | faster-whisper `small.en` (CPU, int8) | MIT ✅ | ~0.5 GB | `pip install faster-whisper` (bundles FFmpeg through PyAV, so no system FFmpeg) ✅ |
-| Text to speech | **Gradium Phonon** `gradium/phonon-31m-en`, q8 | Apache 2.0 ✅ | 64.5 MB ✅ | `pip install ptts` ✅ |
+| Answer writer | Gemma 3 4B instruct, `ggml-org/gemma-3-4b-it-GGUF`, Q4_K_M | Gemma terms of use | 2.49 GB | `hf download ggml-org/gemma-3-4b-it-GGUF --include "*Q4_K_M*" --local-dir models/` |
+| Speech to text | faster-whisper `small.en` (CPU, int8) | MIT | ~0.5 GB | `pip install faster-whisper` (bundles FFmpeg through PyAV, so no system FFmpeg)|
+| Text to speech | **Gradium Phonon** `gradium/phonon-31m-en`, q8 | Apache 2.0 | 64.5 MB | `pip install ptts` |
 
 **Why these:**
 
@@ -470,13 +469,13 @@ ptts --lang en --quant q8 --voice Easton "FieldMind is ready." -o /tmp/test.wav 
 # then set HF_HUB_OFFLINE=1 in .env and re-run both commands with Wi-Fi off to prove it
 ```
 
-⚠️ The `ptts` command line above is from Gradium's docs (`uvx ptts ...`). The Python API (`ptts.TTS("hf://gradium/phonon-31m-en", lang="en", quant="q8")` then `tts.save(...)`) exists, but check its exact arguments with `python -c "import ptts, inspect; print(inspect.signature(ptts.TTS.save))"`. The server below calls the command line because that form is verified. Pick a voice from `gradium/phonon-voices` by listening to three; a calm, clear voice suits a safety tool.
+Check: The `ptts` command line above is from Gradium's docs (`uvx ptts ...`). The Python API (`ptts.TTS("hf://gradium/phonon-31m-en", lang="en", quant="q8")` then `tts.save(...)`) exists, but check its exact arguments with `python -c "import ptts, inspect; print(inspect.signature(ptts.TTS.save))"`. The server below calls the command line because that form is verified. Pick a voice from `gradium/phonon-voices` by listening to three; a calm, clear voice suits a safety tool.
 
 ---
 
 ## 10. Step 6: the database (ClickHouse chDB)
 
-chDB is ClickHouse running inside the Python process: no server, no network port, data in a local folder. ✅ macOS and Linux only.
+chDB is ClickHouse running inside the Python process: no server, no network port, data in a local folder. macOS and Linux only.
 
 **Why chDB, not SQLite:** the dashboard questions are analytics ("hours lost per problem type per wellbore", "problems per 100 m drilled"), which is what ClickHouse is built for, and it reads our Parquet file directly.
 
@@ -897,13 +896,13 @@ Three tabs: **Log** (speak or type an entry → label, problem badge, similar pa
   <section id="log">
     <select id="wellbore"></select>
     <textarea id="entry" rows="4" placeholder="e.g. Overpull 25 t at 2840 m, worked pipe free"></textarea>
-    <div class="row"><button id="logMic">🎙 Hold to speak</button><button id="logGo">Classify</button></div>
+    <div class="row"><button id="logMic">Hold to speak</button><button id="logGo">Classify</button></div>
     <div id="logOut"></div>
   </section>
 
   <section id="ask" hidden>
     <textarea id="question" rows="3" placeholder="When did we lose circulation, and what fixed it?"></textarea>
-    <div class="row"><button id="askMic">🎙 Hold to speak</button><button id="askGo">Ask</button></div>
+    <div class="row"><button id="askMic">Hold to speak</button><button id="askGo">Ask</button></div>
     <div id="askOut"></div>
     <audio id="player" controls hidden></audio>
   </section>
@@ -973,7 +972,7 @@ function bindMic(btn, target) {
     fd.append("audio", blob, blob.type.includes("mp4") ? "q.m4a" : "q.webm");
     const { text } = await (await api("/api/stt", { method: "POST", body: fd })).json();
     $(target).value = text;
-    btn.textContent = "🎙 Hold to speak";
+    btn.textContent = "Hold to speak";
   };
   btn.addEventListener("pointerdown", down);
   btn.addEventListener("pointerup", up);
@@ -1105,7 +1104,7 @@ Context only (not comparable, different data): SLB reported 94% agreement on a p
 | Licence problems | Data not committed; Equinor attribution in NOTICE; Phonon 31m (Apache 2.0) not the CC BY-NC 40m model; Aikido licence scan | NOTICE |
 | Exposed API docs | FastAPI `/docs`, `/redoc`, `/openapi.json` turned off | `app.py` |
 
-### 14.2 Aikido steps ✅
+### 14.2 Aikido steps
 
 1. Go to app.aikido.dev → sign in with GitHub → free Developer plan (no card).
 2. Give Aikido access to the FieldMind repo only.
@@ -1127,7 +1126,7 @@ Context only (not comparable, different data): SLB reported 94% agreement on a p
 | Rule | How FieldMind meets it | Proof |
 | --- | --- | --- |
 | Team of at most 5 | 2 people | Submission form |
-| Built at the hackathon (boilerplate allowed) | Repo created at the start; first commit after the start. Allowed prep: accounts, downloads, device tests, planning | Git history ⚠️ ask on Discord whether pre-built data scripts count |
+| Built at the hackathon (boilerplate allowed) | Repo created at the start; first commit after the start. Allowed prep: accounts, downloads, device tests, planning | Git history Check: ask on Discord whether pre-built data scripts count |
 | At least 4 partner technologies | distil labs, Gradium Phonon, ClickHouse chDB, Aikido, + Tavily | 15.2 |
 | Public GitHub repo with full source | Everything except data, models and certs (git-ignored, re-created by scripts) | Repo |
 | README with setup and documentation of every API, framework and tool | README sections: Setup, Run, Results, "Tools and APIs used" table (copy 15.2 + section 9 table) | README |
@@ -1148,10 +1147,10 @@ Context only (not comparable, different data): SLB reported 94% agreement on a p
 | Partner | What it does in FieldMind | Network at run time | Side challenge |
 | --- | --- | --- | --- |
 | **distil labs** | Trains the activity and problem classifiers from real crew labels and synthetic rows | None (model runs locally) | Track prize |
-| **Gradium** (Phonon 31m-en) | Reads answers aloud on device | None | "Best use of voice": the brief mentions Gradium's realtime voice API ⚠️ ask on Discord whether on-device Phonon qualifies |
+| **Gradium** (Phonon 31m-en) | Reads answers aloud on device | None | "Best use of voice": the brief mentions Gradium's realtime voice API Check: ask on Discord whether on-device Phonon qualifies |
 | **ClickHouse** (chDB) | Stores all entries and labels; dashboard analytics | None (in-process) | Best build with ClickHouse |
 | **Aikido** | Security scanning of the repo, PR gating | Build time | Most Secure Build (€1,000), screenshot required |
-| **Tavily** | Builds the drilling glossary used in labels, Whisper hints and answers | Build time only | Tavily challenge ⚠️ build-time-only use may be judged as minor |
+| **Tavily** | Builds the drilling glossary used in labels, Whisper hints and answers | Build time only | Tavily challenge Check: build-time-only use may be judged as minor |
 
 If a judge asks "why is Tavily not used at run time?": "Because the whole point is that nothing leaves the rig. Tavily is how we built the domain knowledge; the product ships it offline."
 
@@ -1163,7 +1162,7 @@ If a judge asks "why is Tavily not used at run time?": "Because the whole point 
 
 - [ ] All accounts (3.4). `distil signup`. Ask about hackathon credits.
 - [ ] Install Python 3.11+, llama.cpp, mkcert. Download Gemma, base Qwen3-0.6B GGUF, Whisper `small.en`, Phonon (section 9).
-- [ ] Router + fixed IP + mkcert on both phones. Test the mic on a 5-line test page over HTTPS. 🧪
+- [ ] Router + fixed IP + mkcert on both phones. Test the mic on a 5-line test page over HTTPS. (test early)
 - [ ] Post the Discord questions (17.2).
 
 ### 16.2 Saturday and Sunday (two people: **A** = data and models, **B** = app and infra)
