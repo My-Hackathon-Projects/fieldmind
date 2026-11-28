@@ -17,7 +17,9 @@ const BYTES_PER_MB = 1024 * 1024;
 // The first entry pays for reading the long instructions once (about 6 s on an iPhone 17);
 // later entries reuse them (under 1 s). A warm-up entry pays it before the user is told "Ready".
 const WARM_UP_ENTRY = "Rigged up and held a toolbox talk.";
-const NO_ACTIVITY_MODEL = "the activity model did not fit in this phone's memory last time";
+const NO_ACTIVITY_MODEL = "the app closed while the activity model was loading into memory "
+  + "last time, which usually means this phone does not have the memory for it";
+const RETRY_ACTIVITY = "Turn \"On this phone\" off and on to try the activity model again.";
 
 // The prompts, labels, threshold and safety terms are kept from the last visit, so the models
 // also start without the laptop.
@@ -51,8 +53,9 @@ function showProgress(status, progress, { loaded, total }) {
   }
 }
 
-async function warmModel(model, onProgress, run) {
-  const loaded = await loadModel(new URL(model.url, location.href).href, { onProgress });
+async function warmModel(model, onProgress, run, onLoading) {
+  const loaded = await loadModel(new URL(model.url, location.href).href,
+    { onProgress, onDownloaded: onLoading });
   const begun = performance.now();
   try {
     await run(loaded.chat, model, modelInput(WARM_UP_ENTRY, []));
@@ -64,31 +67,41 @@ async function warmModel(model, onProgress, run) {
 }
 
 // Both models together take about 2 GB in a WebKit tab. A phone that cannot hold that ends the
-// tab while the second one loads, which no error handler sees; the mark left behind makes the
-// next start skip the activity model instead of ending the tab again.
-async function warmActivity(model, onProgress) {
-  const mark = localStorage.getItem(ACTIVITY_KEY);
-  if (mark === LOADING || mark === SKIP) {
-    localStorage.setItem(ACTIVITY_KEY, SKIP);
-    return { model: null, missing: NO_ACTIVITY_MODEL };
-  }
-  localStorage.setItem(ACTIVITY_KEY, LOADING);
+// tab while the second one loads into memory, which no error handler sees; the mark left behind
+// makes the next start skip the activity model instead of ending the tab again. The mark covers
+// only the time in memory, not the download, and turning phone mode off clears it.
+export function activityMark(storage) {
+  return {
+    skipped() {
+      const mark = storage.getItem(ACTIVITY_KEY);
+      if (mark === LOADING) storage.setItem(ACTIVITY_KEY, SKIP);
+      return mark === LOADING || mark === SKIP;
+    },
+    loading: () => storage.setItem(ACTIVITY_KEY, LOADING),
+    clear: () => storage.removeItem(ACTIVITY_KEY),
+  };
+}
+
+// This tab got through the load either way, so the mark goes, even one a second tab wrote while
+// this tab was loading.
+export async function warmActivity(model, onProgress, { mark, warm = warmModel }) {
+  if (mark.skipped()) return { model: null, missing: NO_ACTIVITY_MODEL };
   try {
-    return { model: await warmModel(model, onProgress, activityLabel), missing: "" };
+    return { model: await warm(model, onProgress, activityLabel, mark.loading), missing: "" };
   } catch (err) {
     console.warn("The activity model did not load; problems only on this phone", err);
     return { model: null, missing: `the activity model did not load (${err.message})` };
   } finally {
-    if (localStorage.getItem(ACTIVITY_KEY) === LOADING) localStorage.removeItem(ACTIVITY_KEY);
+    mark.clear();
   }
 }
 
-function readyText(problem, activity, missing) {
+export function readyText(problem, activity, missing) {
   const ms = problem.readyMs + (activity?.readyMs ?? 0);
   const seconds = (ms / MS_PER_S).toFixed(1);
   if (activity) return `Ready on this phone (loaded in ${seconds} s)`;
   return `Ready on this phone for problems only: ${missing}. Activity labels come from the `
-    + "laptop when it is reachable.";
+    + `laptop when it is reachable. ${RETRY_ACTIVITY}`;
 }
 
 // The models load one after the other, and loads and unloads run in order, so a quick off and
@@ -96,6 +109,7 @@ function readyText(problem, activity, missing) {
 export function initPhoneMode(toggle, status, progress) {
   let loaded = null;
   let queue = Promise.resolve();
+  const mark = activityMark(localStorage);
 
   async function load() {
     showStatus(status, "Getting the models...");
@@ -108,7 +122,8 @@ export function initPhoneMode(toggle, status, progress) {
       };
       const problem = await warmModel(settings.problem, onProgress, problemProbability);
       showStatus(status, "Preparing the activity model on this phone...");
-      const { model: activity, missing } = await warmActivity(settings.activity, onProgress);
+      const { model: activity, missing } = await warmActivity(settings.activity, onProgress,
+        { mark });
       loaded = { problem, activity, settings, rules };
       showStatus(status, readyText(problem, activity, missing));
     } catch (err) {
@@ -124,7 +139,6 @@ export function initPhoneMode(toggle, status, progress) {
     const models = loaded;
     loaded = null;
     showStatus(status, "");
-    localStorage.removeItem(ACTIVITY_KEY);
     try {
       await Promise.all([models.problem, models.activity].filter(Boolean)
         .map((model) => model.unload()));
@@ -140,6 +154,7 @@ export function initPhoneMode(toggle, status, progress) {
 
   toggle.addEventListener("change", () => {
     localStorage.setItem(SWITCH_KEY, toggle.checked ? ON : "");
+    if (!toggle.checked) mark.clear();
     queue = queue.then(follow);
   });
   if (localStorage.getItem(SWITCH_KEY) === ON) {

@@ -637,3 +637,129 @@ const own = m.phoneResult({ ...inputs.outcome, activity: "other" },
     assert (run["alone"]["activity"], run["alone"]["similar"]) == ("Activity from the laptop", [])
     assert run["own"]["activity"] == "other"
     assert run["own"]["problem_confidence"] == 0.02 and run["own"]["where"] == "on this phone"
+
+
+# Each phase is one page start over the same storage. A warm-up "dies" by never finishing: in the
+# download (before onLoading), or with the model in memory (after onLoading).
+ACTIVITY_MARK_RUN = """
+const store = new Map();
+const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => { store.delete(k); } };
+console.warn = () => {};
+const never = new Promise(() => {});
+const warms = {
+  diesDownloading: async () => never,
+  diesInMemory: async (model, onProgress, run, onLoading) => { onLoading(); return never; },
+  loads: async (model, onProgress, run, onLoading) => { onLoading(); return { name: "activity" }; },
+  fails: async (model, onProgress, run, onLoading) => { onLoading(); throw new Error("no wasm"); },
+};
+const starts = [];
+for (const phase of inputs) {
+  const mark = m.activityMark(storage);
+  if (phase.toggledOff) mark.clear();
+  let warmed = false;
+  const warm = async (...args) => { warmed = true; return warms[phase.warm](...args); };
+  const pending = m.warmActivity({ url: "/models/activity.gguf" }, () => {}, { mark, warm });
+  const done = phase.warm.startsWith("dies") ? null : await pending;
+  starts.push({ warmed, model: done?.model ?? null, missing: done?.missing ?? null,
+    mark: store.get("fieldmind.ondevice.activity") ?? null });
+}
+"""
+
+
+def _activity_starts(phases: list[dict[str, Any]]) -> Any:
+    return _phone("phonemode", "starts", phases, ACTIVITY_MARK_RUN)
+
+
+@needs_node
+def test_a_start_cut_off_while_the_activity_model_downloads_does_not_skip_it_later() -> None:
+    starts = _activity_starts([{"warm": "diesDownloading"}, {"warm": "loads"}])
+
+    assert starts[0]["mark"] is None
+    assert starts[1] == {"warmed": True, "model": {"name": "activity"}, "missing": "",
+                         "mark": None}
+
+
+@needs_node
+def test_a_start_cut_off_with_the_activity_model_in_memory_skips_it_until_turned_off_and_on(
+        ) -> None:
+    starts = _activity_starts([{"warm": "diesInMemory"}, {"warm": "loads"}, {"warm": "loads"},
+                               {"warm": "loads", "toggledOff": True}])
+
+    assert starts[0]["mark"] == "loading"
+    assert [start["warmed"] for start in starts] == [True, False, False, True]
+    assert starts[1]["model"] is None and starts[2]["model"] is None
+    assert starts[1]["missing"] == starts[2]["missing"]
+    assert "memory" in starts[1]["missing"]
+    assert starts[3] == {"warmed": True, "model": {"name": "activity"}, "missing": "",
+                         "mark": None}
+
+
+@needs_node
+def test_an_activity_model_that_fails_to_load_is_tried_again_next_start() -> None:
+    starts = _activity_starts([{"warm": "fails"}, {"warm": "loads"}])
+
+    assert starts[0]["model"] is None and "no wasm" in starts[0]["missing"]
+    assert starts[0]["mark"] is None
+    assert starts[1]["model"] == {"name": "activity"}
+
+
+@needs_node
+def test_a_skip_written_by_a_second_tab_is_cleared_when_the_first_tab_finishes_loading() -> None:
+    setup = """
+const store = new Map();
+const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, v); }, removeItem: (k) => { store.delete(k); } };
+let release;
+const gate = new Promise((resolve) => { release = resolve; });
+const first = m.warmActivity({}, () => {}, { mark: m.activityMark(storage),
+  warm: async (model, onProgress, run, onLoading) => { onLoading(); await gate; return {}; } });
+await Promise.resolve();
+const second = await m.warmActivity({}, () => {}, { mark: m.activityMark(storage),
+  warm: async () => ({}) });
+const during = store.get("fieldmind.ondevice.activity");
+release();
+await first;
+"""
+    run = _phone("phonemode", "{ secondModel: second.model, during, "
+                 "after: store.get('fieldmind.ondevice.activity') ?? null }", None, setup)
+
+    assert run == {"secondModel": None, "during": "skip", "after": None}
+
+
+@needs_node
+def test_the_problems_only_message_says_how_to_try_the_activity_model_again() -> None:
+    text = _phone("phonemode", "m.readyText({ readyMs: 1200 }, null, 'it did not load')", None)
+
+    assert 'Turn "On this phone" off and on to try the activity model again.' in text
+
+
+# A wllama stand-in that records the order of its calls, to see where the download ends.
+RECORDING_WLLAMA = """
+import { register } from "node:module";
+globalThis.calls = [];
+register("data:text/javascript," + encodeURIComponent(`
+export async function resolve(specifier, context, next) {
+  if (specifier === "/vendor/wllama/index.js") {
+    return { url: "data:text/javascript," + encodeURIComponent(
+      "export class Wllama { constructor() { this.modelManager = { getModelOrDownload: "
+      + "async (source) => { globalThis.calls.push('download ' + source.url); "
+      + "return 'model'; } }; }"
+      + " setCompat() {} async loadModel(model) { globalThis.calls.push('load ' + model); }"
+      + " getNumThreads() { return 1; } async exit() {} }"), shortCircuit: true };
+  }
+  return next(specifier, context);
+}`));
+"""
+
+
+@needs_node
+def test_the_model_is_marked_as_loading_only_after_its_download_has_finished() -> None:
+    url = (WEB / "js" / "ondevice.js").as_uri()
+    script = (f"{RECORDING_WLLAMA}const m = await import({json.dumps(url)});"
+              "await m.loadModel('http://phone/models/activity.gguf', "
+              "{ onDownloaded: () => globalThis.calls.push('downloaded') });"
+              "process.stdout.write(JSON.stringify(globalThis.calls));")
+
+    assert json.loads(_node(script)) == [
+        "download http://phone/models/activity.gguf", "downloaded", "load model"]

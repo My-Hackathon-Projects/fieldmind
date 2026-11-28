@@ -176,15 +176,23 @@ function loadParams({ threads, gpuLayers = 0, onProgress }) {
 }
 
 // source is a URL ending in .gguf (cached in OPFS after the first download) or a Blob or File.
+// onDownloaded is called once the file is in the cache, just before it is loaded into memory.
 // chat sends one chat request, in the shape the laptop sends to llama-server, to this model.
-export async function loadModel(source, options = {}) {
+export async function loadModel(source, { onDownloaded = () => {}, ...options } = {}) {
   const wllama = new Wllama(ASSETS, { allowOffline: true });
   wllama.setCompat(COMPAT);
   const params = loadParams(options);
   const started = performance.now();
   try {
-    if (typeof source === "string") await wllama.loadModelFromUrl(source, params);
-    else await wllama.loadModel([source], params);
+    if (typeof source === "string") {
+      // What wllama's loadModelFromUrl does, in two steps, so the caller sees where they meet.
+      const cached = await wllama.modelManager.getModelOrDownload({ url: source }, params);
+      onDownloaded();
+      await wllama.loadModel(cached, params);
+    } else {
+      onDownloaded();
+      await wllama.loadModel([source], params);
+    }
   } catch (err) {
     // A phone has little memory: free the workers before a retry loads a second copy.
     await wllama.exit();
