@@ -1,9 +1,11 @@
+import subprocess
 from pathlib import Path
 
 import httpx
 import pytest
 
-from pipeline.llama_server import server_command, wait_healthy
+from pipeline import llama_server
+from pipeline.llama_server import running_server, server_command, wait_healthy
 
 
 def test_server_binds_to_localhost_with_jinja_and_a_key() -> None:
@@ -43,3 +45,33 @@ def test_a_timeout_keeps_the_last_connection_error() -> None:
     with pytest.raises(TimeoutError) as raised:
         wait_healthy("http://x", lambda: True, timeout_s=0.01, get=refuse)
     assert isinstance(raised.value.__cause__, httpx.ConnectError)
+
+
+class StubbornProcess:
+    def __init__(self) -> None:
+        self.killed = False
+
+    def poll(self) -> None:
+        return None
+
+    def terminate(self) -> None:
+        pass
+
+    def kill(self) -> None:
+        self.killed = True
+
+    def wait(self, timeout: float) -> int:
+        if not self.killed:
+            raise subprocess.TimeoutExpired("llama-server", timeout)
+        return 0
+
+
+def test_a_server_that_ignores_terminate_is_killed(tmp_path: Path,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    process = StubbornProcess()
+    monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: process)
+    monkeypatch.setattr(llama_server, "wait_healthy", lambda *_a, **_k: None)
+    with pytest.raises(ValueError, match="evaluation failed"):
+        with running_server(Path("model.gguf"), 8099, "key", tmp_path / "server.log"):
+            raise ValueError("evaluation failed")
+    assert process.killed

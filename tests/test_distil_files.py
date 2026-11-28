@@ -14,6 +14,7 @@ JOB_FIELDS = {"task_description", "llm_as_a_judge_instructions",
 TEACHER = "zai.glm-5.3-low-thinking"
 PARALLEL_REQUESTS = 32
 LABELS_FILE = ROOT / "data" / "labels.json"
+ACTIVITY_LABELS = 16
 
 
 def job(task: str) -> dict[str, Any]:
@@ -57,8 +58,13 @@ def test_problem_labels_are_problem_and_ok() -> None:
     assert {label.rstrip(",") for label in mutator_labels("problem")} == {"problem", "ok"}
 
 
+def test_activity_mutators_cover_exactly_the_described_labels() -> None:
+    described = described_labels("activity")
+    assert len(described) == len(set(described)) == ACTIVITY_LABELS
+    assert sorted(mutator_labels("activity")) == sorted(described)
+
+
 @pytest.mark.skipif(not LABELS_FILE.exists(), reason="needs make data")
 def test_activity_labels_match_the_prepared_label_list() -> None:
     labels = sorted(json.loads(LABELS_FILE.read_text())["labels"])
     assert sorted(described_labels("activity")) == labels
-    assert sorted(mutator_labels("activity")) == labels

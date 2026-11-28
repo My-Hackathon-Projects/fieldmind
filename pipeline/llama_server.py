@@ -48,4 +48,8 @@ def running_server(model: Path, port: int, api_key: str, log: Path) -> Iterator[
             yield url
         finally:
             process.terminate()
-            process.wait(timeout=STOP_TIMEOUT_S)
+            try:
+                process.wait(timeout=STOP_TIMEOUT_S)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=STOP_TIMEOUT_S)

@@ -38,9 +38,10 @@ glossary:
 
 gguf:
 	@test -n "$(TASK)" -a -n "$(SLM)" || { echo "usage: make gguf TASK=activity|problem SLM=<slm-id>"; exit 2; }
-	@for attempt in $$(seq $(DOWNLOAD_ATTEMPTS)); do $(DISTIL) slm download --destination models/$(TASK) $(SLM) && break; \
+	@ok=; for attempt in $$(seq $(DOWNLOAD_ATTEMPTS)); do \
+		$(DISTIL) slm download --destination models/$(TASK) $(SLM) && { ok=1; break; }; \
 		echo "download attempt $$attempt failed, retrying"; sleep $(RETRY_WAIT_S); done; \
-	test -f models/$(TASK)/model.tar || { echo "model download failed $(DOWNLOAD_ATTEMPTS) times"; exit 1; }
+	test -n "$$ok" || { echo "model download failed $(DOWNLOAD_ATTEMPTS) times"; exit 1; }
 	tar -xf models/$(TASK)/model.tar -C models/$(TASK)
 	$(PY) -m pipeline.merge_lora models/$(TASK) models/$(TASK)/merged
 	$(CONVERT_PY) $(LLAMA_SRC)/convert_hf_to_gguf.py models/$(TASK)/merged \
