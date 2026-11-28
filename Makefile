@@ -1,4 +1,3 @@
-HOST ?= 0.0.0.0
 PORT ?= 8443
 CERTS ?= certs
 PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
@@ -10,6 +9,10 @@ LLAMA_SRC ?= tools/llama.cpp-src
 RETRY_WAIT_S ?= 10
 DOWNLOAD_ATTEMPTS ?= 3
 OFFLINE_ENV = HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HOME=$(CURDIR)/.cache/huggingface
+# FM_HOST_IP may be set in .env, which only the settings module reads.
+PAIRING_IP = $(shell $(PY) -c "from server.settings import settings; print(settings.host_ip)")
+RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
+SERVE_HOST = $(or $(HOST),$(PAIRING_IP),0.0.0.0)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
 .PHONY: install install-build lock raw-data data db baselines glossary gguf run serve serve-eval lint typecheck test scan
@@ -53,14 +56,14 @@ gguf:
 	llama-quantize models/fm-$(TASK)-f16.gguf models/fm-$(TASK)-q8_0.gguf Q8_0
 
 run:
-	$(PY) -m uvicorn server.app:app --host $(HOST) --port $(PORT) \
+	$(PY) -m uvicorn server.app:app --host $(RUN_HOST) --port $(PORT) \
 		--ssl-keyfile $(CERTS)/key.pem --ssl-certfile $(CERTS)/cert.pem --workers 1
 
 serve:
-	$(OFFLINE_ENV) $(PY) -m server.serve --host $(HOST)
+	$(OFFLINE_ENV) $(PY) -m server.serve --host $(SERVE_HOST)
 
 serve-eval:
-	$(OFFLINE_ENV) $(PY) -m server.serve --host $(HOST) --eval
+	$(OFFLINE_ENV) $(PY) -m server.serve --host $(SERVE_HOST) --eval
 
 lint:
 	$(PY) -m ruff check .
