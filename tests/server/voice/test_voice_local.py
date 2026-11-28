@@ -12,7 +12,14 @@ import pytest
 from numpy.typing import NDArray
 
 from server.settings import load_settings
-from server.voice.base import SAMPLE_RATE, Transcript, UnusableRecording, VoiceError, wav_bytes
+from server.voice.base import (
+    SAMPLE_RATE,
+    UNDECODABLE,
+    Transcript,
+    UnusableRecording,
+    VoiceError,
+    wav_bytes,
+)
 from server.voice.local import VOICE_CATALOG, PhononTTS, WhisperSTT, hotword_prompt
 
 SENTENCE = "Pulled out of hole to the casing shoe and circulated bottoms up."
@@ -79,6 +86,7 @@ def test_audio_that_cannot_be_decoded_is_rejected_before_the_model_loads() -> No
     with pytest.raises(UnusableRecording, match="could not decode 4 bytes of .webm") as raised:
         WhisperSTT(load, "prompt").transcribe(b"junk", ".webm")
     assert tempfile.gettempdir() not in str(raised.value)
+    assert raised.value.reason == UNDECODABLE
     assert loads == []
 
 

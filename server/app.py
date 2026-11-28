@@ -30,6 +30,7 @@ log = logging.getLogger(__name__)
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 # The submitted value and the rule's context are left out, so a 422 never echoes the request.
 VALIDATION_ERROR_FIELDS = ("type", "loc", "msg")
+VOICE_FAILED = "the speech service failed"
 
 
 def _add_error_handlers(app: FastAPI) -> None:
@@ -49,19 +50,20 @@ def _add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ModelError)
     async def model_error(request: Request, err: ModelError) -> JSONResponse:
         log.warning("%s", err, extra={"server": err.server, "path": request.url.path})
-        return JSONResponse({"detail": str(err)}, status_code=status.HTTP_502_BAD_GATEWAY)
+        return JSONResponse({"detail": f"the {err.server} model server returned an error"},
+                            status_code=status.HTTP_502_BAD_GATEWAY)
 
     # The more specific handler wins: no speech is for the user to redo, not an outage.
     @app.exception_handler(UnusableRecording)
     async def unusable_recording(request: Request, err: UnusableRecording) -> JSONResponse:
         log.info("%s", err, extra={"path": request.url.path})
-        return JSONResponse({"detail": str(err)},
+        return JSONResponse({"detail": err.reason},
                             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     @app.exception_handler(VoiceError)
     async def voice_error(request: Request, err: VoiceError) -> JSONResponse:
         log.warning("%s", err, extra={"path": request.url.path})
-        return JSONResponse({"detail": str(err)},
+        return JSONResponse({"detail": VOICE_FAILED},
                             status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 

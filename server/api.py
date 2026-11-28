@@ -59,6 +59,8 @@ FIELD_PROBLEM_TYPE = ""
 MODELS_PATH = "/models"
 GGUF_SUFFIX = ".gguf"
 GGUF_MEDIA_TYPE = "application/octet-stream"
+UNKNOWN_WELLBORE = "unknown wellbore"
+NOT_SERVED = "not served"
 
 
 class EntryStore(Protocol):
@@ -110,7 +112,7 @@ def _wellbore(store: EntryStore, wellbore: str | None) -> str | None:
     try:
         return store.require_wellbore(wellbore)
     except ValueError as err:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from err
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNKNOWN_WELLBORE) from err
 
 
 def _with_following(store: EntryStore, entries: Sequence[Entry]) -> list[Source]:
@@ -145,7 +147,7 @@ def model_files(settings: Settings) -> APIRouter:
     def model_file(name: str) -> FileResponse:
         path = files.get(name)
         if path is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, f"{MODELS_PATH}/{name} is not served")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, NOT_SERVED)
         return FileResponse(path, media_type=GGUF_MEDIA_TYPE)
 
     return router

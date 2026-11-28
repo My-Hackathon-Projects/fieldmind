@@ -16,6 +16,7 @@ LANGUAGE = "en"
 MONO = 1
 PCM = np.dtype("<i2")
 SAMPLE_RATE = 16000
+UNDECODABLE = "the recording could not be decoded; record again"
 
 
 class VoiceError(RuntimeError):
@@ -25,8 +26,13 @@ class VoiceError(RuntimeError):
 class UnusableRecording(VoiceError):
     """The recording holds nothing to transcribe; the user should record again.
 
-    The message is meant for the user and never contains a path.
+    reason is a fixed message for the user. The diagnostic, such as a size or a decoder error,
+    is only in the message the server logs.
     """
+
+    def __init__(self, reason: str, diagnostic: str = "") -> None:
+        super().__init__(f"{reason}: {diagnostic}" if diagnostic else reason)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -55,7 +61,7 @@ def decode(audio: bytes, suffix: str) -> NDArray[np.float32]:
         return decode_audio(io.BytesIO(audio), sampling_rate=SAMPLE_RATE)
     except (OSError, ValueError) as err:
         raise UnusableRecording(
-            f"could not decode {len(audio)} bytes of {suffix} audio: {err}") from err
+            UNDECODABLE, f"could not decode {len(audio)} bytes of {suffix} audio: {err}") from err
 
 
 def wav_bytes(samples: NDArray[np.float32], sample_rate: int) -> bytes:

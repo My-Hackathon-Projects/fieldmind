@@ -33,6 +33,7 @@ CLASSIFY = {"text": "Lost circulation at 1200 m", "earlier": ["Drilled to 1200 m
             "wellbore": WELLBORES[0]}
 ASK = {"question": "When did we lose circulation before?", "wellbore": None}
 TTS = {"text": "Circulation was lost twice."}
+SERVER_LEAK = "/Users/operator/models/fm-problem.gguf: Traceback (most recent call last)"
 
 
 def entry_json(entry: Entry) -> dict[str, Any]:
@@ -329,10 +330,12 @@ def test_invalid_input_is_rejected_before_any_model_runs(api: Api, path: str,
     assert api.store.inserted == []
 
 
-def test_an_unknown_wellbore_is_named_in_the_error(api: Api) -> None:
+def test_an_unknown_wellbore_is_refused_without_echoing_it(api: Api) -> None:
     resp = api.client.post("/api/classify", headers=AUTH, json={**CLASSIFY, "wellbore": "NO 9"})
 
-    assert resp.json() == {"detail": "unknown wellbore 'NO 9'"}
+    assert resp.status_code == 422
+    assert resp.json() == {"detail": "unknown wellbore"}
+    assert "NO 9" not in resp.text
 
 
 def test_texts_at_the_limits_are_accepted(api: Api) -> None:
@@ -449,35 +452,44 @@ def test_an_unreachable_model_server_is_named_in_a_503(path: str, body: dict[str
     assert api.store.inserted == []
 
 
-def test_a_model_server_error_is_a_502_with_its_message() -> None:
-    api = Api(FakeLlm(ModelError("activity", "returned HTTP 500: boom")))
+def test_a_model_server_error_is_a_502_without_its_reply() -> None:
+    api = Api(FakeLlm(ModelError("activity", f"returned HTTP 500: {SERVER_LEAK}")))
 
     resp = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY)
 
     assert resp.status_code == 502
-    assert resp.json() == {"detail": "activity model server returned HTTP 500: boom"}
+    assert resp.json() == {"detail": "the activity model server returned an error"}
 
 
 @pytest.mark.parametrize(("path", "body"), [
     ("/api/tts", {"json": TTS}),
     ("/api/stt", {"files": upload()}),
 ])
-def test_a_voice_failure_is_a_503_with_its_message(path: str, body: dict[str, Any]) -> None:
-    api = Api(voice=FakeVoice(VoiceError("Phonon is not installed")))
+def test_a_voice_failure_is_a_503_without_its_cause(path: str, body: dict[str, Any]) -> None:
+    api = Api(voice=FakeVoice(VoiceError(f"ptts exited with 1: {SERVER_LEAK}")))
 
     resp = api.client.post(path, headers=AUTH, **body)
 
     assert resp.status_code == 503
-    assert resp.json() == {"detail": "Phonon is not installed"}
+    assert resp.json() == {"detail": "the speech service failed"}
 
 
 def test_a_recording_without_speech_asks_the_user_to_record_again() -> None:
-    api = Api(voice=FakeVoice(UnusableRecording("no speech was heard in the recording")))
+    api = Api(voice=FakeVoice(UnusableRecording("no speech was heard in the recording",
+                                                SERVER_LEAK)))
 
     resp = api.client.post("/api/stt", headers=AUTH, files=upload())
 
     assert resp.status_code == 422
     assert resp.json() == {"detail": "no speech was heard in the recording"}
+
+
+def test_an_unsupported_upload_is_refused_without_echoing_its_name(api: Api) -> None:
+    resp = api.client.post("/api/stt", headers=AUTH,
+                           files=upload("speech.secret-name", "application/octet-stream"))
+
+    assert resp.status_code == 422
+    assert "secret-name" not in resp.text
 
 
 def test_ask_numbers_the_sources_oldest_first(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -535,6 +547,12 @@ def test_a_range_request_gets_only_those_bytes(model_api: Api) -> None:
     "/models/..%2fother.gguf", "/models/activity.gguf/x", "/models/ACTIVITY.gguf"])
 def test_no_other_file_is_reachable_under_models(model_api: Api, path: str) -> None:
     assert model_api.client.get(path).status_code == 404, path
+
+
+def test_a_file_that_is_not_served_is_not_named_in_the_404(model_api: Api) -> None:
+    resp = model_api.client.get("/models/other.gguf")
+
+    assert resp.json() == {"detail": "not served"}
 
 
 @pytest.mark.parametrize("path", ["/models/../models/other.gguf", "/models/../README.md",

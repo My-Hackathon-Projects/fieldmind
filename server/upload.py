@@ -8,13 +8,14 @@ from pathlib import Path
 from fastapi import HTTPException, Request, status
 from starlette.datastructures import UploadFile
 
-from server.voice.base import VoiceError, check_suffix
+from server.voice.base import AUDIO_SUFFIXES, VoiceError, check_suffix
 
 AUDIO_FIELD = "audio"
 # Room for the boundary lines and part headers around the single file part.
 MULTIPART_OVERHEAD_BYTES = 16 * 1024
 MEDIA_SUFFIXES = {"audio/webm": ".webm", "audio/mp4": ".mp4", "audio/wav": ".wav",
                   "audio/x-wav": ".wav", "audio/wave": ".wav"}
+UNSUPPORTED = f"the recording must be one of {', '.join(sorted(AUDIO_SUFFIXES))}"
 
 
 def _too_large(max_bytes: int) -> HTTPException:
@@ -32,7 +33,7 @@ def audio_suffix(upload: UploadFile) -> str:
     try:
         check_suffix(suffix)
     except VoiceError as err:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from err
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNSUPPORTED) from err
     return suffix
 
 
