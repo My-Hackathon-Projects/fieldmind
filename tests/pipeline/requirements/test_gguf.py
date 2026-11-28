@@ -92,3 +92,39 @@ def test_refuses_a_truncated_file(tmp_path: Path, write_gguf: WriteGguf) -> None
 
     with pytest.raises(ValueError, match="past the end of the file"):
         tensor_digests(read_gguf(path))
+
+
+def _key(text: bytes) -> bytes:
+    return struct.pack("<Q", len(text)) + text
+
+
+def _one_value(key: bytes, value: bytes) -> bytes:
+    return b"GGUF" + struct.pack("<IQQ", 3, 0, 1) + key + value
+
+
+MALFORMED = {
+    "alignment of 0": (_one_value(_key(b"general.alignment"), struct.pack("<II", 4, 0)),
+                       "must be above 0"),
+    "alignment as a string": (_one_value(_key(b"general.alignment"),
+                                         struct.pack("<I", 8) + _key(b"x")),
+                              "not an unsigned integer"),
+    "signed alignment": (_one_value(_key(b"general.alignment"), struct.pack("<Ii", 5, 32)),
+                         "not an unsigned integer"),
+    "string past the end": (_one_value(_key(b"k"), struct.pack("<IQ", 8, 10**6)),
+                            "runs past the end of the file"),
+    "key past the end": (b"GGUF" + struct.pack("<IQQQ", 3, 0, 1, 10**9),
+                         "runs past the end of the file"),
+    "array past the end": (_one_value(_key(b"k"), struct.pack("<IIQ", 9, 4, 10**9)),
+                           "runs past the end of the file"),
+    "key not UTF-8": (_one_value(_key(b"\xff\xfe"), struct.pack("<II", 4, 1)), "not UTF-8"),
+}
+
+
+@pytest.mark.parametrize("case", MALFORMED, ids=str)
+def test_malformed_headers_are_refused_with_a_reason(tmp_path: Path, case: str) -> None:
+    data, reason = MALFORMED[case]
+    path = tmp_path / "bad.gguf"
+    path.write_bytes(data)
+
+    with pytest.raises(ValueError, match=reason):
+        read_gguf(path)

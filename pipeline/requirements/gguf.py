@@ -17,6 +17,7 @@ SUPPORTED_VERSION = 3
 DEFAULT_ALIGNMENT = 32
 ALIGNMENT_KEY = "general.alignment"
 STRING_TYPE = 8
+UNSIGNED_TYPES = (0, 2, 4, 10)
 ARRAY_TYPE = 9
 # Metadata value type id: struct format of one value.
 SCALAR_FORMATS = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?",
@@ -76,25 +77,43 @@ class _Reader:
     def count(self) -> int:
         return self.integer("<Q")
 
+    def advance(self, length: int) -> None:
+        """Move past length bytes, refusing to move past the end of the file."""
+        if self.position + length > len(self._buffer):
+            raise ValueError(f"{self._path}: a value of {length} bytes at byte {self.position} "
+                             f"runs past the end of the file ({len(self._buffer)} bytes)")
+        self.position += length
+
     def string(self) -> str:
         length = self.count()
-        raw = self._buffer[self.position:self.position + length]
-        self.position += length
-        return raw.decode("utf-8")
+        start = self.position
+        self.advance(length)
+        try:
+            return self._buffer[start:self.position].decode("utf-8")
+        except UnicodeDecodeError as err:
+            raise ValueError(f"{self._path}: the string at byte {start} is not UTF-8") from err
+
+    def alignment(self, value_type: int) -> int:
+        if value_type not in UNSIGNED_TYPES:
+            raise ValueError(f"{self._path}: {ALIGNMENT_KEY} has value type {value_type}, not "
+                             "an unsigned integer")
+        alignment = self.integer(SCALAR_FORMATS[value_type])
+        if alignment <= 0:
+            raise ValueError(f"{self._path}: {ALIGNMENT_KEY} is {alignment}; it must be above 0")
+        return alignment
 
     def skip_value(self, value_type: int) -> None:
         if value_type == STRING_TYPE:
-            length = self.count()
-            self.position += length
+            self.advance(self.count())
         elif value_type == ARRAY_TYPE:
             item_type, items = self.integer("<I"), self.count()
             if item_type in SCALAR_FORMATS:
-                self.position += items * struct.calcsize(SCALAR_FORMATS[item_type])
+                self.advance(items * struct.calcsize(SCALAR_FORMATS[item_type]))
             else:
                 for _ in range(items):
                     self.skip_value(item_type)
         elif value_type in SCALAR_FORMATS:
-            self.position += struct.calcsize(SCALAR_FORMATS[value_type])
+            self.advance(struct.calcsize(SCALAR_FORMATS[value_type]))
         else:
             raise ValueError(f"{self._path}: unknown metadata value type {value_type}")
 
@@ -127,7 +146,7 @@ def read_gguf(path: Path) -> GgufFile:
             start = reader.position
             value_type = reader.integer("<I")
             if key == ALIGNMENT_KEY:
-                alignment = reader.integer(SCALAR_FORMATS[value_type])
+                alignment = reader.alignment(value_type)
             else:
                 reader.skip_value(value_type)
             metadata[key] = hashlib.sha256(reader.raw(start)).hexdigest()

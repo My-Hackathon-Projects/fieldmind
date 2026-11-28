@@ -227,6 +227,16 @@ def test_weights_fail_when_the_shipped_file_is_the_base(shipped_root: Path,
     assert distillation.weights_differ(make_ctx(shipped_root)).status is Status.FAIL
 
 
+def test_weights_fail_with_the_reason_on_a_broken_file(shipped_root: Path,
+                                                       make_ctx: MakeContext) -> None:
+    (shipped_root / "models/fm-activity-q8_0.gguf").write_bytes(b"GGUF" + bytes(4))
+
+    result = distillation.weights_differ(make_ctx(shipped_root))
+
+    assert result.status is Status.FAIL
+    assert "could not read the GGUF files" in result.how and "version 0" in result.how
+
+
 def test_weights_skip_without_the_base_model(shipped_root: Path, make_ctx: MakeContext) -> None:
     (shipped_root / BASE_GGUF).unlink()
 

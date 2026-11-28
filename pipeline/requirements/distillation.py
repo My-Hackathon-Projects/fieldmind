@@ -211,7 +211,10 @@ def weights_differ(ctx: Context) -> Result:
     evidence = (*map(str, shipped.values()), str(BASE_GGUF), str(MANIFEST))
     parts = []
     for task, path in shipped.items():
-        diff = compare(ctx.root / path, ctx.root / BASE_GGUF)
+        try:
+            diff = compare(ctx.root / path, ctx.root / BASE_GGUF)
+        except ValueError as err:
+            return Result(Status.FAIL, f"could not read the GGUF files: {err}", evidence)
         if not diff.differing_tensors:
             return Result(Status.FAIL, f"{path} has the same tensor data as {BASE_GGUF}",
                           evidence)
