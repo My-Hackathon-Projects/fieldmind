@@ -109,6 +109,16 @@ def test_the_log_is_written_in_a_new_private_folder(tmp_path: Path,
     assert log.stat().st_mode & 0o777 == 0o600
 
 
+def test_an_existing_log_folder_others_can_read_is_made_private(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    folder = tmp_path / "logs"
+    folder.mkdir()
+    folder.chmod(0o755)
+    start_server(ServerSpec(Path("model.gguf"), 8099, folder / "server.log"), Path("key.txt"))
+    assert folder.stat().st_mode & 0o777 == 0o700
+
+
 def test_a_link_at_the_log_path_is_refused_and_its_target_kept(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(subprocess, "Popen", fake_popen)

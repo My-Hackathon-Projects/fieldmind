@@ -93,7 +93,6 @@ def serve(config: Settings, with_base: bool, host: str) -> None:
     problems = missing_files(servers, config)
     if problems:
         raise SystemExit("cannot start FieldMind:\n" + "\n".join(problems))
-    config.logs_dir.mkdir(parents=True, exist_ok=True)
     # uvicorn imports the app in this process, so it reuses these values; the export keeps any
     # later load_settings(os.environ) on the same key and token.
     os.environ["FM_TOKEN"] = config.token

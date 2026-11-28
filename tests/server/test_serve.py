@@ -143,7 +143,6 @@ def test_servers_and_api_share_the_keys_and_stop_after_the_api(
     serve.serve(config, with_base=True, host="0.0.0.0")
     assert events == [f"start [8081, 8082, 8083, 8084] {config.llm_key}",
                       f"api 0.0.0.0 {config.llm_key} {config.token}", "stop"]
-    assert config.logs_dir.is_dir()
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])

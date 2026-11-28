@@ -65,9 +65,13 @@ def wait_healthy(url: str, is_running: Callable[[], bool], timeout_s: float = ST
 
 
 def open_log(path: Path) -> TextIO:
-    """The log truncated for writing in an owner-only folder; a link at the path is refused."""
+    """The log truncated for writing in an owner-only folder; a link at the path is refused.
+
+    A folder others could write to is refused, as they may have planted files in it; one they can
+    only read, such as a logs/ folder made before this check, is closed to them.
+    """
     path.parent.mkdir(mode=LOG_FOLDER_MODE, parents=True, exist_ok=True)
-    owner_only(path.parent)
+    owner_only(path.parent).chmod(LOG_FOLDER_MODE)
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
     return os.fdopen(os.open(path, flags, LOG_FILE_MODE), "w")
 
