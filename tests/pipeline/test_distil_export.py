@@ -8,7 +8,7 @@ from pipeline.distil_export import balanced_sample, export_task, message_row
 
 def frame(n_ok: int, n_problem: int, prefix: str) -> pd.DataFrame:
     labels = ["ok"] * n_ok + ["problem"] * n_problem
-    return pd.DataFrame({"comment": [f"{prefix} entry {i}" for i in range(len(labels))],
+    return pd.DataFrame({"input": [f"{prefix} entry {i}" for i in range(len(labels))],
                          "problem": labels})
 
 

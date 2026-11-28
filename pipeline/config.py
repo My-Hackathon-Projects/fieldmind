@@ -19,3 +19,4 @@ class PrepareConfig:
     problem_seeds_per_label: int = 100
     distil_test_rows: int = 400
     seed: int = 7
+    context_entries: int = 2

@@ -21,7 +21,7 @@ def balanced_sample(df: pd.DataFrame, target: str, per_label: int, seed: int) ->
 def write_jsonl(df: pd.DataFrame, target: str, path: Path) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as f:
-        for text, answer in zip(df["comment"], df[target], strict=True):
+        for text, answer in zip(df["input"], df[target], strict=True):
             f.write(json.dumps(message_row(text, answer), ensure_ascii=False) + "\n")
     return len(df)
 

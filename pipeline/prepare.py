@@ -11,6 +11,7 @@ import pandas as pd
 
 from pipeline.clean import clean_entries
 from pipeline.config import PrepareConfig
+from pipeline.context import add_model_inputs
 from pipeline.distil_export import export_task
 from pipeline.labels import (
     activity_labels,
@@ -22,7 +23,7 @@ from pipeline.labels import (
 from pipeline.load import explode_activities, read_reports
 from pipeline.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks
 
-CSV_COLUMNS = ["comment", "label", "problem", "wellbore", "date"]
+CSV_COLUMNS = ["comment", "input", "label", "problem", "wellbore", "date"]
 
 
 def build_entries(cfg: PrepareConfig) -> tuple[pd.DataFrame, dict[str, str], list[str]]:
@@ -31,6 +32,7 @@ def build_entries(cfg: PrepareConfig) -> tuple[pd.DataFrame, dict[str, str], lis
     print(f"reports={len(reports)} entries={len(entries)}")
     df = clean_entries(entries, cfg.min_comment_chars, cfg.max_entry_hours)
     df["problem"] = problem_labels(df["state"], df["state_detail"])
+    df["input"] = add_model_inputs(df, cfg.context_entries)
     held_out = holdout_slots(df, cfg.test_fraction)
     df["split"] = assign_split(df, held_out)
     df = remove_leaks(df)

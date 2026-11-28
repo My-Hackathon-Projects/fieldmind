@@ -16,13 +16,13 @@ from pipeline.metrics import scores
 
 
 def task_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str) -> dict[str, list[str]]:
-    train_texts, test_texts = list(train["comment"]), list(test["comment"])
+    train_texts, test_texts = list(train["input"]), list(test["input"])
     predictions = {
         "majority": majority(list(train[target]), len(test)),
         "tfidf": tfidf_predict(train_texts, list(train[target]), test_texts),
     }
     if target == "problem":
-        predictions["keyword"] = keyword_problem(test_texts)
+        predictions["keyword"] = keyword_problem(list(test["comment"]))
     return predictions
 
 
