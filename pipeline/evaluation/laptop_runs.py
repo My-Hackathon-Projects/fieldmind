@@ -9,7 +9,7 @@ from pipeline.evaluation.local_eval import latency_ms
 from pipeline.evaluation.local_runs import QUANTISATIONS
 from pipeline.evaluation.scored_rows import ScoredSet, agreement
 from pipeline.evaluation.significance import mcnemar
-from pipeline.evaluation.sources import read_predictions, relative
+from pipeline.evaluation.sources import read_predictions
 
 MIB = 1 << 20
 QUANTISED = ("f16", "q8_0", *(kind.lower() for kind in QUANTISATIONS))
@@ -36,7 +36,7 @@ def quantisation(scored: ScoredSet, prefix: str, metric: str, local: Path,
                                                      scored.predictions[reference]),
             "mcnemar_against_f16": asdict(mcnemar(scored.correct(key), scored.correct(f16))),
             "file_mib": runs[name]["model_bytes"] / MIB,
-            "file": relative(Path(runs[name]["model"]), local),
+            "file": runs[name]["model"],
             "sha256": runs[name]["model_sha256"],
             "latency_ms": latency_ms(read_predictions(local_file(local, name)).latencies_ms or []),
         }

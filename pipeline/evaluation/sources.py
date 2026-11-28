@@ -177,8 +177,9 @@ def sha256(path: Path) -> str:
 
 
 def relative(path: Path, local: Path | None = None) -> str:
-    """The path as a reader of the repository knows it; files of our laptop runs are named
-    relative to that folder, which lives wherever --local-runs pointed."""
+    """The path as a reader of the repository knows it: relative to the repository, or to the
+    laptop-runs folder (which lives wherever --local-runs pointed), else the file name only, so
+    no home folder is ever written into a result."""
     if local is not None and path.is_relative_to(local):
         return f"{LOCAL_RUNS_NAME}/{path.relative_to(local)}"
-    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name

@@ -53,3 +53,4 @@ def test_methods_have_unique_keys_and_include_base_teacher_and_shipped(task: str
 def test_paths_are_shown_relative_to_the_repository_or_the_laptop_runs(tmp_path: Path) -> None:
     assert relative(ROOT / "data" / "labels.json") == "data/labels.json"
     assert relative(tmp_path / "runs.json", tmp_path) == "<local runs>/runs.json"
+    assert relative(tmp_path / "elsewhere" / "model.gguf") == "model.gguf"

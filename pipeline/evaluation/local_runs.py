@@ -27,7 +27,7 @@ from pipeline.data.distil_export import Row, read_rows
 from pipeline.data.labels import PROBLEM
 from pipeline.evaluation import problem_alerts
 from pipeline.evaluation.local_eval import PROBLEM_LABELS, run
-from pipeline.evaluation.sources import sha256
+from pipeline.evaluation.sources import relative, sha256
 from pipeline.inference.llama_server import running_server
 
 MODELS = ROOT / "models"
@@ -123,7 +123,8 @@ def score_model(spec: LocalModel, port: int, out: Path) -> RunRecord:
     (out / f"{spec.name}.jsonl").write_text("".join(
         json.dumps({"gold": r.answer, "prediction": p.label, "ms": round(p.latency_ms, 2)}) + "\n"
         for r, p in zip(rows, predictions, strict=True)))
-    return RunRecord(name=spec.name, model=str(spec.model), model_bytes=spec.model.stat().st_size,
+    return RunRecord(name=spec.name, model=relative(spec.model, out),
+                     model_bytes=spec.model.stat().st_size,
                      model_sha256=sha256(spec.model), rows=len(rows), load_average_before=before,
                      load_average_after=after)
 
