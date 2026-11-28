@@ -25,6 +25,7 @@ import pandas as pd
 from pipeline.config import DATA_DIR, ROOT, PrepareConfig
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.data.split import TEST, TRAIN, well_slot
+from pipeline.evaluation.significance import interval
 from pipeline.inference.chat import CHAT_PATH, label_probability, reply_text, scored_request_body
 from pipeline.inference.llama_server import running_server
 from server.safety import SafetyTerms, load_terms, load_threshold, matched_terms
@@ -38,9 +39,6 @@ LABELS = (PROBLEM, OK)
 MODEL = ROOT / "models" / "fm-problem-q8_0.gguf"
 REQUEST_TIMEOUT_S = 60.0
 CONCURRENCY = 4
-RESAMPLES = 1000
-SEED = 20261128
-CI_PERCENTILES = (2.5, 97.5)
 
 Event = tuple[int, int]
 
@@ -102,14 +100,6 @@ def choose_threshold(table: Sequence[tuple[float, AlertScores]],
     if not allowed:
         raise ValueError(f"no threshold keeps false alarms at {max_false_alarms_per_day} per day")
     return max(allowed)[1]
-
-
-def interval(statistic: Callable[[np.ndarray], float], size: int) -> tuple[float, float]:
-    """Percentile bootstrap over positions 0..size-1, fixed seed."""
-    rng = np.random.default_rng(SEED)
-    values = [statistic(rng.integers(0, size, size)) for _ in range(RESAMPLES)]
-    low, high = np.percentile(values, CI_PERCENTILES)
-    return float(low), float(high)
 
 
 def entry_intervals(gold: Sequence[bool],
