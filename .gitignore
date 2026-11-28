@@ -9,6 +9,7 @@ certs/
 *.safetensors
 *.pem
 *.wav
+distil/**/*.jsonl
 
 # Local tools, caches and logins kept next to the code
 .cache/

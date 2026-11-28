@@ -1,0 +1,77 @@
+"""Build every dataset FieldMind needs from the raw Volve reports.
+
+Run: python -m pipeline.prepare   (or: make data)
+Writes data/activities.parquet, data/train.csv, data/test.csv, data/labels.json,
+distil/activity/{train,test}.jsonl and distil/problem/{train,test}.jsonl.
+"""
+
+import json
+
+import pandas as pd
+
+from pipeline.clean import clean_entries
+from pipeline.config import PrepareConfig
+from pipeline.distil_export import export_task
+from pipeline.labels import (
+    activity_labels,
+    choose_activity_labels,
+    label_list,
+    low_test_support,
+    problem_labels,
+)
+from pipeline.load import explode_activities, read_reports
+from pipeline.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks
+
+CSV_COLUMNS = ["comment", "label", "problem", "wellbore", "date"]
+
+
+def build_entries(cfg: PrepareConfig) -> tuple[pd.DataFrame, dict[str, str], list[str]]:
+    reports = read_reports(cfg.raw_dir)
+    entries = explode_activities(reports)
+    print(f"reports={len(reports)} entries={len(entries)}")
+    df = clean_entries(entries, cfg.min_comment_chars, cfg.max_entry_hours)
+    df["problem"] = problem_labels(df["state"], df["state_detail"])
+    held_out = holdout_slots(df, cfg.test_fraction)
+    df["split"] = assign_split(df, held_out)
+    df = remove_leaks(df)
+    mapping = choose_activity_labels(df.loc[df["split"] == TRAIN, "code_raw"], cfg.top_k_codes)
+    df["label"] = activity_labels(df["code_raw"], mapping)
+    return df, mapping, held_out
+
+
+def report(df: pd.DataFrame, held_out: list[str]) -> None:
+    print("test well slots:", held_out)
+    print(df["split"].value_counts().to_string())
+    print(pd.crosstab(df["state"].fillna("NA"), df["state_detail"].fillna("NA")).to_string())
+    print(pd.crosstab(df["problem"], df["split"], normalize="columns").round(3).to_string())
+    print(pd.crosstab(df["label"], df["split"]).to_string())
+
+
+def main(cfg: PrepareConfig | None = None) -> None:
+    cfg = cfg or PrepareConfig()
+    df, mapping, held_out = build_entries(cfg)
+    report(df, held_out)
+
+    cfg.data_dir.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(cfg.data_dir / "activities.parquet", index=False)
+    train, test = df[df["split"] == TRAIN], df[df["split"] == TEST]
+    train[CSV_COLUMNS].to_csv(cfg.data_dir / "train.csv", index=False)
+    test[CSV_COLUMNS].to_csv(cfg.data_dir / "test.csv", index=False)
+    labels = label_list(mapping)
+    thin = low_test_support(test["label"], labels, cfg.min_test_rows_per_label)
+    if thin:
+        print(f"labels with fewer than {cfg.min_test_rows_per_label} test rows "
+              f"(scores are noisy): {thin}")
+    meta = {"labels": labels, "code_to_label": mapping, "test_well_slots": held_out,
+            "low_test_support": thin}
+    (cfg.data_dir / "labels.json").write_text(json.dumps(meta, indent=2) + "\n")
+
+    for task, target, per_label in (("activity", "label", cfg.activity_seeds_per_label),
+                                    ("problem", "problem", cfg.problem_seeds_per_label)):
+        counts = export_task(train, test, target, cfg.distil_dir / task, per_label,
+                             cfg.distil_test_rows, cfg.seed)
+        print(f"distil/{task}: {counts}")
+
+
+if __name__ == "__main__":
+    main()

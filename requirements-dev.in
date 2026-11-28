@@ -1,6 +1,7 @@
 -c requirements.txt
 bandit
 mypy
+pandas-stubs
 pip-audit
 pip-tools
 pytest

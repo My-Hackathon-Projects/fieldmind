@@ -39,7 +39,7 @@ flowchart LR
 | --- | --- |
 | HTTPS web app skeleton with a phone mic test | Done |
 | Hash-pinned dependencies, lint, type check, tests and CI | Done |
-| Data pipeline: Volve reports to labelled entries, split by wellbore | Planned ([M2](../../milestone/2)) |
+| Data pipeline, held-out wells, distil training files and baselines | Done |
 | distil-trained activity and problem classifiers | Planned ([M3](../../milestone/3)) |
 | Offline app: speech in, classify, ask, speech out, dashboard | Planned ([M4](../../milestone/4)) |
 | Benchmark against keyword rules, TF-IDF, the base model and the teacher | Planned ([M5](../../milestone/5)) |
@@ -59,6 +59,14 @@ make lint typecheck test      # the same checks CI runs
 `make install-build` adds the training and data tools (torch, transformers, datasets). Dependencies
 are listed in the `requirements*.in` files and locked with `make lock`.
 
+Build the datasets (needs `make install-build`; only the download needs internet):
+
+```bash
+make raw-data     # download the Volve reports into data/raw/
+make data         # entries, labels, held-out wells, distil files
+make baselines    # keyword, majority and TF-IDF scores
+```
+
 Run the app over HTTPS (certificates from [mkcert](https://github.com/FiloSottile/mkcert) in `certs/`):
 
 ```bash
@@ -66,6 +74,22 @@ make run
 ```
 
 Then open `https://localhost:8443`.
+
+## Data and baselines
+
+The 1,759 Volve daily reports hold 23,447 activity entries. Each gets two labels written by the
+crew: an **activity code** (15 most common in training, plus `other`) and a **problem flag** (the
+step failed, or its detail is anything but "success"; 12% of entries).
+
+The test set is **whole wells the models never see**: the newest drilling (the F-11 well with its
+sidetracks, and F-10), 3,038 entries. Sidetracks stay with their parent well, and a training entry
+that repeats a test comment is removed, so phrasing cannot leak across.
+
+| Baseline on the held-out wells | Activity (macro-F1) | Problem (F1) |
+| --- | --- | --- |
+| Majority class | 0.03 | 0.00 |
+| Keyword rules | n/a | 0.24 |
+| TF-IDF + logistic regression | 0.47 | 0.38 |
 
 ## Built with
 

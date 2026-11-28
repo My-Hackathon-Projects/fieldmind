@@ -14,10 +14,7 @@ markers = [
 
 [tool.mypy]
 python_version = "3.11"
-files = ["server", "tests"]
+files = ["server", "pipeline", "tests"]
 explicit_package_bases = true
+mypy_path = "typings"
 strict = true
-
-[[tool.mypy.overrides]]
-module = ["chdb.*", "ptts.*", "faster_whisper.*", "qrcode.*"]
-ignore_missing_imports = true
