@@ -1,4 +1,4 @@
-const CACHE = "fieldmind-shell-v1";
+const CACHE = "fieldmind-shell-v2";
 const SHELL = [
   "/",
   "/style.css",
@@ -11,10 +11,16 @@ const SHELL = [
   "/js/dictation.js",
   "/js/log.js",
   "/js/main.js",
+  "/js/ondevice.js",
   "/js/recorder.js",
   "/js/status.js",
   "/js/tabs.js",
   "/js/ui.js",
+  "/vendor/wllama/index.js",
+  "/vendor/wllama/wllama.wasm",
+  "/vendor/wllama/compat/wllama.wasm",
+  "/vendor/wllama/LICENCE",
+  "/vendor/wllama/LICENSE-llama.cpp",
 ];
 
 self.addEventListener("install", (event) => {

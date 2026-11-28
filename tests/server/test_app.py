@@ -21,6 +21,14 @@ def test_responses_carry_security_headers_even_when_refused() -> None:
     assert "microphone=(self)" in headers["permissions-policy"]
 
 
+def test_shell_is_cross_origin_isolated_and_may_run_wasm_workers() -> None:
+    headers = client.get("/").headers
+    assert headers["cross-origin-opener-policy"] == "same-origin"
+    assert headers["cross-origin-embedder-policy"] == "require-corp"
+    assert "script-src 'self' 'wasm-unsafe-eval';" in headers["content-security-policy"]
+    assert "worker-src 'self' blob:;" in headers["content-security-policy"]
+
+
 def test_api_docs_are_disabled() -> None:
     for path in ("/docs", "/redoc", "/openapi.json"):
         assert client.get(path).status_code == 404, path
