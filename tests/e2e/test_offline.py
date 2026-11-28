@@ -19,7 +19,7 @@ import time
 import wave
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +113,11 @@ ENTRY = "Pulled out of hole, overpull 25 tonnes at 2840 metres, worked pipe free
 QUESTION = "When did we lose circulation before, and what fixed it?"
 SPOKEN = "Pulled out of hole and circulated bottoms up."
 HEARD_WORD = "hole"
+# 32 random bytes are 43 URL-safe characters, above the app's 32-character minimum.
+SECRET_BYTES = 32
+SECRET_CHARS = 43
+# The phone names an entry with 16 random bytes, 32 hex characters.
+CLIENT_ID_BYTES = 16
 GGUF_MAGIC = b"GGUF"
 WAV_MAGIC = b"RIFF"
 
@@ -249,6 +254,20 @@ class Features:
         rows = self.get("/api/stats")["rows"]
         return sum(int(row["entries"]) for row in rows if row["wellbore"] == wellbore)
 
+    def field_entry(self, wellbore: str) -> str:
+        """An entry the phone logged offline, sent twice as a phone resending after a drop."""
+        before = self.entries(wellbore)
+        body = {"id": secrets.token_hex(CLIENT_ID_BYTES), "wellbore": wellbore, "text": ENTRY,
+                "logged_at": datetime.now(UTC).isoformat()}
+        first = self.post("/api/entries", body).json()
+        assert first["recorded"] is True, first
+        again = self.post("/api/entries", body).json()
+        assert again["recorded"] is False, again
+        after = self.entries(wellbore)
+        assert after == before + 1, f"stats entries for {wellbore}: {before} then {after}"
+        return (f"recorded, then not recorded again on resend; activity "
+                f"{first['entry']['activity']}; {wellbore} entries {before} to {after}")
+
     def ask(self) -> str:
         result = self.post("/api/ask", {"question": QUESTION}).json()
         assert result["answer"] and result["sources"], result
@@ -279,6 +298,7 @@ class Features:
         self.record("/models/problem.gguf", lambda: self.model_file(ondevice["problem"]["url"]))
         self.record("/api/classify", lambda: self.classify(None))
         self.record("/api/classify with wellbore", lambda: self.classify(wellbores[0]))
+        self.record("/api/entries", lambda: self.field_entry(wellbores[0]))
         self.record("/api/ask", self.ask)
         self.record("/api/tts", self.tts)
         self.record("/api/stt", self.stt)
@@ -309,7 +329,8 @@ def stack(request: pytest.FixtureRequest, tmp_path: Path,
     shutil.copy(ROOT / "data" / "labels.json", data_dir)
     # chDB links metadata/fm to its store with a relative symlink, which must stay a link.
     shutil.copytree(ROOT / "data" / "fieldmind.chdb", data_dir / "fieldmind.chdb", symlinks=True)
-    token, llm_key = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
+    token, llm_key = secrets.token_urlsafe(SECRET_BYTES), secrets.token_urlsafe(SECRET_BYTES)
+    assert len(token) == len(llm_key) == SECRET_CHARS
     with ExitStack() as stack:
         key_file = stack.enter_context(api_key_file(llm_key))
         servers = []
