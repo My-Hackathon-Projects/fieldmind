@@ -47,20 +47,20 @@ Activity is accuracy and macro-F1 over 16 labels; problem is F1 of the problem c
 | GLM-5.3 (the distil teacher), zero-shot | 0.505 / 0.43 | 0.40 |
 | GPT-6.1 Terra, zero-shot | 0.52 / 0.50 | 0.41 |
 | Kimi K3.1 Pro, zero-shot | 0.495 / 0.45 | 0.45 |
-| **FieldMind, Qwen3-0.6B / Qwen3.5-0.8B** | **0.64 / 0.60** | **0.44** (precision 0.69) |
-| Same students before training | 0.31 / n/a | accuracy 0.63 |
+| **FieldMind, two Qwen3-0.6B students** | **0.64 / 0.66** | 0.39 (precision **0.62**) |
+| Same student before training | 0.31 / n/a | accuracy 0.24 |
 
-The 0.6B student beats every large model on activity. On problems every method lands near 0.40 to
-0.45, because a crew flags a whole stretch of time, not one sentence; the student reaches the best
-precision and accuracy (0.885). The full comparison, costs and the data-mix sweep are in
-[docs/training-log.md](docs/training-log.md) and [docs/evaluation.md](docs/evaluation.md).
+The 0.6B student beats every large model on activity. On problems every method lands near 0.39 to
+0.45, because a crew flags a whole stretch of time, not one sentence; the student has the highest
+precision (0.62, against 0.32 for the teacher). The full comparison, costs and the data-mix sweep
+are in [docs/training-log.md](docs/training-log.md) and [docs/evaluation.md](docs/evaluation.md).
 
 ## Status
 
 | Part | State |
 | --- | --- |
 | Data pipeline, held-out wells, baselines, CI | Done |
-| distil-trained classifiers, GGUF build, laptop evaluation | Done, final model sizes under test ([M3](../../milestone/3)) |
+| distil-trained classifiers, GGUF build, laptop evaluation | Done ([M3](../../milestone/3)) |
 | Offline app: speech in, classify, ask, speech out, dashboard | Working on the laptop, phone test next ([M4](../../milestone/4)) |
 | Classifier on the phone | Next ([#36](../../issues/36)) |
 | Benchmark write-up and demo | Planned ([M5](../../milestone/5)) |

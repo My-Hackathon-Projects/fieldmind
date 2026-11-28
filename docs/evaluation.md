@@ -45,6 +45,70 @@ Each mutator adds one line, "Generated examples should be ...", to every generat
   losses or kick, failed operation, **a routine-looking step inside a problem period**, and three
   kinds of ok entry (planned work, passed tests, planned maintenance).
 
+## The data-mix sweep: real against synthetic
+
+The question: how much teacher-written (synthetic) data should sit next to the crews' real labels?
+We trained the same student on a ladder of mixes and scored every model on the same 400 held-out
+rows. Synthetic rows come from one 3,000-row generation per task on the all-real Dataset, so mixes
+differ only in how many rows are used. Each task was also trained twice on identical data: the gap
+between those two runs is the training noise, and a mix counts as better only if it beats real-only
+by more than that noise. Rule fixed before the results came in.
+
+**Activity (Qwen3-0.6B), accuracy / macro-F1.** Noise: about 3 points.
+
+| Training data | Accuracy / macro-F1 |
+| --- | --- |
+| 1,500 real | 0.450 / 0.468 |
+| 5,000 real | 0.525 / 0.492 |
+| 19,490 real (two runs) | 0.640 / 0.602, 0.608 / 0.576 |
+| 1,500 synthetic | 0.367 / 0.291 |
+| 3,009 synthetic | 0.398 / 0.300 |
+| all real + 500 synthetic (two runs) | 0.637 / 0.662, 0.618 / 0.621 |
+| all real + 1,500 synthetic | 0.615 / 0.591 |
+| all real + 3,009 synthetic | 0.593 / 0.560 |
+
+```mermaid
+xychart-beta
+    title "Activity macro-F1 by training data (Qwen3-0.6B, 400 held-out rows)"
+    x-axis ["1.5k syn", "3k syn", "1.5k real", "5k real", "19.5k real", "+500 syn", "+1.5k syn", "+3k syn"]
+    y-axis "macro-F1" 0.2 --> 0.7
+    bar [0.291, 0.300, 0.468, 0.492, 0.589, 0.642, 0.591, 0.560]
+```
+
+Two-run means where two runs exist.
+
+**Problem (Qwen3.5-0.8B), F1 of the problem class.** Noise: about 7 points, because the test set
+holds only 56 problem rows.
+
+| Training data | F1 (precision) |
+| --- | --- |
+| 1,500 / 5,000 / 19,490 real | 0.24 (0.31) / 0.33 (0.47) / 0.44 and 0.37 (0.69, 0.70) |
+| 1,500 / 3,040 synthetic | 0.31 (0.22) / 0.28 (0.20) |
+| all real + 500 / 1,500 / 3,040 synthetic | 0.375 (0.63) / 0.46 (0.82) / 0.39 (0.71) |
+
+**Student size, all real rows.** Activity accuracy / macro-F1, problem F1: Qwen3-0.6B 0.640 / 0.602,
+0.39; Qwen3.5-0.8B 0.603 / 0.573, 0.44; Qwen3-1.7B 0.575 / 0.536, 0.38; Qwen3.5-2B 0.635 / 0.605,
+0.46. No size wins beyond the noise.
+
+**What it showed and what we decided.**
+
+1. **Real rows are worth more than synthetic rows.** 1,500 real rows beat 3,009 synthetic ones on
+   both tasks, and real data had not plateaued at 19,490 rows. Synthetic-only students over-flag
+   problems (precision 0.20): they learn the teacher's habit, which the teacher-run validator
+   cannot catch. Decision: real labels stay the base.
+2. **A small synthetic top-up helps the rarest activity labels; more hurts.** Both runs with 500
+   synthetic rows beat both all-real runs on macro-F1, with accuracy unchanged. The gain sits mostly
+   in labels with one or a few test rows (waiting on weather, cut, rig up and down), so we read it
+   as help for rare labels, not as a general lift. Decision: the shipped activity model is all real
+   plus 500 synthetic rows. Problem detection shows no effect beyond the noise either way.
+3. **The smallest student is enough.** Decision: Qwen3-0.6B for both classifiers, the size that
+   fits the phone (610 MB each at Q8_0).
+
+The shipped models on the laptop (Q8_0, same 400 rows): activity accuracy 0.655, macro-F1 0.627,
+120 ms per entry; problem accuracy 0.8725, F1 0.386, precision 0.59, 68 ms per entry. They agree
+with distil's own predictions on 90% and 98.75% of rows; distil samples at temperature 1.0, the
+laptop takes the most likely label.
+
 ## What we learned
 
 1. **Real labels beat a written definition.** Every large model, the teacher included, scores
@@ -62,7 +126,7 @@ Each mutator adds one line, "Generated examples should be ...", to every generat
 
 | # | Change | Why | Stage |
 | --- | --- | --- | --- |
-| 1 | Keep **all real rows** as the base training set; add synthetic rows on top, never instead | Lesson 2; the synthetic-only and real-plus-synthetic ablation is running to confirm | Training |
+| 1 | Keep **all real rows** as the base training set; add synthetic rows on top, never instead | Lesson 2, confirmed by the data-mix sweep above | Training |
 | 2 | Generate on top of the **all-real** Dataset, so the teacher sees real crew entries as exemplars | Generated rows then follow real phrasing and abbreviations | Synthetic data |
 | 3 | Switch the label mutators to **`method: adaptive`** | It samples more of the labels the validator keeps rejecting, fixing the skew in lesson 4 | Synthetic data |
 | 4 | Add a **`hidden problem`** value to the problem mutator, weighted up: an entry that reads routine but the earlier entries show a problem | It is the product's main value and the case large models miss most | Synthetic data |

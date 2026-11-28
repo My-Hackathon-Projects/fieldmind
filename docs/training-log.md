@@ -74,8 +74,9 @@ rows are 1,500 teacher-written examples generated from the seeds.
 A student trained only on teacher-written rows scores below the teacher that wrote them (problem
 F1 0.30 against 0.40): it copies the teacher's habit of over-flagging, and the validator, being the
 same teacher, cannot catch that. Synthetic rows on top of a capped real set help slightly, but less
-than using every real entry. A larger sweep with a training-noise run is measuring whether any
-synthetic share helps beyond noise ([evaluation.md](evaluation.md)).
+than using every real entry. The data-mix sweep with training-noise runs settles it
+([evaluation.md](evaluation.md)): real labels stay the base, and only a 500-row synthetic top-up
+helps, on the rarest activity labels.
 
 ## Running on the laptop
 
@@ -89,6 +90,11 @@ The iteration-2 activity model (Qwen3-0.6B) is 604 MB at Q8_0 and takes 131 ms p
 It scores 0.6375 accuracy and 0.66 macro-F1 against 0.64 and 0.60 on the platform. With 16 labels,
 temperature-1.0 sampling flips more answers, so its labels match the platform's on 85% of rows,
 while Q8_0 and F16 agree on 97.5%: the gap comes from sampling, not from the conversion.
+
+The shipped models are both Qwen3-0.6B at Q8_0 (610 MB each). Activity, trained on every real
+entry plus 500 synthetic rows: accuracy 0.655, macro-F1 0.627, 120 ms per entry, 90% agreement
+with the platform. Problem, trained on every real entry: accuracy 0.8725, F1 0.386, 68 ms per
+entry, 98.75% agreement.
 
 ## Spend
 
