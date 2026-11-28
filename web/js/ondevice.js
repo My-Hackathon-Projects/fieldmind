@@ -176,7 +176,8 @@ function loadParams({ threads, gpuLayers = 0, onProgress }) {
 }
 
 // source is a URL ending in .gguf (cached in OPFS after the first download) or a Blob or File.
-export async function loadClassifier(source, { system, labels, ...options }) {
+// chat sends one chat request, in the shape the laptop sends to llama-server, to this model.
+export async function loadModel(source, options = {}) {
   const wllama = new Wllama(ASSETS, { allowOffline: true });
   wllama.setCompat(COMPAT);
   const params = loadParams(options);
@@ -192,21 +193,41 @@ export async function loadClassifier(source, { system, labels, ...options }) {
   return {
     loadMs: performance.now() - started,
     threads: wllama.getNumThreads(),
-    async classify(input) {
-      const begun = performance.now();
-      const logprobs = {};
-      for (const label of labels) {
-        const reply = await wllama.createChatCompletion(labelBody(system, input, label));
-        const first = reply.choices[0]?.logprobs?.content?.[0];
-        if (!first || !label.startsWith(first.token) || typeof first.logprob !== "number") {
-          const text = JSON.stringify(first ?? reply).slice(0, REPLY_EXCERPT_CHARS);
-          throw new Error(`On-device model sent no log probability for "${label}": ${text}`);
-        }
-        logprobs[label] = first.logprob;
-      }
-      const probability = labelProbability(logprobs, PROBLEM_LABEL);
-      return { probability, ms: performance.now() - begun };
-    },
+    chat: (body) => wllama.createChatCompletion(body),
     unload: () => wllama.exit(),
   };
+}
+
+function excerpt(value) {
+  return JSON.stringify(value).slice(0, REPLY_EXCERPT_CHARS);
+}
+
+// The label as the laptop reads it (server/llm.py): the reply text, which must be a label.
+export function replyLabel(reply, labels) {
+  const message = reply?.choices?.[0]?.message;
+  if (!message) throw new Error(`The on-device model sent no reply: ${excerpt(reply)}`);
+  const label = String(message.content ?? "").trim();
+  if (!labels.includes(label)) {
+    throw new Error(`The on-device model returned "${label}", which is not one of its labels`);
+  }
+  return label;
+}
+
+// model is { system, labels } from /api/ondevice; chat is a loaded model's chat.
+export async function activityLabel(chat, model, input) {
+  return replyLabel(await chat(requestBody(model.system, input, model.labels)), model.labels);
+}
+
+export async function problemProbability(chat, model, input) {
+  const logprobs = {};
+  for (const label of model.labels) {
+    const reply = await chat(labelBody(model.system, input, label));
+    const first = reply.choices?.[0]?.logprobs?.content?.[0];
+    if (!first || !label.startsWith(first.token) || typeof first.logprob !== "number") {
+      throw new Error(`On-device model sent no log probability for "${label}": `
+        + `${excerpt(first ?? reply)}`);
+    }
+    logprobs[label] = first.logprob;
+  }
+  return labelProbability(logprobs, PROBLEM_LABEL);
 }

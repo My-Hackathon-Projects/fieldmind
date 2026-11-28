@@ -3,9 +3,23 @@ const SERVICE_UNAVAILABLE = 503;
 export const UNREACHABLE = 0;
 export const SERVER_DOWN_EVENT = "fieldmind:server-down";
 export const UNPAIRED_EVENT = "fieldmind:unpaired";
+export const LAPTOP_EVENT = "fieldmind:laptop";
 const UNAUTHORIZED = 401;
 // Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
 const REQUEST_TIMEOUT_MS = 90000;
+
+let laptopReachable = true;
+
+function setReachable(reachable) {
+  if (reachable === laptopReachable) return;
+  laptopReachable = reachable;
+  window.dispatchEvent(new CustomEvent(LAPTOP_EVENT, { detail: { reachable } }));
+}
+
+// As of the last request: true until a request finds the laptop away.
+export function isLaptopReachable() {
+  return laptopReachable;
+}
 
 export class ApiError extends Error {
   constructor(message, status) {
@@ -84,11 +98,13 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
       method, headers, body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (err) {
+    setReachable(false);
     if (err.name === "TimeoutError") {
       throw new ApiError(`${path} did not answer in ${REQUEST_TIMEOUT_MS / 1000} s.`, UNREACHABLE);
     }
     throw new ApiError(`Cannot reach the laptop (${err.message}). Check the Wi-Fi.`, UNREACHABLE);
   }
+  setReachable(true);
   if (!response.ok) {
     if (response.status === SERVICE_UNAVAILABLE) {
       window.dispatchEvent(new Event(SERVER_DOWN_EVENT));

@@ -47,8 +47,8 @@
         <label for="log-ondevice">On this phone</label>
       </div>
       <p id="log-ondevice-hint" class="hint">
-        Flags problems with a model stored on this phone. The first download needs the laptop;
-        after that it works offline.
+        Labels entries with models stored on this phone. The first download needs the laptop;
+        after that it works offline, and entries are sent to the laptop when it is reachable.
       </p>
       <progress id="log-ondevice-progress" max="1" value="0" hidden></progress>
       <p id="log-ondevice-status" class="message" aria-live="polite"></p>
@@ -64,6 +64,7 @@
         <button id="log-classify" class="primary" type="button">Classify</button>
       </div>
       <p id="log-message" class="message" aria-live="polite"></p>
+      <p id="log-outbox" class="hint" aria-live="polite" hidden></p>
       <div id="log-result" class="result" hidden>
         <p id="log-entry" class="quote"></p>
         <p class="verdict">

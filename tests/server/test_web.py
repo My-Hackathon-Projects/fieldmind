@@ -1,8 +1,10 @@
 import json
+import os
 import re
 import shutil
 import subprocess
 from dataclasses import asdict
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -10,9 +12,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from pipeline.inference.chat import label_probability
+from pipeline.data.context import model_input
+from pipeline.data.labels import PROBLEM
+from pipeline.inference.chat import label_probability, request_body, scored_request_body
 from server.app import app
+from server.prompts import ACTIVITY, PROBLEM_LABELS, task_description
 from server.safety import MODEL_REASON, SAFETY_REASON, decide, load_rules, matched_terms
+from server.schemas import CLIENT_ID_PATTERN
 from server.settings import settings
 
 client = TestClient(app)
@@ -62,11 +68,12 @@ def _shell_paths() -> list[str]:
     return re.findall(r'"([^"]+)"', match.group(1))
 
 
-def _node(script: str) -> str:
+def _node(script: str, timezone_name: str | None = None) -> str:
     assert NODE is not None
+    env = {**os.environ, "TZ": timezone_name} if timezone_name else None
     result = subprocess.run(
         [NODE, "--input-type=module", "-e", script],
-        capture_output=True, text=True, check=True, timeout=NODE_TIMEOUT_S)
+        capture_output=True, text=True, check=True, timeout=NODE_TIMEOUT_S, env=env)
     return result.stdout
 
 
@@ -263,12 +270,13 @@ SAFETY_CASES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "safety_cases.json").read_text())
 
 
-def _phone(module: str, expression: str, inputs: Any) -> Any:
+def _phone(module: str, expression: str, inputs: Any, setup: str = "",
+           timezone_name: str | None = None) -> Any:
     url = (WEB / "js" / f"{module}.js").as_uri()
     script = (f"{WLLAMA_STUB}const m = await import({json.dumps(url)});"
-              f"const inputs = {json.dumps(inputs)};"
+              f"const inputs = {json.dumps(inputs)};{setup}"
               f"process.stdout.write(JSON.stringify({expression}));")
-    return json.loads(_node(script))
+    return json.loads(_node(script, timezone_name))
 
 
 @needs_node
@@ -348,3 +356,233 @@ process.stdout.write(JSON.stringify({{ answers, fetched }}));
                     "https://laptop/api/health": "not handled",
                     "https://laptop/models/problem.gguf": "not handled"},
         "fetched": []}
+
+
+# The labels file is built from the data, so the tests use a short list with the same shape.
+ACTIVITY_LABELS = ["drilling_drill", "drilling_trip", "interruption_waiting_on_weather", "other"]
+CLASSIFIER_INPUTS: list[dict[str, Any]] = [
+    {"text": "Drilled 12 1/4in hole from 1000 m to 1200 m.", "earlier": []},
+    {"text": "Lost circulation, pumped 20 m3 LCM pill.", "earlier": ["Drilled to 2400 m."]},
+    {"text": "POOH to shoe.\nFlow check: well static.", "earlier": ["Circulated.", "Pumped slug."]},
+    {"text": "Waited on weather, \u00e5 \"heave\" 4 m.", "earlier": ["", "Rigged up."]},
+]
+# Answers the phone's requests the way llama-server does, and keeps every request it was sent.
+RECORDING_CHAT = """
+const sent = [];
+const chat = async (body) => {
+  sent.push(body);
+  const label = body.grammar.split('"')[1];
+  return { choices: [{ message: { content: ` ${label}\\n` },
+    logprobs: { content: [{ token: label, logprob: -0.5 }] } }] };
+};
+"""
+
+
+def _phone_requests(task: str, labels: list[str]) -> Any:
+    model = {"system": task_description(task), "labels": labels}
+    run = "activityLabel" if task == ACTIVITY else "problemProbability"
+    url = (WEB / "js" / "ondevice.js").as_uri()
+    script = (f"{WLLAMA_STUB}{RECORDING_CHAT}const m = await import({json.dumps(url)});"
+              f"const model = {json.dumps(model)};"
+              f"const results = [];"
+              f"for (const {{ text, earlier }} of {json.dumps(CLASSIFIER_INPUTS)}) {{"
+              f"  results.push(await m.{run}(chat, model, m.modelInput(text, earlier)));"
+              f"}}"
+              f"process.stdout.write(JSON.stringify({{ sent, results }}));")
+    return json.loads(_node(script))
+
+
+@needs_node
+def test_the_phone_asks_the_activity_model_exactly_what_the_laptop_asks() -> None:
+    system = task_description(ACTIVITY)
+
+    phone = _phone_requests(ACTIVITY, ACTIVITY_LABELS)
+
+    assert phone["sent"] == [
+        request_body(system, model_input(case["text"], case["earlier"]), ACTIVITY_LABELS)
+        for case in CLASSIFIER_INPUTS]
+    assert phone["results"] == [ACTIVITY_LABELS[0]] * len(CLASSIFIER_INPUTS)
+
+
+@needs_node
+def test_the_phone_asks_the_problem_model_what_the_laptop_asks_one_label_at_a_time() -> None:
+    system = task_description(PROBLEM)
+    labels = list(PROBLEM_LABELS)
+    shared = ("messages", "temperature", "chat_template_kwargs", "logprobs")
+
+    phone = _phone_requests(PROBLEM, labels)
+
+    users = [model_input(case["text"], case["earlier"]) for case in CLASSIFIER_INPUTS]
+    assert phone["sent"] == [{**request_body(system, user, [label]), "logprobs": True,
+                              "top_logprobs": 1} for user in users for label in labels]
+    laptop = [scored_request_body(system, user, labels) for user in users]
+    assert [{key: body[key] for key in shared} for body in phone["sent"][::len(labels)]] == [
+        {key: body[key] for key in shared} for body in laptop]
+    assert phone["results"] == [0.5] * len(CLASSIFIER_INPUTS)
+
+
+@needs_node
+def test_the_phone_takes_the_reply_text_as_the_label_or_refuses_it_like_the_laptop() -> None:
+    replies = [{"choices": [{"message": {"content": " drilling_trip\n"}}]},
+               {"choices": [{"message": {"content": "drilling"}}]},
+               {"choices": []}]
+
+    out = _phone("ondevice", "inputs.replies.map((reply) => { try { return "
+                 "m.replyLabel(reply, inputs.labels); } catch (err) { return err.message; } })",
+                 {"replies": replies, "labels": ACTIVITY_LABELS})
+
+    assert out[0] == "drilling_trip"
+    assert out[1] == ('The on-device model returned "drilling", which is not one of its labels')
+    assert out[2].startswith("The on-device model sent no reply")
+
+
+# Each phase is one page load over the same storage: it adds entries, flushes, then lets the
+# scheduled retry run `retries` times. A send answers with the next outcome: "ok", or the HTTP
+# status of the error (0 for unreachable).
+OUTBOX_RUN = """
+const store = new Map();
+const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, v); } };
+const sent = [];
+const delays = [];
+const summaries = [];
+for (const phase of inputs.phases) {
+  const outcomes = [...phase.outcomes];
+  const send = async (body) => {
+    sent.push(body);
+    const outcome = outcomes.shift() ?? "ok";
+    if (outcome === "ok") return { recorded: true };
+    throw Object.assign(new Error(`refused with ${outcome}`), { status: outcome });
+  };
+  const timers = [];
+  const outbox = m.createOutbox({ storage, send, cancel: () => {},
+    schedule: (fn, ms) => { delays.push(ms); timers.push(fn); return timers.length; } });
+  for (const item of phase.add ?? []) await outbox.add(item);
+  if (phase.flush) await outbox.flush();
+  for (let i = 0; i < (phase.retries ?? 0); i += 1) await timers.at(-1)();
+  summaries.push(outbox.summary());
+}
+const result = { sent, delays, summaries, saved: JSON.parse(store.get("fieldmind.outbox")) };
+"""
+
+
+def _item(n: int) -> dict[str, Any]:
+    return {"id": f"{n:032x}", "wellbore": "NO 1/1-A", "text": f"entry {n}",
+            "earlier": [f"entry {n - 1}"] if n > 1 else [],
+            "logged_at": "2026-11-28T09:15:00+01:00",
+            "phone": {"activity": "drilling_drill", "problem": False}}
+
+
+def _outbox(phases: list[dict[str, Any]]) -> Any:
+    return _phone("outbox", "result", {"phases": phases}, OUTBOX_RUN)
+
+
+@needs_node
+def test_entries_logged_without_the_laptop_survive_a_reload_and_go_in_order_once() -> None:
+    items = [_item(n) for n in (1, 2, 3)]
+
+    run = _outbox([{"add": items, "outcomes": [0, 0, 0]},
+                   {"flush": True, "outcomes": []}])
+
+    sent = [body["id"] for body in run["sent"]]
+    assert sent == [items[0]["id"]] * 3 + [item["id"] for item in items]
+    assert run["summaries"] == [{"waiting": 3, "refused": []}, {"waiting": 0, "refused": []}]
+    assert run["saved"] == []
+
+
+@needs_node
+def test_a_sent_entry_carries_only_what_the_laptop_stores() -> None:
+    run = _outbox([{"add": [_item(2)], "outcomes": []}])
+
+    assert run["sent"] == [{key: _item(2)[key]
+                            for key in ("id", "wellbore", "text", "earlier", "logged_at")}]
+
+
+@needs_node
+def test_an_entry_whose_answer_was_lost_is_sent_again_under_the_same_id() -> None:
+    run = _outbox([{"add": [_item(1)], "outcomes": [0]}, {"flush": True, "outcomes": []}])
+
+    assert [body["id"] for body in run["sent"]] == [_item(1)["id"]] * 2
+
+
+@needs_node
+@pytest.mark.parametrize("status", [0, 401, 404, 429, 500, 502, 503])
+def test_an_entry_stays_on_the_phone_and_is_retried_later_when_the_laptop_cannot_take_it(
+        status: int) -> None:
+    run = _outbox([{"add": [_item(1), _item(2)], "outcomes": [status, status]}])
+
+    assert [body["id"] for body in run["sent"]] == [_item(1)["id"], _item(1)["id"]]
+    assert run["saved"] == [_item(1), _item(2)]
+    assert run["delays"] == [2000, 4000]
+
+
+@needs_node
+def test_retries_wait_twice_as_long_each_time_up_to_a_minute() -> None:
+    run = _outbox([{"add": [_item(1)], "outcomes": [0] * 8 + ["ok"], "retries": 8}])
+
+    assert run["delays"] == [2000, 4000, 8000, 16000, 32000, 60000, 60000, 60000]
+    assert len(run["sent"]) == 9
+    assert run["saved"] == []
+
+
+@needs_node
+@pytest.mark.parametrize("status", [413, 422])
+def test_an_entry_the_laptop_refuses_is_kept_aside_with_the_reason_and_the_rest_still_go(
+        status: int) -> None:
+    run = _outbox([{"add": [_item(1), _item(2)], "outcomes": [status, "ok"]}])
+
+    assert [body["id"] for body in run["sent"]] == [_item(1)["id"], _item(2)["id"]]
+    refused = {**_item(1), "refused": f"refused with {status}"}
+    assert run["saved"] == [refused]
+    assert run["summaries"] == [{"waiting": 0, "refused": [refused]}]
+    assert run["delays"] == []
+
+
+@needs_node
+def test_entry_ids_have_the_shape_the_laptop_accepts_and_differ() -> None:
+    ids = _phone("outbox", "Array.from({ length: 50 }, () => m.newEntryId())", None)
+
+    assert all(re.fullmatch(CLIENT_ID_PATTERN, entry_id) for entry_id in ids)
+    assert len(set(ids)) == len(ids)
+
+
+@needs_node
+@pytest.mark.parametrize(("zone", "expected"), [
+    ("America/New_York", "2026-02-28T21:30:00-05:00"),
+    ("Asia/Kolkata", "2026-03-01T08:00:00+05:30"),
+    ("UTC", "2026-03-01T02:30:00+00:00"),
+])
+def test_the_logged_time_carries_the_phones_offset_and_the_same_instant(
+        zone: str, expected: str) -> None:
+    instant = "2026-03-01T02:30:00Z"
+
+    stamp = _phone("outbox", "m.localTimestamp(new Date(inputs))", instant, timezone_name=zone)
+
+    assert stamp == expected
+    assert datetime.fromisoformat(stamp) == datetime(2026, 3, 1, 2, 30, tzinfo=UTC)
+
+
+@needs_node
+def test_an_entry_added_while_another_is_being_sent_goes_next() -> None:
+    setup = """
+const store = new Map();
+const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, v); } };
+let release;
+const gate = new Promise((resolve) => { release = resolve; });
+const sent = [];
+const send = async (body) => {
+  sent.push(body.id);
+  if (sent.length === 1) await gate;
+  return { recorded: true };
+};
+const outbox = m.createOutbox({ storage, send, schedule: () => 0, cancel: () => {} });
+const first = outbox.add(inputs[0]);
+await Promise.resolve();
+const second = outbox.add(inputs[1]);
+release();
+await Promise.all([first, second]);
+"""
+    run = _phone("outbox", "{ sent, left: outbox.summary() }", [_item(1), _item(2)], setup)
+
+    assert run == {"sent": [_item(1)["id"], _item(2)["id"]], "left": {"waiting": 0, "refused": []}}
