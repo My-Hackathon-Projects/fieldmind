@@ -3,6 +3,7 @@
 Variables (all optional):
   FM_TOKEN          pairing token the phone sends; a random one is generated when unset
   FM_LLM_KEY        API key between the API and the local llama-servers; random when unset
+                    (a set FM_TOKEN or FM_LLM_KEY must be at least 32 characters long)
   FM_ACTIVITY_PORT, FM_PROBLEM_PORT, FM_ANSWER_PORT, FM_BASE_PORT   model server ports
   FM_HOST_IP        laptop address shown in the pairing banner; the LAN address when unset
   FM_PORT           HTTPS port of the API
@@ -40,6 +41,9 @@ from dotenv import dotenv_values
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_HOST = "127.0.0.1"
 TOKEN_BYTES = 32
+# A hand-picked secret shorter than this is easy to guess; token_urlsafe(TOKEN_BYTES) gives 43.
+MIN_SECRET_CHARS = 32
+MAKE_SECRET = 'python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
 VOICE_BACKENDS = ("local", "gradium")
 KIBIBYTE = 1024
 MEBIBYTE = 1024 * KIBIBYTE
@@ -115,6 +119,17 @@ def _seconds(env: Mapping[str, str], name: str, default: float) -> float:
     return seconds
 
 
+def _secret(env: Mapping[str, str], name: str) -> str:
+    """The configured secret, or a random one when unset; a short one is refused unechoed."""
+    value = env.get(name)
+    if not value:
+        return secrets.token_urlsafe(TOKEN_BYTES)
+    if len(value) < MIN_SECRET_CHARS:
+        raise ValueError(f"{name} must be at least {MIN_SECRET_CHARS} characters long; make one "
+                         f"with {MAKE_SECRET}")
+    return value
+
+
 def load_settings(env: Mapping[str, str]) -> Settings:
     voice_backend = env.get("FM_VOICE_BACKEND", "local")
     if voice_backend not in VOICE_BACKENDS:
@@ -126,8 +141,8 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         return f"http://{MODEL_HOST}:{_port(env, name, default)}"
 
     return Settings(
-        token=env.get("FM_TOKEN") or secrets.token_urlsafe(TOKEN_BYTES),
-        llm_key=env.get("FM_LLM_KEY") or secrets.token_urlsafe(TOKEN_BYTES),
+        token=_secret(env, "FM_TOKEN"),
+        llm_key=_secret(env, "FM_LLM_KEY"),
         activity_url=url("FM_ACTIVITY_PORT", 8081),
         problem_url=url("FM_PROBLEM_PORT", 8082),
         answer_url=url("FM_ANSWER_PORT", 8083),

@@ -2,7 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from server.settings import ROOT, load_settings
+from server.settings import MIN_SECRET_CHARS, ROOT, load_settings
+
+FIXED_TOKEN = "fixed-pairing-token-0123456789abcdef"
+FIXED_LLM_KEY = "fixed-model-server-key-0123456789ab"
 
 
 def test_defaults_need_no_environment() -> None:
@@ -27,11 +30,11 @@ def test_a_token_is_generated_when_none_is_set() -> None:
 
 def test_environment_overrides_defaults(tmp_path: Path) -> None:
     settings = load_settings({
-        "FM_TOKEN": "fixed-token", "FM_LLM_KEY": "llm", "FM_ACTIVITY_PORT": "9001",
+        "FM_TOKEN": FIXED_TOKEN, "FM_LLM_KEY": FIXED_LLM_KEY, "FM_ACTIVITY_PORT": "9001",
         "FM_VOICE_BACKEND": "gradium", "GRADIUM_API_KEY": "k", "FM_DATA_DIR": str(tmp_path),
         "FM_HOST_IP": "192.168.8.10", "FM_VOICE_CLOUD_TIMEOUT_S": "2.5"})
-    assert settings.token == "fixed-token"
-    assert settings.llm_key == "llm"
+    assert settings.token == FIXED_TOKEN
+    assert settings.llm_key == FIXED_LLM_KEY
     assert settings.activity_url == "http://127.0.0.1:9001"
     assert settings.voice_backend == "gradium"
     assert settings.chdb_path == tmp_path / "fieldmind.chdb"
@@ -76,3 +79,19 @@ def test_the_rate_limit_can_be_raised_for_load_tests() -> None:
 def test_a_rate_limit_that_is_not_a_positive_count_names_the_variable(value: str) -> None:
     with pytest.raises(ValueError, match="FM_RATE_LIMIT_REQUESTS"):
         load_settings({"FM_RATE_LIMIT_REQUESTS": value})
+
+
+@pytest.mark.parametrize("name", ["FM_TOKEN", "FM_LLM_KEY"])
+def test_a_short_secret_is_refused_without_echoing_it(name: str) -> None:
+    too_short = "q" * (MIN_SECRET_CHARS - 1)
+    with pytest.raises(ValueError, match=f"{name} must be at least 32 characters") as raised:
+        load_settings({name: too_short})
+    assert too_short not in str(raised.value)
+    assert "secrets.token_urlsafe(32)" in str(raised.value)
+
+
+@pytest.mark.parametrize("name", ["FM_TOKEN", "FM_LLM_KEY"])
+def test_a_secret_of_32_characters_loads(name: str) -> None:
+    secret = "s" * 32
+    settings = load_settings({name: secret})
+    assert secret in (settings.token, settings.llm_key)

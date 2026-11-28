@@ -18,7 +18,7 @@ from server.settings import Settings, load_settings
 from server.store import Entry, FieldLogFull
 from server.voice.base import Transcript, UnusableRecording, VoiceError
 
-TOKEN = "test-pairing-token"
+TOKEN = "test-pairing-token-0123456789abcdef"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 SETTINGS = load_settings({"FM_TOKEN": TOKEN})
 WELLBORES = ["NO 1/1-A", "NO 2/2-B"]

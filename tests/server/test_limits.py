@@ -16,7 +16,7 @@ from server.settings import Settings, load_settings
 from server.store import Entry
 from server.voice.base import Transcript
 
-TOKEN = "test-pairing-token"
+TOKEN = "test-pairing-token-0123456789abcdef"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 SETTINGS = load_settings({"FM_TOKEN": TOKEN})
 WELLBORE = "NO 1/1-A"

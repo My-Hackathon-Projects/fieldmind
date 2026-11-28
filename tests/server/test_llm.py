@@ -24,7 +24,8 @@ from server.store import Entry
 PROMPTS = Prompts(activity_system="activity prompt", problem_system="problem prompt",
                   activity_labels=("drilling_trip", "other"), problem_labels=("problem", "ok"),
                   glossary=(GlossaryTerm("POOH", ("POH",), "pull out of hole"),))
-SETTINGS = load_settings({"FM_LLM_KEY": "test-key", "FM_ACTIVITY_PORT": "9101",
+LLM_KEY = "test-model-server-key-0123456789abcdef"
+SETTINGS = load_settings({"FM_LLM_KEY": LLM_KEY, "FM_ACTIVITY_PORT": "9101",
                           "FM_PROBLEM_PORT": "9102", "FM_ANSWER_PORT": "9103"})
 Handler = Callable[[httpx.Request], httpx.Response]
 
@@ -70,7 +71,7 @@ def test_problem_request_uses_the_grammar_prompt_and_model_input() -> None:
     assert result == pytest.approx(0.3)
     request = seen[0]
     assert str(request.url) == "http://127.0.0.1:9102/v1/chat/completions"
-    assert request.headers["Authorization"] == "Bearer test-key"
+    assert request.headers["Authorization"] == f"Bearer {LLM_KEY}"
     sent = body(request)
     assert sent["grammar"] == grammar(["problem", "ok"])
     assert sent["logprobs"] is True
@@ -220,7 +221,7 @@ def test_a_closed_port_fails_fast_with_unavailable() -> None:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    settings = load_settings({"FM_LLM_KEY": "k", "FM_PROBLEM_PORT": str(port)})
+    settings = load_settings({"FM_LLM_KEY": LLM_KEY, "FM_PROBLEM_PORT": str(port)})
 
     async def go() -> None:
         async with LlmClient(settings, PROMPTS) as client:
