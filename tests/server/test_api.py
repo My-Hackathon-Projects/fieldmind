@@ -1,0 +1,395 @@
+import asyncio
+from collections.abc import MutableMapping, Sequence
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from server.app import create_app
+from server.llm import Answer, Classification, ModelError, ModelUnavailable
+from server.prompts import Source
+from server.settings import load_settings
+from server.store import Entry
+from server.voice.base import Transcript, VoiceError
+
+TOKEN = "test-pairing-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+SETTINGS = load_settings({"FM_TOKEN": TOKEN})
+WELLBORES = ["NO 1/1-A", "NO 2/2-B"]
+WAV = b"RIFF\x00\x00\x00\x00WAVEfmt "
+ENTRIES = [
+    Entry(f"A_2001_01_02#{n}", WELLBORES[0], "2001-01-02", float(n), f"Lost circulation {n}",
+          "drilling_drill", n % 2 == 0)
+    for n in range(1, 7)]
+STATS = [{"wellbore": WELLBORES[0], "label": "drilling_trip", "hours": 6.0, "entries": 2}]
+CLASSIFY = {"text": "Lost circulation at 1200 m", "earlier": ["Drilled to 1200 m"],
+            "wellbore": WELLBORES[0]}
+ASK = {"question": "When did we lose circulation before?", "wellbore": None}
+TTS = {"text": "Circulation was lost twice."}
+
+
+def entry_json(entry: Entry) -> dict[str, Any]:
+    return {"id": entry.id, "wellbore": entry.wellbore, "date": entry.date,
+            "hours": entry.hours, "text": entry.text, "activity": entry.activity,
+            "problem": entry.problem}
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.inserted: list[Entry] = []
+
+    def wellbores(self) -> list[str]:
+        return list(WELLBORES)
+
+    def require_wellbore(self, wellbore: str) -> str:
+        if wellbore not in WELLBORES:
+            raise ValueError(f"unknown wellbore {wellbore!r}")
+        return wellbore
+
+    def stats(self) -> list[dict[str, Any]]:
+        return STATS
+
+    def insert(self, entry: Entry) -> None:
+        self.inserted.append(entry)
+
+
+class FakeRetriever:
+    def __init__(self) -> None:
+        self.added: list[Entry] = []
+        self.searches: list[tuple[str, int, str | None]] = []
+
+    def similar(self, text: str, k: int,
+                wellbore: str | None = None) -> list[tuple[Entry, float]]:
+        self.searches.append((text, k, wellbore))
+        return [(entry, 1.0 / n) for n, entry in enumerate(ENTRIES[:k], start=1)]
+
+    def add(self, entry: Entry) -> None:
+        self.added.append(entry)
+
+
+class FakeLlm:
+    def __init__(self, error: Exception | None = None,
+                 health: dict[str, bool] | None = None) -> None:
+        self.error = error
+        self.servers = health or {"activity": True, "problem": True, "answer": True}
+        self.sources: list[Source] = []
+        self.calls = 0
+
+    def _check(self) -> None:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+
+    async def classify_activity(self, text: str, earlier: Sequence[str]) -> Classification:
+        self._check()
+        return Classification("drilling_trip", 5.0)
+
+    async def classify_problem(self, text: str, earlier: Sequence[str]) -> Classification:
+        self._check()
+        return Classification("problem", 4.0)
+
+    async def answer(self, question: str, entries: Sequence[Source]) -> Answer:
+        self._check()
+        self.sources = list(entries)
+        return Answer("Circulation was lost [1][2].", 7.0)
+
+    async def health(self) -> dict[str, bool]:
+        return self.servers
+
+
+class FakeVoice:
+    def __init__(self, error: VoiceError | None = None) -> None:
+        self.error = error
+        self.heard: list[tuple[bytes, str]] = []
+
+    def transcribe(self, audio: bytes, suffix: str) -> Transcript:
+        if self.error is not None:
+            raise self.error
+        self.heard.append((audio, suffix))
+        return Transcript("pulled out of hole", 12.0)
+
+    def speak(self, text: str) -> bytes:
+        if self.error is not None:
+            raise self.error
+        return WAV
+
+
+class Api:
+    def __init__(self, llm: FakeLlm | None = None, voice: FakeVoice | None = None) -> None:
+        self.store = FakeStore()
+        self.retriever = FakeRetriever()
+        self.llm = llm or FakeLlm()
+        self.voice = voice or FakeVoice()
+        self.client = TestClient(create_app(SETTINGS, self.store, self.retriever, self.llm,
+                                            self.voice, self.voice))
+
+
+@pytest.fixture
+def api() -> Api:
+    return Api()
+
+
+def upload(name: str = "speech.wav", content_type: str = "audio/wav",
+           audio: bytes = WAV) -> dict[str, tuple[str, bytes, str]]:
+    return {"audio": (name, audio, content_type)}
+
+
+PROTECTED: list[tuple[str, str, dict[str, Any]]] = [
+    ("GET", "/api/wellbores", {}),
+    ("GET", "/api/stats", {}),
+    ("POST", "/api/classify", {"json": CLASSIFY}),
+    ("POST", "/api/ask", {"json": ASK}),
+    ("POST", "/api/tts", {"json": TTS}),
+    ("POST", "/api/stt", {"files": upload()}),
+]
+
+
+@pytest.mark.parametrize(("method", "path", "body"), PROTECTED)
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong-token"},
+                                     {"Authorization": TOKEN},
+                                     {"Authorization": f"Basic {TOKEN}"}])
+def test_protected_routes_need_the_pairing_token(api: Api, method: str, path: str,
+                                                 body: dict[str, Any],
+                                                 headers: dict[str, str]) -> None:
+    resp = api.client.request(method, path, headers=headers, **body)
+
+    assert resp.status_code == 401
+    assert resp.headers["www-authenticate"] == "Bearer"
+    assert api.llm.calls == 0
+    assert api.voice.heard == []
+    assert api.store.inserted == []
+
+
+@pytest.mark.parametrize(("method", "path", "body"), PROTECTED)
+def test_protected_routes_answer_with_the_token(api: Api, method: str, path: str,
+                                                body: dict[str, Any]) -> None:
+    assert api.client.request(method, path, headers=AUTH, **body).status_code == 200
+
+
+def test_health_needs_no_token_and_names_the_servers_and_voice() -> None:
+    down = {"activity": True, "problem": False, "answer": True}
+
+    assert Api().client.get("/api/health").json() == {
+        "ok": True, "servers": {"activity": True, "problem": True, "answer": True},
+        "voice": "local"}
+    assert Api(FakeLlm(health=down)).client.get("/api/health").json() == {
+        "ok": False, "servers": down, "voice": "local"}
+
+
+def test_wellbores_and_stats_have_the_contract_shape(api: Api) -> None:
+    assert api.client.get("/api/wellbores", headers=AUTH).json() == {"wellbores": WELLBORES}
+    assert api.client.get("/api/stats", headers=AUTH).json() == {"rows": STATS}
+
+
+def test_classify_returns_labels_and_similar_entries_and_logs_the_entry(api: Api) -> None:
+    body = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY).json()
+
+    assert body["activity"] == "drilling_trip"
+    assert body["problem"] is True
+    assert body["ms"] >= 0
+    assert body["similar"] == [entry_json(entry) for entry in ENTRIES[:3]]
+    assert api.retriever.searches == [(CLASSIFY["text"], 3, WELLBORES[0])]
+    assert api.store.inserted == api.retriever.added
+    [logged] = api.store.inserted
+    assert (logged.wellbore, logged.text, logged.activity, logged.problem) == (
+        WELLBORES[0], CLASSIFY["text"], "drilling_trip", True)
+    assert logged.id.startswith("field-") and logged.id.endswith("#1")
+
+
+def test_classify_without_a_wellbore_searches_everything_and_logs_nothing(api: Api) -> None:
+    resp = api.client.post("/api/classify", headers=AUTH, json={**CLASSIFY, "wellbore": None})
+
+    assert resp.status_code == 200
+    assert api.retriever.searches == [(CLASSIFY["text"], 3, None)]
+    assert api.store.inserted == [] and api.retriever.added == []
+
+
+def test_two_classified_entries_get_different_ids(api: Api) -> None:
+    for _ in range(2):
+        api.client.post("/api/classify", headers=AUTH, json=CLASSIFY)
+
+    assert len({entry.id for entry in api.store.inserted}) == 2
+
+
+def test_ask_numbers_the_sources_in_the_order_the_model_saw_them(api: Api) -> None:
+    body = api.client.post("/api/ask", headers=AUTH, json=ASK).json()
+
+    assert body["answer"] == "Circulation was lost [1][2]."
+    assert body["ms"] >= 0
+    assert body["sources"] == [{**entry_json(entry), "n": n}
+                               for n, entry in enumerate(ENTRIES[:5], start=1)]
+    assert api.llm.sources == ENTRIES[:5]
+    assert api.retriever.searches == [(ASK["question"], 5, None)]
+
+
+def test_ask_filters_by_a_known_wellbore(api: Api) -> None:
+    api.client.post("/api/ask", headers=AUTH, json={**ASK, "wellbore": WELLBORES[1]})
+
+    assert api.retriever.searches == [(ASK["question"], 5, WELLBORES[1])]
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/classify", {**CLASSIFY, "text": "x" * (SETTINGS.max_entry_chars + 1)}),
+    ("/api/classify", {**CLASSIFY, "text": "  "}),
+    ("/api/classify", {**CLASSIFY, "earlier": ["one", "two", "three"]}),
+    ("/api/classify", {**CLASSIFY, "earlier": ["x" * (SETTINGS.max_entry_chars + 1)]}),
+    ("/api/classify", {**CLASSIFY, "wellbore": "NO 9/9-Z"}),
+    ("/api/ask", {**ASK, "question": "x" * (SETTINGS.max_question_chars + 1)}),
+    ("/api/ask", {**ASK, "question": ""}),
+    ("/api/ask", {**ASK, "wellbore": "NO 9/9-Z"}),
+    ("/api/tts", {"text": "x" * (SETTINGS.max_tts_chars + 1)}),
+    ("/api/tts", {"text": ""}),
+])
+def test_invalid_input_is_rejected_before_any_model_runs(api: Api, path: str,
+                                                         body: dict[str, Any]) -> None:
+    resp = api.client.post(path, headers=AUTH, json=body)
+
+    assert resp.status_code == 422
+    assert api.llm.calls == 0
+    assert api.retriever.searches == []
+    assert api.store.inserted == []
+
+
+def test_an_unknown_wellbore_is_named_in_the_error(api: Api) -> None:
+    resp = api.client.post("/api/classify", headers=AUTH, json={**CLASSIFY, "wellbore": "NO 9"})
+
+    assert resp.json() == {"detail": "unknown wellbore 'NO 9'"}
+
+
+def test_texts_at_the_limits_are_accepted(api: Api) -> None:
+    entry = "x" * SETTINGS.max_entry_chars
+    classify = {**CLASSIFY, "text": entry, "earlier": [entry, entry]}
+
+    assert api.client.post("/api/classify", headers=AUTH, json=classify).status_code == 200
+    assert api.client.post("/api/ask", headers=AUTH, json={
+        **ASK, "question": "x" * SETTINGS.max_question_chars}).status_code == 200
+    assert api.client.post("/api/tts", headers=AUTH, json={
+        "text": "x" * SETTINGS.max_tts_chars}).status_code == 200
+
+
+def test_tts_returns_wav_audio(api: Api) -> None:
+    resp = api.client.post("/api/tts", headers=AUTH, json=TTS)
+
+    assert resp.headers["content-type"] == "audio/wav"
+    assert resp.content == WAV
+
+
+@pytest.mark.parametrize(("name", "content_type", "suffix"), [
+    ("speech.wav", "application/octet-stream", ".wav"),
+    ("blob", "audio/webm;codecs=opus", ".webm"),
+    ("speech.mp4", "audio/mp4", ".mp4"),
+])
+def test_stt_transcribes_with_the_suffix_of_the_upload(api: Api, name: str, content_type: str,
+                                                       suffix: str) -> None:
+    resp = api.client.post("/api/stt", headers=AUTH, files=upload(name, content_type))
+
+    assert resp.json() == {"text": "pulled out of hole", "ms": 12.0}
+    assert api.voice.heard == [(WAV, suffix)]
+
+
+@pytest.mark.parametrize("files", [
+    upload("notes.txt", "text/plain"),
+    upload(audio=b""),
+    {"recording": ("speech.wav", WAV, "audio/wav")},
+])
+def test_stt_rejects_a_missing_empty_or_unsupported_upload(
+        api: Api, files: dict[str, tuple[str, bytes, str]]) -> None:
+    resp = api.client.post("/api/stt", headers=AUTH, files=files)
+
+    assert resp.status_code == 422
+    assert api.voice.heard == []
+
+
+def test_stt_accepts_audio_at_the_size_limit(api: Api) -> None:
+    resp = api.client.post("/api/stt", headers=AUTH,
+                           files=upload(audio=b"\x00" * SETTINGS.max_audio_bytes))
+
+    assert resp.status_code == 200
+
+
+def test_stt_rejects_audio_over_the_size_limit(api: Api) -> None:
+    resp = api.client.post("/api/stt", headers=AUTH,
+                           files=upload(audio=b"\x00" * (SETTINGS.max_audio_bytes + 1)))
+
+    assert resp.status_code == 413
+    assert api.voice.heard == []
+
+
+def test_stt_stops_reading_a_chunked_body_past_the_size_limit() -> None:
+    boundary = "fieldmind-test"
+    head = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"audio\"; "
+            f"filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n").encode()
+    chunk = b"\x00" * (SETTINGS.max_audio_bytes // 4)
+    sent: list[int] = []
+    statuses: list[int] = []
+    api = Api()
+
+    async def receive() -> dict[str, Any]:
+        body = chunk if sent else head
+        sent.append(len(body))
+        return {"type": "http.request", "body": body, "more_body": True}
+
+    async def send(message: MutableMapping[str, Any]) -> None:
+        if message["type"] == "http.response.start":
+            statuses.append(message["status"])
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+             "method": "POST", "scheme": "http", "path": "/api/stt", "raw_path": b"/api/stt",
+             "root_path": "", "query_string": b"", "server": ("testserver", 80),
+             "client": ("testclient", 50000), "headers": [
+                 (b"authorization", f"Bearer {TOKEN}".encode()),
+                 (b"content-type", f"multipart/form-data; boundary={boundary}".encode())]}
+
+    async def upload_forever() -> None:
+        await api.client.app(scope, receive, send)
+
+    asyncio.run(upload_forever())
+
+    assert statuses == [413]
+    assert sum(sent) < 2 * SETTINGS.max_audio_bytes
+    assert api.voice.heard == []
+
+
+def test_a_declared_body_over_the_limit_is_rejected_before_reading(api: Api) -> None:
+    resp = api.client.post("/api/stt", content=b"", headers={
+        **AUTH, "Content-Type": "multipart/form-data; boundary=x",
+        "Content-Length": str(2 * SETTINGS.max_audio_bytes)})
+
+    assert resp.status_code == 413
+
+
+@pytest.mark.parametrize(("path", "body", "server"), [
+    ("/api/classify", CLASSIFY, "problem"),
+    ("/api/ask", ASK, "answer"),
+])
+def test_an_unreachable_model_server_is_named_in_a_503(path: str, body: dict[str, Any],
+                                                       server: str) -> None:
+    api = Api(FakeLlm(ModelUnavailable(server)))
+
+    resp = api.client.post(path, headers=AUTH, json=body)
+
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": f"{server} model server is not reachable"}
+    assert api.store.inserted == []
+
+
+def test_a_model_server_error_is_a_502_with_its_message() -> None:
+    api = Api(FakeLlm(ModelError("activity", "returned HTTP 500: boom")))
+
+    resp = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY)
+
+    assert resp.status_code == 502
+    assert resp.json() == {"detail": "activity model server returned HTTP 500: boom"}
+
+
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/tts", {"json": TTS}),
+    ("/api/stt", {"files": upload()}),
+])
+def test_a_voice_failure_is_a_503_with_its_message(path: str, body: dict[str, Any]) -> None:
+    api = Api(voice=FakeVoice(VoiceError("Phonon is not installed")))
+
+    resp = api.client.post(path, headers=AUTH, **body)
+
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": "Phonon is not installed"}

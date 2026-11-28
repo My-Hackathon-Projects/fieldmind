@@ -1,0 +1,91 @@
+"""Request and response bodies of the HTTP API, with the input limits from settings."""
+
+from dataclasses import asdict
+from typing import Annotated, Self
+
+from pydantic import BaseModel, Field, StringConstraints
+
+from server.settings import settings
+from server.store import Entry
+
+MAX_EARLIER_ENTRIES = 2
+
+EntryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
+                                             max_length=settings.max_entry_chars)]
+EarlierText = Annotated[str, StringConstraints(max_length=settings.max_entry_chars)]
+QuestionText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
+                                                max_length=settings.max_question_chars)]
+SpokenText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
+                                              max_length=settings.max_tts_chars)]
+
+
+class ClassifyRequest(BaseModel):
+    text: EntryText
+    earlier: list[EarlierText] = Field(default_factory=list, max_length=MAX_EARLIER_ENTRIES)
+    wellbore: str | None = None
+
+
+class AskRequest(BaseModel):
+    question: QuestionText
+    wellbore: str | None = None
+
+
+class SpeakRequest(BaseModel):
+    text: SpokenText
+
+
+class EntryOut(BaseModel):
+    id: str
+    wellbore: str
+    date: str
+    hours: float
+    text: str
+    activity: str
+    problem: bool
+
+    @classmethod
+    def of(cls, entry: Entry) -> Self:
+        return cls(**asdict(entry))
+
+
+class SourceOut(EntryOut):
+    n: int
+
+
+class ClassifyResponse(BaseModel):
+    activity: str
+    problem: bool
+    ms: float
+    similar: list[EntryOut]
+
+
+class AskResponse(BaseModel):
+    answer: str
+    sources: list[SourceOut]
+    ms: float
+
+
+class TranscriptResponse(BaseModel):
+    text: str
+    ms: float
+
+
+class WellboresResponse(BaseModel):
+    wellbores: list[str]
+
+
+class StatsRow(BaseModel):
+    wellbore: str
+    label: str
+    hours: float
+    entries: int
+
+
+class StatsResponse(BaseModel):
+    rows: list[StatsRow]
+
+
+class HealthResponse(BaseModel):
+    ok: bool
+    servers: dict[str, bool]
+    voice: str

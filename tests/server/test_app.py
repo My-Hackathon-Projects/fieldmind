@@ -7,14 +7,10 @@ from server.settings import load_settings
 client = TestClient(app)
 
 
-def test_health_reports_ok() -> None:
-    resp = client.get("/api/health")
-    assert resp.status_code == 200
-    assert resp.json() == {"ok": True}
-
-
-def test_responses_carry_security_headers() -> None:
-    headers = client.get("/api/health").headers
+def test_responses_carry_security_headers_even_when_refused() -> None:
+    resp = client.get("/api/wellbores")
+    assert resp.status_code == 401
+    headers = resp.headers
     assert "default-src 'self'" in headers["content-security-policy"]
     assert "media-src 'self' blob:" in headers["content-security-policy"]
     assert "frame-ancestors 'none'" in headers["content-security-policy"]
