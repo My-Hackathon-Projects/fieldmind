@@ -43,7 +43,13 @@ def test_entries_carry_stable_ids_within_each_report(store: Store) -> None:
     assert entries["A_2001_01_02#2"] == Entry(
         id="A_2001_01_02#2", wellbore="NO 1/1-A", date="2001-01-02", hours=6.0,
         text="Stuck pipe at 1200 m, worked pipe free", activity="drilling_trip", problem=True,
-        problem_type="stuck equipment")
+        problem_type="stuck equipment", md_m=1200.0)
+
+
+def test_entries_carry_the_logged_depth_or_none(store: Store) -> None:
+    assert {entry.id: entry.md_m for entry in store.entries()} == {
+        "A_2001_01_02#1": 1200.0, "A_2001_01_02#2": 1200.0, "A_2001_01_02#3": None,
+        "B_2002_05_06#1": 800.0, "B_2002_05_06#2": None}
 
 
 def test_only_problem_entries_carry_the_crews_problem_type(store: Store) -> None:

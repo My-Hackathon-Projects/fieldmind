@@ -39,7 +39,8 @@ CREATE TABLE {TABLE} (
 ) ENGINE = MergeTree ORDER BY (wellbore, t_start)
 """
 WELLBORES = f"SELECT DISTINCT wellbore FROM {TABLE} ORDER BY wellbore"
-ENTRY_COLUMNS = "id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type"
+ENTRY_COLUMNS = (
+    "id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m")
 ENTRIES = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} ORDER BY wellbore, t_start, id"
 # Reading no rows still fails on a store built before a column was added.
 SCHEMA_CHECK = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} LIMIT 0"
@@ -66,6 +67,7 @@ class Entry:
     activity: str
     problem: bool
     problem_type: str
+    md_m: float | None = None
 
 
 def query_rows(session: Session, sql: str,
@@ -85,7 +87,8 @@ def split_id(entry_id: str) -> tuple[str, int]:
 def _entry(row: Mapping[str, Any]) -> Entry:
     return Entry(id=row["id"], wellbore=row["wellbore"], date=row["date"],
                  hours=float(row["hours"]), text=row["comment"], activity=row["label"],
-                 problem=bool(row["problem"]), problem_type=row["problem_type"])
+                 problem=bool(row["problem"]), problem_type=row["problem_type"],
+                 md_m=None if row["md_m"] is None else float(row["md_m"]))
 
 
 class Store:
