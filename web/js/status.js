@@ -1,4 +1,4 @@
-import { getJson, isPaired } from "./api.js";
+import { SERVER_DOWN_EVENT, getJson, isPaired } from "./api.js";
 
 const HEALTH_POLL_MS = 30000;
 const byId = (id) => document.getElementById(id);
@@ -35,6 +35,7 @@ export function startStatusLine() {
     showNetwork();
     checkHealth();
   });
+  window.addEventListener(SERVER_DOWN_EVENT, checkHealth);
   checkHealth();
   setInterval(checkHealth, HEALTH_POLL_MS);
 }

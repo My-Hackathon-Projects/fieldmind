@@ -1,4 +1,6 @@
 const TOKEN_KEY = "fieldmind.token";
+const SERVICE_UNAVAILABLE = 503;
+export const SERVER_DOWN_EVENT = "fieldmind:server-down";
 // Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
 const REQUEST_TIMEOUT_MS = 90000;
 
@@ -36,7 +38,7 @@ function errorMessage(path, status, detail) {
       return "The recording is too large. Record a shorter message.";
     case 422:
       return `The server rejected the input: ${detail || "invalid request"}.`;
-    case 503:
+    case SERVICE_UNAVAILABLE:
       return `${detail || "A model server is not reachable"}. Start it on the laptop and retry.`;
     default:
       return `${path} failed with HTTP ${status}${detail ? `: ${detail}` : ""}.`;
@@ -70,6 +72,9 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
     throw new ApiError(`Cannot reach the laptop (${err.message}). Check the Wi-Fi.`, 0);
   }
   if (!response.ok) {
+    if (response.status === SERVICE_UNAVAILABLE) {
+      window.dispatchEvent(new Event(SERVER_DOWN_EVENT));
+    }
     throw new ApiError(errorMessage(path, response.status, await readDetail(response)),
       response.status);
   }
