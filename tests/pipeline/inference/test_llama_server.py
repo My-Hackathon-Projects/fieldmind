@@ -1,14 +1,18 @@
+import os
 import subprocess
 from pathlib import Path
+from typing import IO, Any
 
 import httpx
 import pytest
 
 from pipeline.inference import llama_server
 from pipeline.inference.llama_server import (
+    ServerSpec,
     api_key_file,
     running_server,
     server_command,
+    start_server,
     wait_healthy,
 )
 
@@ -88,3 +92,42 @@ def test_a_server_that_ignores_terminate_is_killed(tmp_path: Path,
         with running_server(Path("model.gguf"), 8099, "key", tmp_path / "server.log"):
             raise ValueError("evaluation failed")
     assert process.killed
+
+
+def fake_popen(_command: list[str], stdout: IO[str], **_kwargs: Any) -> StubbornProcess:
+    stdout.write("listening\n")
+    return StubbornProcess()
+
+
+def test_the_log_is_written_in_a_new_private_folder(tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    log = tmp_path / "logs" / "server.log"
+    start_server(ServerSpec(Path("model.gguf"), 8099, log), Path("key.txt"))
+    assert log.read_text() == "listening\n"
+    assert log.parent.stat().st_mode & 0o777 == 0o700
+    assert log.stat().st_mode & 0o777 == 0o600
+
+
+def test_a_link_at_the_log_path_is_refused_and_its_target_kept(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    target = tmp_path / "precious.txt"
+    target.write_text("keep me")
+    log = tmp_path / "server.log"
+    os.symlink(target, log)
+    with pytest.raises(OSError):
+        start_server(ServerSpec(Path("model.gguf"), 8099, log), Path("key.txt"))
+    assert target.read_text() == "keep me"
+
+
+def test_a_log_folder_others_can_write_is_refused(tmp_path: Path,
+                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o777)
+    with pytest.raises(PermissionError, match="writable by other accounts"):
+        start_server(ServerSpec(Path("model.gguf"), 8099, shared / "server.log"),
+                     Path("key.txt"))
+    assert not (shared / "server.log").exists()

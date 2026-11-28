@@ -8,14 +8,19 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TextIO
 
 import httpx
+
+from pipeline.paths import owner_only
 
 HOST = "127.0.0.1"
 CONTEXT_TOKENS = 4096
 STARTUP_TIMEOUT_S = 120.0
 POLL_INTERVAL_S = 0.5
 STOP_TIMEOUT_S = 30.0
+LOG_FOLDER_MODE = 0o700
+LOG_FILE_MODE = 0o600
 
 
 @dataclass(frozen=True)
@@ -59,8 +64,16 @@ def wait_healthy(url: str, is_running: Callable[[], bool], timeout_s: float = ST
     raise TimeoutError(f"llama-server at {url} not healthy after {timeout_s:.0f} s") from last_error
 
 
+def open_log(path: Path) -> TextIO:
+    """The log truncated for writing in an owner-only folder; a link at the path is refused."""
+    path.parent.mkdir(mode=LOG_FOLDER_MODE, parents=True, exist_ok=True)
+    owner_only(path.parent)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+    return os.fdopen(os.open(path, flags, LOG_FILE_MODE), "w")
+
+
 def start_server(spec: ServerSpec, key_file: Path) -> subprocess.Popen[bytes]:
-    with spec.log.open("w") as out:
+    with open_log(spec.log) as out:
         return subprocess.Popen(server_command(spec.model, spec.port, key_file), stdout=out,
                                 stderr=subprocess.STDOUT)
 
