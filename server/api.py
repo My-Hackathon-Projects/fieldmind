@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -119,8 +120,10 @@ def _model_file(task: str) -> str:
     return f"{task}{GGUF_SUFFIX}"
 
 
-def model_url(task: str) -> str:
-    return f"{MODELS_PATH}/{_model_file(task)}"
+def model_url(task: str, path: Path) -> str:
+    """The phone caches a model by its URL, so the URL changes whenever the file is replaced."""
+    stat = path.stat()
+    return f"{MODELS_PATH}/{_model_file(task)}?v={stat.st_size:x}-{stat.st_mtime_ns:x}"
 
 
 def model_files(settings: Settings) -> APIRouter:
@@ -162,10 +165,13 @@ def protected(token: str) -> APIRouter:
     @router.get("/ondevice")
     def ondevice(services: ServicesDep) -> OnDeviceResponse:
         prompts = load_prompts(services.settings.data_dir)
+        settings = services.settings
         return OnDeviceResponse(
-            problem=OnDeviceModel(url=model_url(PROBLEM), system=prompts.problem_system,
+            problem=OnDeviceModel(url=model_url(PROBLEM, settings.problem_model),
+                                  system=prompts.problem_system,
                                   labels=list(prompts.problem_labels)),
-            activity=OnDeviceModel(url=model_url(ACTIVITY), system=prompts.activity_system,
+            activity=OnDeviceModel(url=model_url(ACTIVITY, settings.activity_model),
+                                   system=prompts.activity_system,
                                    labels=list(prompts.activity_labels)))
 
     @router.post("/classify")

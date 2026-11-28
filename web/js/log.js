@@ -31,16 +31,17 @@ async function fromLaptop(request) {
   }
 }
 
+// The laptop call saves the entry, so it runs only after the phone has classified it: a failed
+// phone run that is retried must not save the entry twice.
 async function classifyOnPhone(classifier, request) {
-  const [phone, laptop] = await Promise.allSettled([
-    classifier.classify(modelInput(request.text, request.earlier)), fromLaptop(request)]);
-  if (phone.status === "rejected") throw phone.reason;
+  const phone = await classifier.classify(modelInput(request.text, request.earlier));
+  const [laptop] = await Promise.allSettled([fromLaptop(request)]);
   const labels = laptop.status === "fulfilled" ? laptop.value : null;
   return {
     result: {
       activity: labels?.activity ?? NEEDS_LAPTOP,
-      problem: phone.value.label === PROBLEM_LABEL,
-      ms: phone.value.ms,
+      problem: phone.label === PROBLEM_LABEL,
+      ms: phone.ms,
       similar: labels?.similar ?? [],
       where: ON_PHONE,
     },

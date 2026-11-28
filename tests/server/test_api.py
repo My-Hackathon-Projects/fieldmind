@@ -514,10 +514,23 @@ def test_ondevice_names_the_model_files_with_the_prompts_and_labels_the_laptop_u
 
     body = model_api.client.get("/api/ondevice", headers=AUTH).json()
 
-    assert body == {
-        "problem": {"url": "/models/problem.gguf", "system": prompts.problem_system,
-                    "labels": ["problem", "ok"]},
-        "activity": {"url": "/models/activity.gguf", "system": prompts.activity_system,
+    assert body["problem"]["url"].startswith("/models/problem.gguf?v=")
+    assert body["activity"]["url"].startswith("/models/activity.gguf?v=")
+    assert {task: {k: v for k, v in model.items() if k != "url"}
+            for task, model in body.items()} == {
+        "problem": {"system": prompts.problem_system, "labels": ["problem", "ok"]},
+        "activity": {"system": prompts.activity_system,
                      "labels": ["drilling_drill", "drilling_trip", "other"]}}
     for model in body.values():
         assert model_api.client.get(model["url"]).status_code == 200
+
+
+def test_a_replaced_model_file_gets_a_new_url(model_api: Api, tmp_path: Path) -> None:
+    # The phone caches a model by its URL, so new weights must not reuse the old one.
+    before = model_api.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
+    (tmp_path / "fm-problem-q8_0.gguf").write_bytes(GGUF["problem"] + b" retrained")
+
+    after = model_api.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
+
+    assert after != before
+    assert model_api.client.get(after).content == GGUF["problem"] + b" retrained"

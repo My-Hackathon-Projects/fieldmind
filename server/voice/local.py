@@ -59,7 +59,10 @@ class WhisperSTT:
     def _whisper(self) -> Whisper:
         with self._lock:
             if self._model is None:
-                self._model = self._load()
+                try:
+                    self._model = self._load()
+                except (OSError, ValueError, RuntimeError) as err:
+                    raise VoiceError(f"the speech-to-text model could not load: {err}") from err
             return self._model
 
     def transcribe(self, audio: bytes, suffix: str) -> Transcript:
@@ -111,7 +114,11 @@ class PhononTTS:
 
         def speak(text: str) -> bytes:
             with synth_lock:
-                samples = tts.synth(text)
+                try:
+                    samples = tts.synth(text)
+                except (OSError, ValueError, RuntimeError) as err:
+                    raise VoiceError(
+                        f"Phonon could not speak {len(text)} characters: {err}") from err
             return wav_bytes(samples, tts.sample_rate)
 
         return speak

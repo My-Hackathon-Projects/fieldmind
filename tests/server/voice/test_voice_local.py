@@ -126,6 +126,31 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z]+", text.lower())
 
 
+def test_a_whisper_model_that_cannot_load_is_a_voice_error() -> None:
+    def missing() -> FakeWhisper:
+        raise RuntimeError("model.bin not found in the offline cache")
+
+    stt = WhisperSTT(missing, "prompt")
+    with pytest.raises(VoiceError, match="speech-to-text model could not load.*offline cache"):
+        stt.transcribe(b"RIFF", ".wav")
+
+
+def test_a_phonon_synthesis_failure_is_a_voice_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    class BrokenSynth:
+        sample_rate = 24000
+
+        def __init__(self, **_options: object) -> None:
+            pass
+
+        def synth(self, text: str) -> list[float]:
+            raise RuntimeError("synthesis failed")
+
+    monkeypatch.setattr(ptts, "TTS", BrokenSynth)
+    tts = PhononTTS("Everly", VOICE_CATALOG, TIMEOUT_S)
+    with pytest.raises(VoiceError, match="could not speak 5 characters: synthesis failed"):
+        tts.speak("hello")
+
+
 @pytest.mark.models
 @pytest.mark.skipif(os.environ.get("HF_HUB_OFFLINE") != "1" or not VOICE_CATALOG.exists(),
                     reason="needs the voice models and HF_HUB_OFFLINE=1 (source tools/offline.sh)")
