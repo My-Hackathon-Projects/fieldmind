@@ -21,7 +21,15 @@ from pipeline.inference.chat import (
     request_body,
     scored_request_body,
 )
-from server.prompts import ACTIVITY, ANSWER_PROMPT, NOT_COVERED, Prompts, Source, answer_input
+from server.prompts import (
+    ACTIVITY,
+    ANSWER_PROMPT,
+    NOT_COVERED,
+    NOT_STOPPED,
+    Prompts,
+    Source,
+    answer_input,
+)
 from server.settings import Settings
 
 ANSWER = "answer"
@@ -37,6 +45,12 @@ CITATION = re.compile(r"\s*\[([^\]]*)\]")
 # A sentence ends at . ! or ? followed by a space or the end, so 7.1 m3 is not an end.
 SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
 COMPLETE_ENDINGS = (".", "!", "?", "]")
+CITED = re.compile(r"\[(\d+)\]")
+_FIX_WORDS = r"(?:fixed|solved|resolved|freed|regained|restored|repaired)"
+FIX_QUESTION = re.compile(rf"\bwhat {_FIX_WORDS}|\bhow\b[^?]*\b{_FIX_WORDS}\b"
+                          rf"|\b(?:was|were)\b[^?]*\b{_FIX_WORDS}\?", re.IGNORECASE)
+NOT_STOPPED_SENTENCE = re.compile(
+    rf"\s*{re.escape(NOT_STOPPED.rstrip('.'))}[^.!?\[]*(?:\s*\[\d+\])*[.!?]?(?:\s*\[\d+\])*")
 
 
 class ModelError(RuntimeError):
@@ -55,16 +69,35 @@ def _split_citations(text: str) -> str:
         lambda match: "".join(f"[{n.strip()}]" for n in match.group(1).split(",")), text)
 
 
-def tidy_answer(text: str, sources: int) -> str:
-    """Keep only citations of sources 1..sources, and drop a sentence cut off by the token limit."""
+def _still_a_problem(source: Source) -> bool:
+    return (source.following[-1] if source.following else source.entry).problem
+
+
+def _without_unshown_not_stopped(text: str, sources: Sequence[Source], question: str) -> str:
+    """Drop the closing "no entry shows it stopped" unless the question asks what fixed the
+    problem and every source the sentence (or else the answer) cites still ends on a problem."""
+    closing = NOT_STOPPED_SENTENCE.search(text)
+    if closing is None:
+        return text
+    cited = CITED.findall(closing.group(0)) or CITED.findall(text)
+    if FIX_QUESTION.search(question) and cited and all(
+            _still_a_problem(sources[int(n) - 1]) for n in cited):
+        return text
+    return (text[:closing.start()] + text[closing.end():]).strip() or NOT_COVERED
+
+
+def tidy_answer(text: str, sources: Sequence[Source], question: str) -> str:
+    """Keep only citations of the given sources, drop a closing "no entry shows it stopped" that
+    the question or the sources do not call for, and drop a sentence cut off by the token limit."""
     def keep(match: re.Match[str]) -> str:
         number = match.group(1).strip()
-        return match.group(0) if number.isdecimal() and 1 <= int(number) <= sources else ""
+        return match.group(0) if number.isdecimal() and 1 <= int(number) <= len(sources) else ""
 
     tidied = CITATION.sub(keep, _split_citations(text)).strip()
     # The model sometimes declines after it has answered; an answer and a decline contradict.
     if NOT_COVERED in tidied and tidied != NOT_COVERED:
         tidied = tidied.replace(NOT_COVERED, "").strip()
+    tidied = _without_unshown_not_stopped(tidied, sources, question)
     if tidied.endswith(COMPLETE_ENDINGS):
         return tidied
     ends = [match.end() for match in SENTENCE_END.finditer(tidied)]
@@ -107,7 +140,7 @@ class LlmClient:
         user = answer_input(question, entries, self._prompts.glossary)
         body = chat_body(ANSWER_PROMPT, user, ANSWER_TEMPERATURE, ANSWER_MAX_TOKENS)
         text = await self._chat(ANSWER, body, self._settings.answer_timeout_s)
-        return tidy_answer(text, len(entries))
+        return tidy_answer(text, entries, question)
 
     async def health(self) -> dict[str, bool]:
         names = list(self._urls)

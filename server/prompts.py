@@ -26,6 +26,7 @@ FOLLOWING_MARK = "then:"
 FOLLOWING_INDENT = "    "
 
 NOT_COVERED = "The entries do not cover this."
+NOT_STOPPED = "No entry shows that the problem stopped."
 
 ANSWER_PROMPT = (
     "You answer a drilling engineer's question about entries from offshore daily drilling "
@@ -41,7 +42,7 @@ ANSWER_PROMPT = (
     "exactly as written; never add up, convert or estimate them. Say a problem was fixed, freed "
     "or restored only when a then: line shows full returns or says so; a then: line still "
     "marked as a problem means it went on. If the question asks what fixed a problem and no "
-    "line shows it stopped, end with \"No entry shows that the problem stopped.\" When you "
+    f"line shows it stopped, end with \"{NOT_STOPPED}\" When you "
     "explain an abbreviation, use its definition from the glossary in the message."
 )
 

@@ -116,6 +116,7 @@ def test_grouped_citations_are_split_into_one_bracket_each() -> None:
 
 
 NOT_STOPPED_TEXT = "No entry shows that the problem stopped."
+QUESTION = "When did we lose returns?"
 
 
 def stuck_source(n: int, *later_problem: bool) -> Source:
@@ -135,6 +136,9 @@ def stuck_source(n: int, *later_problem: bool) -> Source:
     ("What fixed it?", [stuck_source(1, True), stuck_source(2, False)],
      "Pipe stuck [1]. Pipe stuck [2]. No entry shows that the problem stopped.",
      "Pipe stuck [1]. Pipe stuck [2]."),
+    ("What fixed it?", [stuck_source(1, False)],
+     "Pipe stuck [1]. No entry shows that the problem stopped in the last case. [1]",
+     "Pipe stuck [1]."),
     ("Why did the pipe get stuck?", [stuck_source(1)],
      "No entry shows that the problem stopped. [1]", NOT_COVERED),
 ])
@@ -232,7 +236,7 @@ def test_a_closed_port_fails_fast_with_unavailable() -> None:
     ("Lost returns [1, 2].", 2, "Lost returns [1][2]."),
 ])
 def test_only_citations_of_returned_sources_are_kept(raw: str, sources: int, clean: str) -> None:
-    assert tidy_answer(raw, sources) == clean
+    assert tidy_answer(raw, [stuck_source(n) for n in range(sources)], QUESTION) == clean
 
 
 @pytest.mark.parametrize(("raw", "clean"), [
@@ -242,13 +246,14 @@ def test_only_citations_of_returned_sources_are_kept(raw: str, sources: int, cle
 ])
 def test_an_answer_cut_off_mid_sentence_ends_at_its_last_full_sentence(raw: str,
                                                                         clean: str) -> None:
-    assert tidy_answer(raw, 1) == clean
+    assert tidy_answer(raw, [stuck_source(1)], QUESTION) == clean
 
 
 def test_the_decline_sentence_is_dropped_when_the_answer_says_something() -> None:
     raw = f"On 25 December 1992, returns were partial [1]. {NOT_COVERED}"
-    assert tidy_answer(raw, 1) == "On 25 December 1992, returns were partial [1]."
+    assert tidy_answer(raw, [stuck_source(1)], QUESTION) == (
+        "On 25 December 1992, returns were partial [1].")
 
 
 def test_a_decline_on_its_own_is_kept() -> None:
-    assert tidy_answer(NOT_COVERED, 0) == NOT_COVERED
+    assert tidy_answer(NOT_COVERED, [], QUESTION) == NOT_COVERED
