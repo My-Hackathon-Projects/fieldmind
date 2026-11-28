@@ -280,14 +280,14 @@ On every test-well entry the activity student scores 0.612, lower than on the 40
 | Data | **every real row** | **Qwen3-0.6B** | 0.640 / 0.602 | **0.390 (0.361), shipped** | | |
 | Data | every real row | Qwen3.5-0.8B | 0.603 / 0.573 | 0.439 (0.420) | | |
 | Data | **every real row plus 500 synthetic** | Qwen3-0.6B (activity), Qwen3.5-0.8B (problem) | **0.637 / 0.662, shipped** | 0.375 (0.353) | | |
-| Quantisation | F16 | Qwen3-0.6B | 0.658 / 0.650 | 0.386 (0.351) | 49 ms, 33 ms | 1,143 MiB |
-| Quantisation | **Q8_0 (shipped)** | Qwen3-0.6B | 0.653 / 0.624 | 0.386 (0.351) | 43 ms, 29 ms | **610 MiB** |
+| Quantisation | F16 | Qwen3-0.6B | 0.6575 / 0.650 | 0.386 (0.351) | 49 ms, 33 ms | 1,143 MiB |
+| Quantisation | **Q8_0 (shipped)** | Qwen3-0.6B | 0.6525 / 0.624 | 0.386 (0.351) | 43 ms, 29 ms | **610 MiB** |
 | Quantisation | Q6_K | Qwen3-0.6B | 0.645 / 0.652 | 0.415 (0.391) | 38 ms, 27 ms | 472 MiB |
 | Quantisation | Q5_K_M | Qwen3-0.6B | 0.645 / 0.631 | 0.375 (0.353) | 39 ms, 28 ms | 424 MiB |
-| Quantisation | Q4_K_M | Qwen3-0.6B | 0.658 / 0.636 | 0.395 (0.372) | 37 ms, 26 ms | 378 MiB |
+| Quantisation | Q4_K_M | Qwen3-0.6B | 0.6575 / 0.636 | 0.395 (0.372) | 37 ms, 26 ms | 378 MiB |
 
 Size and data rows are the platform's predictions; quantisation rows are our laptop runs of the
-shipped models (Q8_0 here is our re-run, 0.653, against 0.655 for the stored laptop file; the two
+shipped models (Q8_0 here is our re-run, 0.6525, against 0.655 for the stored laptop file; the two
 agree on 399 of 400 rows). The 0.6B timing in the size rows is the shipped file, same
 architecture.
 
@@ -383,11 +383,11 @@ the shipped one; they are scored separately under [quantisation_iteration_2].)
 
 | Task | File | Accuracy | Activity macro-F1 or problem MCC | Same label as F16 | Same label as the platform | McNemar p against F16 | Size |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Activity | F16 | 0.658 | 0.650 | 100% | 91.0% | 1.0 | 1,143 MiB |
-| Activity | **Q8_0** | 0.653 | 0.624 | 97.0% | 89.75% | 0.73 | **610 MiB** |
+| Activity | F16 | 0.6575 | 0.650 | 100% | 91.0% | 1.0 | 1,143 MiB |
+| Activity | **Q8_0** | 0.6525 | 0.624 | 97.0% | 89.75% | 0.73 | **610 MiB** |
 | Activity | Q6_K | 0.645 | 0.652 | 95.5% | 88.5% | 0.23 | 472 MiB |
 | Activity | Q5_K_M | 0.645 | 0.631 | 90.0% | 87.75% | 0.47 | 424 MiB |
-| Activity | Q4_K_M | 0.658 | 0.636 | 85.25% | 81.75% | 1.0 | 378 MiB |
+| Activity | Q4_K_M | 0.6575 | 0.636 | 85.25% | 81.75% | 1.0 | 378 MiB |
 | Problem | F16 | 0.873 | 0.351 | 100% | 98.75% | 1.0 | 1,143 MiB |
 | Problem | **Q8_0** | 0.873 | 0.351 | 100% | 98.75% | 1.0 | **610 MiB** |
 | Problem | Q6_K | 0.880 | 0.391 | 99.25% | 99.0% | 0.25 | 472 MiB |
