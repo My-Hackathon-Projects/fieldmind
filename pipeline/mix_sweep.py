@@ -16,24 +16,22 @@ import random
 from dataclasses import dataclass
 from pathlib import Path
 
-from pipeline.config import ROOT
-from pipeline.distil_predictions import message_text, score_file
+from pipeline.config import ROOT, TASKS
+from pipeline.distil_export import Row, message_row, read_rows
+from pipeline.distil_predictions import score_file
+from pipeline.labels import PROBLEM
 
 SEED = 7
 MIX_DIR = ROOT / "data" / "mixes"
 
 
 @dataclass(frozen=True)
-class Row:
-    user: str
-    answer: str
-
-
-@dataclass(frozen=True)
 class Mix:
+    """Rows taken from the real and the generated set; None takes all of them."""
+
     name: str
-    real: int | None  # rows from the real set; None = all of them
-    synthetic: int | None  # rows from the generated set; None = all of them
+    real: int | None
+    synthetic: int | None
 
 
 MIXES = [
@@ -45,16 +43,6 @@ MIXES = [
     Mix("real-all-syn-1500", None, 1500),
     Mix("real-all-syn-all", None, None),
 ]
-
-
-def read_rows(path: Path) -> list[Row]:
-    """User text and final answer of each row; a leading system message is ignored."""
-    rows = []
-    for line in path.read_text().splitlines():
-        messages = json.loads(line)["messages"]
-        user = next(m["content"] for m in messages if m["role"] == "user")
-        rows.append(Row(user=user, answer=message_text(messages[-1])))
-    return rows
 
 
 def generated_rows(dataset_rows: list[Row], real: list[Row]) -> list[Row]:
@@ -70,17 +58,16 @@ def take(rows: list[Row], n: int | None, seed: int) -> list[Row]:
     return random.Random(seed).sample(rows, n)
 
 
-def build_mix(mix: Mix, real: list[Row], synthetic: list[Row], seed: int = SEED) -> list[Row]:
-    rows = take(real, mix.real, seed) + take(synthetic, mix.synthetic, seed)
-    random.Random(seed).shuffle(rows)
+def build_mix(mix: Mix, real: list[Row], synthetic: list[Row]) -> list[Row]:
+    rows = take(real, mix.real, SEED) + take(synthetic, mix.synthetic, SEED)
+    random.Random(SEED).shuffle(rows)
     return rows
 
 
 def write_rows(rows: list[Row], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps({"messages": [
-        {"role": "user", "content": r.user}, {"role": "assistant", "content": r.answer}]},
-        ensure_ascii=False) + "\n" for r in rows))
+    path.write_text("".join(json.dumps(message_row(r.user, r.answer), ensure_ascii=False) + "\n"
+                            for r in rows))
 
 
 def report_table(results: dict[str, dict[str, float]], positive: str | None) -> str:
@@ -95,11 +82,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     build = sub.add_parser("build")
-    build.add_argument("--task", choices=["activity", "problem"], required=True)
+    build.add_argument("--task", choices=TASKS, required=True)
     build.add_argument("--generated", type=Path,
                        help="downloaded generated Dataset; without it, real-only mixes only")
     report = sub.add_parser("report")
-    report.add_argument("--task", choices=["activity", "problem"], required=True)
+    report.add_argument("--task", choices=TASKS, required=True)
     report.add_argument("--predictions", nargs="+", required=True, help="mix=path pairs")
     args = parser.parse_args()
 
@@ -112,7 +99,7 @@ def main() -> None:
             write_rows(rows, MIX_DIR / args.task / mix.name / "train.jsonl")
             print(f"{mix.name}: {len(rows)} rows")
     else:
-        positive = "problem" if args.task == "problem" else None
+        positive = PROBLEM if args.task == PROBLEM else None
         pairs = dict(item.split("=", 1) for item in args.predictions)
         print(report_table({n: score_file(Path(p), positive) for n, p in pairs.items()}, positive))
 

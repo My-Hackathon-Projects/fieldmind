@@ -34,3 +34,12 @@ def test_wait_times_out() -> None:
     with pytest.raises(TimeoutError, match="not healthy"):
         wait_healthy("http://x", lambda: True, timeout_s=0.01,
                      get=lambda _u: httpx.Response(503))
+
+
+def test_a_timeout_keeps_the_last_connection_error() -> None:
+    def refuse(_url: str) -> httpx.Response:
+        raise httpx.ConnectError("connection refused")
+
+    with pytest.raises(TimeoutError) as raised:
+        wait_healthy("http://x", lambda: True, timeout_s=0.01, get=refuse)
+    assert isinstance(raised.value.__cause__, httpx.ConnectError)

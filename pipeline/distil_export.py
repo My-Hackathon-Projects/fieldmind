@@ -1,15 +1,34 @@
 """Training and test files for distil labs: one chat per line, the answer is the label."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
+from pipeline.distil_predictions import message_text
+
+
+@dataclass(frozen=True)
+class Row:
+    user: str
+    answer: str
+
 
 def message_row(text: str, answer: str) -> dict[str, Any]:
     return {"messages": [{"role": "user", "content": text},
                          {"role": "assistant", "content": answer}]}
+
+
+def read_rows(path: Path) -> list[Row]:
+    """User text and final answer of each row; a leading system message is ignored."""
+    rows = []
+    for line in path.read_text().splitlines():
+        messages = json.loads(line)["messages"]
+        user = next(m["content"] for m in messages if m["role"] == "user")
+        rows.append(Row(user=user, answer=message_text(messages[-1])))
+    return rows
 
 
 def balanced_sample(df: pd.DataFrame, target: str, per_label: int | None,

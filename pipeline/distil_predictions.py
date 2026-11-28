@@ -27,7 +27,7 @@ def read_predictions(path: Path) -> tuple[list[str], list[str]]:
     return gold, predicted
 
 
-def score_file(path: Path, positive: str | None = None) -> dict[str, float]:
+def score_file(path: Path, positive: str | None) -> dict[str, float]:
     gold, predicted = read_predictions(path)
     return scores(gold, predicted, positive=positive)
 

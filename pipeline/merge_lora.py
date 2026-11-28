@@ -9,12 +9,14 @@ import argparse
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 from pipeline.config import ROOT
 
 LOCAL_MODELS = ROOT / "models" / "hf"
 VISION_LANGUAGE_SUFFIX = "ForConditionalGeneration"
 CHAT_TEMPLATE = "chat_template.jinja"
+TOKENIZER_CONFIG = "tokenizer_config.json"
 
 
 def base_model_name(adapter_dir: Path) -> str:
@@ -31,6 +33,18 @@ def resolve_base(name: str, local_models: Path = LOCAL_MODELS) -> str:
 def is_vision_language(architecture: str) -> bool:
     """Qwen3.5 checkpoints are vision-language models; their adapters target that class."""
     return architecture.endswith(VISION_LANGUAGE_SUFFIX)
+
+
+def readable_by_converter(config: dict[str, Any]) -> dict[str, Any]:
+    """transformers 5 saves the special-token list as extra_special_tokens; the GGUF converter
+    runs transformers 4 (tools/.venv-convert), which expects it as additional_special_tokens.
+    """
+    tokens = config.get("extra_special_tokens")
+    if not isinstance(tokens, list):
+        return config
+    converted = {k: v for k, v in config.items() if k != "extra_special_tokens"}
+    converted["additional_special_tokens"] = tokens
+    return converted
 
 
 def merge(model_dir: Path, out_dir: Path) -> Path:
@@ -52,8 +66,11 @@ def merge(model_dir: Path, out_dir: Path) -> Path:
     model = loader.from_pretrained(base, dtype=torch.bfloat16)
     merged = PeftModel.from_pretrained(model, adapter).merge_and_unload()
     merged.save_pretrained(out_dir, safe_serialization=True)
-    tokenizer_source = adapter if (adapter / "tokenizer_config.json").exists() else base
+    tokenizer_source = adapter if (adapter / TOKENIZER_CONFIG).exists() else base
     AutoTokenizer.from_pretrained(tokenizer_source).save_pretrained(out_dir)
+    saved = out_dir / TOKENIZER_CONFIG
+    config = readable_by_converter(json.loads(saved.read_text()))
+    saved.write_text(json.dumps(config, indent=2, ensure_ascii=False))
     if (adapter / CHAT_TEMPLATE).exists():
         shutil.copy(adapter / CHAT_TEMPLATE, out_dir / CHAT_TEMPLATE)
     return out_dir

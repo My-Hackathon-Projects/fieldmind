@@ -23,16 +23,17 @@ def server_command(model: Path, port: int, api_key: str) -> list[str]:
 def wait_healthy(url: str, is_running: Callable[[], bool], timeout_s: float = STARTUP_TIMEOUT_S,
                  get: Callable[[str], httpx.Response] = httpx.get) -> None:
     deadline = time.monotonic() + timeout_s
+    last_error: httpx.TransportError | None = None
     while time.monotonic() < deadline:
         if not is_running():
             raise RuntimeError(f"llama-server exited before {url} became healthy")
         try:
             if get(f"{url}/health").status_code == httpx.codes.OK:
                 return
-        except httpx.TransportError:
-            pass
+        except httpx.TransportError as error:
+            last_error = error  # refused until the server listens
         time.sleep(POLL_INTERVAL_S)
-    raise TimeoutError(f"llama-server at {url} not healthy after {timeout_s:.0f} s")
+    raise TimeoutError(f"llama-server at {url} not healthy after {timeout_s:.0f} s") from last_error
 
 
 @contextmanager

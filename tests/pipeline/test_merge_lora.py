@@ -3,7 +3,12 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.merge_lora import base_model_name, is_vision_language, resolve_base
+from pipeline.merge_lora import (
+    base_model_name,
+    is_vision_language,
+    readable_by_converter,
+    resolve_base,
+)
 
 
 def test_base_model_name_comes_from_the_adapter_config(tmp_path: Path) -> None:
@@ -26,3 +31,14 @@ def test_a_local_copy_of_the_base_is_preferred(tmp_path: Path) -> None:
 ])
 def test_vision_language_models_are_detected(architecture: str, expected: bool) -> None:
     assert is_vision_language(architecture) is expected
+
+
+def test_the_v5_special_token_list_gets_its_v4_name() -> None:
+    config = {"extra_special_tokens": ["<|im_start|>", "<|im_end|>"], "model_max_length": 8}
+    assert readable_by_converter(config) == {
+        "additional_special_tokens": ["<|im_start|>", "<|im_end|>"], "model_max_length": 8}
+
+
+def test_a_v4_tokenizer_config_is_left_alone() -> None:
+    config = {"additional_special_tokens": ["<|im_start|>"], "extra_special_tokens": {}}
+    assert readable_by_converter(config) == config

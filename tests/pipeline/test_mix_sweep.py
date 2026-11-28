@@ -3,16 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.mix_sweep import (
-    Mix,
-    Row,
-    build_mix,
-    generated_rows,
-    read_rows,
-    report_table,
-    take,
-    write_rows,
-)
+from pipeline.distil_export import Row, read_rows
+from pipeline.mix_sweep import Mix, build_mix, generated_rows, report_table, take, write_rows
 
 REAL = [Row(f"real {i}", "ok") for i in range(10)]
 SYNTHETIC = [Row(f"syn {i}", "problem") for i in range(6)]
