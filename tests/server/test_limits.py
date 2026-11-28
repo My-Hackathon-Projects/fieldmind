@@ -53,6 +53,9 @@ class FakeStore:
     def stats(self) -> list[dict[str, Any]]:
         return []
 
+    def require_room(self) -> None:
+        pass
+
     def insert(self, entry: Entry) -> None:
         self.inserted.append(entry)
 

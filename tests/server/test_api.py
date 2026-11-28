@@ -14,7 +14,7 @@ from server.prompts import Source, load_prompts
 from server.question import Question
 from server.safety import MODEL_REASON, SAFETY_REASON, SAFETY_TERMS_FILE, load_threshold
 from server.settings import Settings, load_settings
-from server.store import Entry
+from server.store import Entry, FieldLogFull
 from server.voice.base import Transcript, UnusableRecording, VoiceError
 
 TOKEN = "test-pairing-token"
@@ -33,6 +33,7 @@ CLASSIFY = {"text": "Lost circulation at 1200 m", "earlier": ["Drilled to 1200 m
             "wellbore": WELLBORES[0]}
 ASK = {"question": "When did we lose circulation before?", "wellbore": None}
 TTS = {"text": "Circulation was lost twice."}
+FIELD_LOG_PATH = "/Users/operator/data/fieldmind.chdb"
 SERVER_LEAK = "/Users/operator/models/fm-problem.gguf: Traceback (most recent call last)"
 
 
@@ -46,6 +47,7 @@ class FakeStore:
     def __init__(self) -> None:
         self.inserted: list[Entry] = []
         self.followed: list[tuple[str, int]] = []
+        self.full = False
 
     def wellbores(self) -> list[str]:
         return list(WELLBORES)
@@ -58,7 +60,12 @@ class FakeStore:
     def stats(self) -> list[dict[str, Any]]:
         return STATS
 
+    def require_room(self) -> None:
+        if self.full:
+            raise FieldLogFull(f"{FIELD_LOG_PATH} holds its limit of field entries")
+
     def insert(self, entry: Entry) -> None:
+        self.require_room()
         self.inserted.append(entry)
 
     def following(self, entry_id: str, count: int) -> list[Entry]:
@@ -258,6 +265,20 @@ def test_classify_without_a_wellbore_searches_everything_and_logs_nothing(api: A
     assert resp.status_code == 200
     assert api.retriever.searches == [(CLASSIFY["text"], 3, None)]
     assert api.store.inserted == [] and api.retriever.added == []
+
+
+def test_a_full_field_log_is_507_before_any_model_runs(api: Api) -> None:
+    api.store.full = True
+
+    resp = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY)
+    unlogged = api.client.post("/api/classify", headers=AUTH, json={**CLASSIFY, "wellbore": None})
+
+    assert resp.status_code == 507
+    assert resp.json() == {"detail": "the field log is full; clear it with make db on the laptop"}
+    assert unlogged.status_code == 200
+    assert api.llm.calls == 2
+    assert api.store.inserted == []
+    assert api.retriever.added == []
 
 
 def test_two_classified_entries_get_different_ids(api: Api) -> None:

@@ -14,6 +14,10 @@ Variables (all optional):
                     window (default 30 per 10 s); raise them for load tests such as a latency run
   FM_BODY_READ_S    seconds a client has to send a whole /api/* request body (default 15, enough
                     for the 5 MiB recording limit on a slow Wi-Fi); past it the request gets 408
+  FM_MAX_FIELD_ENTRIES  entries /api/classify may log for a wellbore (default 10000, about half a
+                    year at 50 a day); past it the request gets 507
+Field entries live in the chDB store next to the reports; `make db` rebuilds the store without
+them.
 Set a fixed FM_TOKEN for a demo: without it every restart makes a new token and the phone has to
 pair again. Set FM_HOST_IP to the laptop's address on the router: the banner shows it, and
 `make serve` and `make run` bind to it. HOST (a make variable, for example `make serve
@@ -69,6 +73,7 @@ class Settings:
     rate_limit_requests: int
     rate_limit_window_s: float
     body_read_s: float
+    max_field_entries: int
     max_audio_bytes: int = 5 * MEBIBYTE
     # The phone stops recording at 60 s (MAX_RECORDING_MS in web/js/recorder.js); a small upload
     # can decode to hours of samples, so decoding stops past this length.
@@ -147,6 +152,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         rate_limit_requests=_count(env, "FM_RATE_LIMIT_REQUESTS", 30),
         rate_limit_window_s=_seconds(env, "FM_RATE_LIMIT_WINDOW_S", 10.0),
         body_read_s=_seconds(env, "FM_BODY_READ_S", 15.0),
+        max_field_entries=_count(env, "FM_MAX_FIELD_ENTRIES", 10000),
     )
 
 

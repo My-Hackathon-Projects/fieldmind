@@ -5,7 +5,10 @@ import pandas as pd
 import pytest
 
 from pipeline.data.load_chdb import load
+from server.settings import load_settings
 from server.store import Store
+
+MAX_FIELD_ENTRIES = load_settings({}).max_field_entries
 
 COLUMNS = ("doc", "wellbore", "t_start", "t_end", "comment", "md_m", "hours", "date",
            "label", "problem", "state_detail", "split")
@@ -44,6 +47,6 @@ def store_path(tmp_path: Path, activities: Path) -> Path:
 
 @pytest.fixture
 def store(store_path: Path) -> Iterator[Store]:
-    opened = Store(store_path)
+    opened = Store(store_path, MAX_FIELD_ENTRIES)
     yield opened
     opened.close()

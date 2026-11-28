@@ -39,6 +39,7 @@ CREATE TABLE {TABLE} (
 ) ENGINE = MergeTree ORDER BY (wellbore, t_start)
 """
 WELLBORES = f"SELECT DISTINCT wellbore FROM {TABLE} ORDER BY wellbore"
+SPLIT_ROWS = f"SELECT count() AS rows FROM {TABLE} WHERE split = {{split:String}}"
 ENTRY_COLUMNS = (
     "id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m")
 ENTRIES = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} ORDER BY wellbore, t_start, id"
@@ -70,6 +71,10 @@ class Entry:
     md_m: float | None = None
 
 
+class FieldLogFull(RuntimeError):
+    """The store holds as many field entries as it may; nothing more is logged."""
+
+
 def query_rows(session: Session, sql: str,
                params: Mapping[str, object] | None = None) -> list[dict[str, Any]]:
     result = session.query(sql, "JSONEachRow", params=params).data()
@@ -92,14 +97,18 @@ def _entry(row: Mapping[str, Any]) -> Entry:
 
 
 class Store:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, max_field_entries: int) -> None:
         if not path.exists():
             raise FileNotFoundError(f"no chDB store at {path}; run make db")
+        self._path = path
+        self._max_field_entries = max_field_entries
         self._lock = threading.Lock()
         self._session = Session(str(path))
         try:
             query_rows(self._session, SCHEMA_CHECK)
             self._wellbores = [row["wellbore"] for row in query_rows(self._session, WELLBORES)]
+            [counted] = query_rows(self._session, SPLIT_ROWS, {"split": FIELD_SPLIT})
+            self._field_entries = int(counted["rows"])
         except RuntimeError as err:
             self._session.close()
             raise RuntimeError(f"cannot read {TABLE} from {path}; run make db") from err
@@ -115,6 +124,12 @@ class Store:
         if wellbore not in self._wellbores:
             raise ValueError(f"unknown wellbore {wellbore!r}")
         return wellbore
+
+    def require_room(self) -> None:
+        """Raise FieldLogFull when no more field entries may be logged; insert checks again."""
+        if self._field_entries >= self._max_field_entries:
+            raise FieldLogFull(f"{self._path} holds {self._field_entries} field entries, the "
+                               f"limit of {self._max_field_entries}; run make db to clear them")
 
     def stats(self, wellbore: str | None = None) -> list[dict[str, Any]]:
         if wellbore is None:
@@ -149,6 +164,8 @@ class Store:
                "problem": entry.problem, "problem_type": entry.problem_type,
                "split": FIELD_SPLIT}
         with self._lock, tempfile.TemporaryDirectory(prefix="fm-insert-") as folder:
+            self.require_room()
             path = Path(folder) / INSERT_FILE
             path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
             self._session.query(INSERT, params={"path": str(path)})
+            self._field_entries += 1

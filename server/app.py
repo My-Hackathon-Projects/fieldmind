@@ -21,7 +21,7 @@ from server.prompts import load_prompts
 from server.retrieval import Retriever
 from server.security import add_security_headers
 from server.settings import Settings, settings
-from server.store import Store
+from server.store import FieldLogFull, Store
 from server.voice.base import SpeechToText, TextToSpeech, UnusableRecording, VoiceError
 from server.voice.select import voice_backends
 
@@ -31,6 +31,7 @@ Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 # The submitted value and the rule's context are left out, so a 422 never echoes the request.
 VALIDATION_ERROR_FIELDS = ("type", "loc", "msg")
 VOICE_FAILED = "the speech service failed"
+FIELD_LOG_FULL = "the field log is full; clear it with make db on the laptop"
 
 
 def _add_error_handlers(app: FastAPI) -> None:
@@ -40,6 +41,12 @@ def _add_error_handlers(app: FastAPI) -> None:
                   for error in err.errors()]
         return JSONResponse({"detail": errors},
                             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+    @app.exception_handler(FieldLogFull)
+    async def field_log_full(request: Request, err: FieldLogFull) -> JSONResponse:
+        log.warning("%s", err, extra={"path": request.url.path})
+        return JSONResponse({"detail": FIELD_LOG_FULL},
+                            status_code=status.HTTP_507_INSUFFICIENT_STORAGE)
 
     @app.exception_handler(ModelUnavailable)
     async def model_unavailable(request: Request, err: ModelUnavailable) -> JSONResponse:
@@ -90,7 +97,7 @@ def create_app(settings: Settings, store: EntryStore, retriever: EntrySearch, ll
 def serving(settings: Settings) -> Lifespan:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        store = Store(settings.chdb_path)
+        store = Store(settings.chdb_path, settings.max_field_entries)
         try:
             retriever = Retriever(store.entries())
             stt, tts = voice_backends(settings)

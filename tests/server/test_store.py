@@ -6,7 +6,10 @@ import pytest
 from chdb.session import Session
 
 from pipeline.data.load_chdb import load
-from server.store import DATABASE, Entry, Store
+from server.settings import load_settings
+from server.store import DATABASE, Entry, FieldLogFull, Store
+
+MAX_FIELD_ENTRIES = load_settings({}).max_field_entries
 
 LONG_REPORT_ROWS = 11
 
@@ -77,7 +80,7 @@ def test_following_orders_rows_by_number_past_nine(activities: Path, tmp_path: P
     report["comment"] = [f"step {hour}" for hour in report.index]
     report.to_parquet(tmp_path / "long.parquet")
     load(tmp_path / "long.parquet", tmp_path / "long.chdb")
-    long = Store(tmp_path / "long.chdb")
+    long = Store(tmp_path / "long.chdb", MAX_FIELD_ENTRIES)
     try:
         assert ids(long.following("A_2001_01_02#8", 3)) == [
             "A_2001_01_02#9", "A_2001_01_02#10", "A_2001_01_02#11"]
@@ -161,11 +164,42 @@ def test_a_store_built_before_problem_types_asks_for_a_rebuild(tmp_path: Path) -
                   "ENGINE = MergeTree ORDER BY id")
     session.close()
     with pytest.raises(RuntimeError, match="run make db"):
-        Store(path)
+        Store(path, MAX_FIELD_ENTRIES)
 
 
 def test_opening_a_missing_store_names_the_path(tmp_path: Path) -> None:
     missing = tmp_path / "missing.chdb"
     with pytest.raises(FileNotFoundError, match="missing.chdb"):
-        Store(missing)
+        Store(missing, MAX_FIELD_ENTRIES)
     assert not missing.exists()
+
+
+def test_a_full_field_log_refuses_more_entries_and_writes_nothing(store_path: Path) -> None:
+    store = Store(store_path, 1)
+    try:
+        store.require_room()
+        store.insert(field_entry("Drilled ahead"))
+        before = store.entries()
+
+        with pytest.raises(FieldLogFull):
+            store.require_room()
+        with pytest.raises(FieldLogFull):
+            store.insert(replace(field_entry("Drilled ahead again"), id="field-2#1"))
+        assert store.entries() == before
+    finally:
+        store.close()
+
+
+def test_field_entries_already_in_the_store_count_at_start_up(store_path: Path) -> None:
+    first = Store(store_path, 2)
+    try:
+        first.insert(field_entry("Drilled ahead"))
+    finally:
+        first.close()
+
+    reopened = Store(store_path, 1)
+    try:
+        with pytest.raises(FieldLogFull):
+            reopened.require_room()
+    finally:
+        reopened.close()
