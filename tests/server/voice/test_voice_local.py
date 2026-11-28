@@ -1,7 +1,7 @@
 import os
 import re
-import shutil
 import stat
+import sys
 import tempfile
 from collections.abc import Iterable
 from pathlib import Path
@@ -20,7 +20,13 @@ from server.voice.base import (
     VoiceError,
     wav_bytes,
 )
-from server.voice.local import VOICE_CATALOG, PhononTTS, WhisperSTT, hotword_prompt
+from server.voice.local import (
+    PHONON_COMMAND,
+    VOICE_CATALOG,
+    PhononTTS,
+    WhisperSTT,
+    hotword_prompt,
+)
 
 SENTENCE = "Pulled out of hole to the casing shoe and circulated bottoms up."
 TIMEOUT_S = 10.0
@@ -133,20 +139,29 @@ def broken_phonon(*args: object, **kwargs: object) -> None:
     raise RuntimeError("no Metal device")
 
 
-def test_phonon_falls_back_to_the_command_line_when_the_api_cannot_load(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    outputs = tmp_path / "outputs.txt"
-    script = tmp_path / "ptts"
+def fake_ptts(folder: Path) -> tuple[Path, Path]:
+    """A ptts command that records each output path it is given and writes a fake WAV there."""
+    outputs = folder / "outputs.txt"
+    script = folder / "ptts"
     script.write_text(
         "#!/bin/sh\n"
         'while [ "$1" != "-o" ]; do shift; done\n'
         f'printf "%s\\n" "$2" >> "{outputs}"\n'
         "printf RIFFfake > \"$2\"\n")
     script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setattr(ptts, "TTS", broken_phonon)
-    monkeypatch.setattr(shutil, "which", lambda name: str(script))
+    return script, outputs
 
-    tts = PhononTTS("Everly", tmp_path / "voices.jsonl", timeout_s=TIMEOUT_S)
+
+def test_the_environment_command_is_the_phonon_fallback() -> None:
+    assert PHONON_COMMAND == Path(sys.executable).parent / "ptts"
+
+
+def test_phonon_falls_back_to_the_command_line_when_the_api_cannot_load(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    script, outputs = fake_ptts(tmp_path)
+    monkeypatch.setattr(ptts, "TTS", broken_phonon)
+
+    tts = PhononTTS("Everly", tmp_path / "voices.jsonl", timeout_s=TIMEOUT_S, command=script)
 
     assert tts.speak("-starts with a dash") == b"RIFFfake"
     written = Path(outputs.read_text().strip())
@@ -154,13 +169,26 @@ def test_phonon_falls_back_to_the_command_line_when_the_api_cannot_load(
     assert not written.exists()
 
 
-def test_phonon_without_api_or_command_line_names_the_cause(
+def test_phonon_without_api_or_command_line_names_the_cause_and_the_path(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(ptts, "TTS", broken_phonon)
-    monkeypatch.setattr(shutil, "which", lambda name: None)
+    missing = tmp_path / "ptts"
 
-    with pytest.raises(VoiceError, match="no Metal device"):
-        PhononTTS("Everly", tmp_path / "voices.jsonl", timeout_s=TIMEOUT_S).speak("hello")
+    with pytest.raises(VoiceError, match=f"no Metal device.*{missing}"):
+        PhononTTS("Everly", tmp_path / "voices.jsonl", timeout_s=TIMEOUT_S,
+                  command=missing).speak("hello")
+
+
+def test_a_command_other_accounts_can_change_is_never_run(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    script, outputs = fake_ptts(tmp_path)
+    script.chmod(script.stat().st_mode | stat.S_IWGRP)
+    monkeypatch.setattr(ptts, "TTS", broken_phonon)
+
+    with pytest.raises(VoiceError, match="writable by other accounts"):
+        PhononTTS("Everly", tmp_path / "voices.jsonl", timeout_s=TIMEOUT_S,
+                  command=script).speak("hello")
+    assert not outputs.exists()
 
 
 def words(text: str) -> list[str]:

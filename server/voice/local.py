@@ -1,8 +1,8 @@
 """Offline speech on the laptop: faster-whisper hears, Phonon speaks. Models load on first use."""
 
 import logging
-import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -15,6 +15,7 @@ import ptts
 from faster_whisper import WhisperModel
 from numpy.typing import NDArray
 
+from pipeline.paths import owner_only
 from server.prompts import GLOSSARY_FILE, read_glossary
 from server.settings import ROOT
 from server.timing import elapsed_ms
@@ -37,7 +38,8 @@ WHISPER_DEVICE = "cpu"
 PROMPT_TERMS = 12
 NO_SPEECH = "no speech was heard in the recording; record again closer to the microphone"
 PHONON_QUANT = "q8_0"
-PHONON_COMMAND = "ptts"
+# The console script installed next to this interpreter, not whatever is first on PATH.
+PHONON_COMMAND = Path(sys.executable).parent / "ptts"
 
 
 class Segment(Protocol):
@@ -98,10 +100,12 @@ class WhisperSTT:
 
 
 class PhononTTS:
-    def __init__(self, voice: str, catalog: Path, timeout_s: float) -> None:
+    def __init__(self, voice: str, catalog: Path, timeout_s: float,
+                 command: Path = PHONON_COMMAND) -> None:
         self._voice = voice
         self._catalog = catalog
         self._timeout_s = timeout_s
+        self._command = command
         self._speaker: Callable[[str], bytes] | None = None
         self._lock = threading.Lock()
 
@@ -117,10 +121,11 @@ class PhononTTS:
             tts = ptts.TTS(lang=LANGUAGE, quant=PHONON_QUANT, voice=self._voice,
                            voice_catalog=self._catalog)
         except Exception as err:
-            command = shutil.which(PHONON_COMMAND)
-            if command is None:
-                raise VoiceError(f"Phonon could not load and {PHONON_COMMAND!r} is not on PATH: "
-                                 f"{err}") from err
+            try:
+                command = str(owner_only(self._command))
+            except OSError as unusable:
+                raise VoiceError(f"Phonon could not load ({err}) and {self._command} cannot be "
+                                 f"used: {unusable}") from unusable
             log.warning("Phonon could not load in process, using %s: %s", command, err,
                         extra={"command": command, "reason": str(err)})
             return lambda text: self._speak_with_command(command, text)
