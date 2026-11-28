@@ -1,0 +1,151 @@
+import json
+import re
+import shutil
+import subprocess
+from html.parser import HTMLParser
+
+import pytest
+from fastapi.testclient import TestClient
+
+from server.app import app
+from server.settings import settings
+
+client = TestClient(app)
+WEB = settings.web_dir
+NODE = shutil.which("node")
+NODE_TIMEOUT_S = 30
+needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
+
+CONTENT_TYPES = {
+    "/": "text/html",
+    "/style.css": "text/css",
+    "/js/main.js": "text/javascript",
+    "/sw.js": "text/javascript",
+    "/manifest.webmanifest": "application/manifest+json",
+    "/icon-192.png": "image/png",
+    "/icon-512.png": "image/png",
+}
+
+
+class _ShellAudit(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.problems: list[str] = []
+        self.urls: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        names = {name: value or "" for name, value in attrs}
+        if tag == "style":
+            self.problems.append("<style> element")
+        if tag == "script" and not names.get("src"):
+            self.problems.append("inline <script>")
+        if "style" in names:
+            self.problems.append(f"style attribute on <{tag}>")
+        self.problems += [f"{name} handler on <{tag}>" for name in names if name.startswith("on")]
+        self.urls += [names[name] for name in ("src", "href") if name in names]
+
+
+def _audit_index() -> _ShellAudit:
+    audit = _ShellAudit()
+    audit.feed((WEB / "index.html").read_text(encoding="utf-8"))
+    return audit
+
+
+def _shell_paths() -> list[str]:
+    match = re.search(r"const SHELL = \[(.*?)\];", (WEB / "sw.js").read_text(), re.DOTALL)
+    assert match, "sw.js must list its SHELL files"
+    return re.findall(r'"([^"]+)"', match.group(1))
+
+
+def _node(script: str) -> str:
+    assert NODE is not None
+    result = subprocess.run(
+        [NODE, "--input-type=module", "-e", script],
+        capture_output=True, text=True, check=True, timeout=NODE_TIMEOUT_S)
+    return result.stdout
+
+
+@pytest.mark.parametrize(("path", "content_type"), CONTENT_TYPES.items())
+def test_shell_files_are_served_with_type_and_security_headers(
+        path: str, content_type: str) -> None:
+    resp = client.get(path)
+    assert resp.status_code == 200, path
+    assert resp.headers["content-type"].startswith(content_type), path
+    assert "default-src 'self'" in resp.headers["content-security-policy"]
+    assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+def test_every_module_is_served_as_javascript() -> None:
+    modules = sorted(WEB.glob("js/*.js"))
+    assert modules
+    for module in modules:
+        resp = client.get(f"/js/{module.name}")
+        assert resp.headers["content-type"].startswith("text/javascript"), module.name
+
+
+def test_index_has_no_inline_script_style_or_handlers() -> None:
+    assert _audit_index().problems == []
+
+
+def test_index_loads_only_local_resources_that_exist() -> None:
+    urls = _audit_index().urls
+    assert urls
+    for url in urls:
+        assert url.startswith(("/", "#")), url
+        if url.startswith("/"):
+            assert client.get(url).status_code == 200, url
+
+
+def test_service_worker_caches_the_whole_shell_and_nothing_under_api() -> None:
+    shell = _shell_paths()
+    assert not [path for path in shell if path.startswith("/api/")]
+    for path in shell:
+        assert client.get(path).status_code == 200, path
+    served = {f"/{p.relative_to(WEB).as_posix()}" for p in WEB.rglob("*") if p.is_file()}
+    assert served - {"/sw.js", "/index.html"} <= set(shell)
+
+
+def test_manifest_is_standalone_with_icons() -> None:
+    manifest = client.get("/manifest.webmanifest").json()
+    assert manifest["display"] == "standalone"
+    assert {icon["sizes"] for icon in manifest["icons"]} == {"192x192", "512x512"}
+
+
+@needs_node
+def test_answer_citations_split_from_plain_text() -> None:
+    module = (WEB / "js" / "ask.js").as_uri()
+    answer = "Losses <b>here</b> [1], cured [12]."
+    out = _node(f"import {{ citationParts }} from {json.dumps(module)};"
+                f"process.stdout.write(JSON.stringify(citationParts({json.dumps(answer)})));")
+    assert json.loads(out) == [
+        {"text": "Losses <b>here</b> "}, {"n": 1}, {"text": ", cured "}, {"n": 12}, {"text": "."}]
+
+
+@needs_node
+def test_service_worker_never_answers_api_requests() -> None:
+    script = f"""
+import {{ readFileSync }} from "node:fs";
+import vm from "node:vm";
+const listeners = {{}};
+const self = {{
+  location: {{ origin: "http://phone" }},
+  addEventListener: (type, fn) => {{ listeners[type] = fn; }},
+}};
+const caches = {{ open: () => new Promise(() => {{}}) }};
+vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"), {{ self, caches, URL }});
+const handled = (method, path) => {{
+  let used = false;
+  listeners.fetch({{
+    request: {{ method, url: "http://phone" + path }},
+    respondWith: () => {{ used = true; }},
+    waitUntil: () => {{}},
+  }});
+  return used;
+}};
+process.stdout.write(JSON.stringify({{
+  api: handled("GET", "/api/stats"),
+  apiPost: handled("POST", "/api/classify"),
+  shell: handled("GET", "/"),
+}}));
+"""
+    assert json.loads(_node(script)) == {"api": False, "apiPost": False, "shell": True}

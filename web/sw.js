@@ -1,0 +1,51 @@
+const CACHE = "fieldmind-shell-v1";
+const SHELL = [
+  "/",
+  "/style.css",
+  "/manifest.webmanifest",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/js/api.js",
+  "/js/ask.js",
+  "/js/dashboard.js",
+  "/js/dictation.js",
+  "/js/log.js",
+  "/js/main.js",
+  "/js/recorder.js",
+  "/js/status.js",
+  "/js/tabs.js",
+  "/js/ui.js",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))),
+  );
+});
+
+// Serve the cached shell at once so the app starts without the laptop, then refresh the copy.
+// Only the shell is handled; /api/ and every other request go straight to the network.
+async function fromShell(event) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(event.request, { ignoreSearch: true });
+  const fresh = fetch(event.request).then((response) => {
+    if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
+    return response;
+  });
+  if (!cached) return fresh;
+  event.waitUntil(
+    fresh.catch((err) => console.warn(`Shell refresh failed for ${event.request.url}`, err)));
+  return cached;
+}
+
+self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  const isShell = url.origin === self.location.origin && SHELL.includes(url.pathname);
+  if (event.request.method !== "GET" || !isShell) return;
+  event.respondWith(fromShell(event));
+});

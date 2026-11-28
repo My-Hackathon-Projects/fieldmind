@@ -26,7 +26,7 @@ def test_api_docs_are_disabled() -> None:
         assert client.get(path).status_code == 404, path
 
 
-def test_mic_test_page_is_served() -> None:
+def test_the_app_shell_is_served() -> None:
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "/mic-test.js" in resp.text
+    assert '<script type="module" src="/js/main.js">' in resp.text

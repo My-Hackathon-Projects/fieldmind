@@ -2,15 +2,98 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mic test</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>FieldMind</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/js/main.js"></script>
 </head>
 <body>
-  <h1>Mic test</h1>
-  <p>Hold the button, speak, then release to hear it back. Nothing leaves this device.</p>
-  <button id="rec" type="button">Hold to record</button>
-  <p id="status">Ready.</p>
-  <audio id="player" controls hidden></audio>
-  <script src="/mic-test.js"></script>
+  <header class="statusbar">
+    <h1>FieldMind</h1>
+    <span id="net-badge" class="badge bad" hidden>Offline</span>
+    <span id="health-badge" class="badge">Checking models</span>
+    <span id="cloud-badge" class="badge warn" hidden>Cloud voice</span>
+  </header>
+  <p id="pairing" class="notice" role="alert" hidden>
+    Not paired. Scan the pairing QR code shown on the laptop.
+  </p>
+
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button id="tab-log" type="button" role="tab" aria-selected="true"
+            aria-controls="panel-log">Log</button>
+    <button id="tab-ask" type="button" role="tab" aria-selected="false"
+            aria-controls="panel-ask" tabindex="-1">Ask</button>
+    <button id="tab-dashboard" type="button" role="tab" aria-selected="false"
+            aria-controls="panel-dashboard" tabindex="-1">Dashboard</button>
+  </nav>
+
+  <main>
+    <section id="panel-log" class="panel" role="tabpanel" aria-labelledby="tab-log">
+      <label for="log-wellbore">Wellbore</label>
+      <select id="log-wellbore">
+        <option value="">Any wellbore</option>
+      </select>
+      <label for="log-text">Report entry</label>
+      <textarea id="log-text" rows="4" maxlength="2000"
+                placeholder="Type the entry or hold to speak"></textarea>
+      <div class="actions">
+        <button id="log-speak" class="speak" type="button">Hold to speak</button>
+        <button id="log-classify" class="primary" type="button">Classify</button>
+      </div>
+      <p id="log-message" class="message" aria-live="polite"></p>
+      <div id="log-result" class="result" hidden>
+        <p id="log-entry" class="quote"></p>
+        <p class="verdict">
+          <span id="log-activity" class="activity"></span>
+          <span id="log-problem"></span>
+          <span id="log-ms" class="muted"></span>
+        </p>
+        <h2>Similar past entries</h2>
+        <ul id="log-similar" class="entries"></ul>
+      </div>
+    </section>
+
+    <section id="panel-ask" class="panel" role="tabpanel" aria-labelledby="tab-ask" hidden>
+      <label for="ask-text">Question</label>
+      <textarea id="ask-text" rows="3" maxlength="500"
+                placeholder="Ask about past drilling reports"></textarea>
+      <div class="actions">
+        <button id="ask-speak" class="speak" type="button">Hold to speak</button>
+        <button id="ask-send" class="primary" type="button">Ask</button>
+      </div>
+      <p id="ask-message" class="message" aria-live="polite"></p>
+      <div id="ask-result" class="result" hidden>
+        <p id="ask-answer" class="answer"></p>
+        <audio id="ask-audio" controls hidden></audio>
+        <h2>Sources</h2>
+        <ul id="ask-sources" class="entries"></ul>
+      </div>
+    </section>
+
+    <section id="panel-dashboard" class="panel" role="tabpanel" aria-labelledby="tab-dashboard"
+             hidden>
+      <h2>Problem hours by wellbore and activity</h2>
+      <p id="dash-message" class="message" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table id="dash-table" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Wellbore</th>
+              <th scope="col">Activity</th>
+              <th scope="col" class="num">Hours</th>
+              <th scope="col" class="num">Entries</th>
+            </tr>
+          </thead>
+          <tbody id="dash-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
 </body>
 </html>
