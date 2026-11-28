@@ -4,7 +4,7 @@ Variables (all optional):
   FM_TOKEN          pairing token the phone sends; a random one is generated when unset
   FM_LLM_KEY        API key between the API and the local llama-servers; random when unset
   FM_ACTIVITY_PORT, FM_PROBLEM_PORT, FM_ANSWER_PORT, FM_BASE_PORT   model server ports
-  FM_HOST_IP        laptop address shown in the pairing banner, for example 192.168.8.10
+  FM_HOST_IP        laptop address shown in the pairing banner; the LAN address when unset
   FM_PORT           HTTPS port of the API
   FM_DATA_DIR       folder with activities.parquet and the chDB store
   FM_WHISPER_MODEL  faster-whisper model name; FM_VOICE  Phonon voice name
@@ -102,7 +102,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         problem_model=models / "fm-problem-q8_0.gguf",
         answer_model=models / "gemma-3-4b-it-Q4_K_M.gguf",
         base_model=models / "Qwen3-0.6B-Q8_0.gguf",
-        host_ip=env.get("FM_HOST_IP", "localhost"),
+        host_ip=env.get("FM_HOST_IP", ""),
         port=_port(env, "FM_PORT", 8443),
         data_dir=data_dir,
         chdb_path=data_dir / "fieldmind.chdb",

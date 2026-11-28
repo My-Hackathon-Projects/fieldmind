@@ -1,6 +1,8 @@
 """Start local llama-servers, wait until they are healthy, and always stop them."""
 
+import os
 import subprocess
+import tempfile
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
@@ -23,9 +25,22 @@ class ServerSpec:
     log: Path
 
 
-def server_command(model: Path, port: int, api_key: str) -> list[str]:
+def server_command(model: Path, port: int, key_file: Path) -> list[str]:
     return ["llama-server", "-m", str(model), "--host", HOST, "--port", str(port),
-            "-c", str(CONTEXT_TOKENS), "--jinja", "--api-key", api_key]
+            "-c", str(CONTEXT_TOKENS), "--jinja", "--api-key-file", str(key_file)]
+
+
+@contextmanager
+def api_key_file(api_key: str) -> Iterator[Path]:
+    """The key in a file only the owner can read, so it never shows in the process list."""
+    descriptor, name = tempfile.mkstemp(prefix="fieldmind-key-")
+    path = Path(name)
+    try:
+        with os.fdopen(descriptor, "w") as out:
+            out.write(f"{api_key}\n")
+        yield path
+    finally:
+        path.unlink(missing_ok=True)
 
 
 def wait_healthy(url: str, is_running: Callable[[], bool], timeout_s: float = STARTUP_TIMEOUT_S,
@@ -44,9 +59,9 @@ def wait_healthy(url: str, is_running: Callable[[], bool], timeout_s: float = ST
     raise TimeoutError(f"llama-server at {url} not healthy after {timeout_s:.0f} s") from last_error
 
 
-def start_server(spec: ServerSpec, api_key: str) -> subprocess.Popen[bytes]:
+def start_server(spec: ServerSpec, key_file: Path) -> subprocess.Popen[bytes]:
     with spec.log.open("w") as out:
-        return subprocess.Popen(server_command(spec.model, spec.port, api_key), stdout=out,
+        return subprocess.Popen(server_command(spec.model, spec.port, key_file), stdout=out,
                                 stderr=subprocess.STDOUT)
 
 
@@ -72,9 +87,10 @@ def running_servers(specs: Sequence[ServerSpec], api_key: str,
     Every process that started is stopped on exit, even when another failed to start.
     """
     with ExitStack() as stack:
+        key_file = stack.enter_context(api_key_file(api_key))
         started: list[tuple[str, subprocess.Popen[bytes]]] = []
         for spec in specs:
-            process = start_server(spec, api_key)
+            process = start_server(spec, key_file)
             stack.callback(stop_server, process)
             started.append((f"http://{HOST}:{spec.port}", process))
         for url, process in started:

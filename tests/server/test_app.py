@@ -1,7 +1,9 @@
+from dataclasses import replace
+
 from fastapi.testclient import TestClient
 
 from server.app import app
-from server.pairing import pairing_banner
+from server.pairing import pairing_banner, pairing_url
 from server.settings import load_settings
 
 client = TestClient(app)
@@ -38,3 +40,13 @@ def test_the_pairing_banner_shows_the_address_with_the_token_and_a_qr_code() -> 
 
     assert "https://192.168.8.10:8443/#token=fake-token%2B1\n" in banner
     assert "\u2588" in banner
+
+
+def test_the_banner_uses_the_lan_address_when_no_host_is_set() -> None:
+    settings = replace(load_settings({"FM_TOKEN": "t"}), host_ip="")
+    assert pairing_url(settings, lan_address=lambda: "10.0.0.7").startswith("https://10.0.0.7:8443/")
+
+
+def test_an_explicit_host_wins_over_the_lan_address() -> None:
+    settings = load_settings({"FM_TOKEN": "t", "FM_HOST_IP": "192.168.8.10"})
+    assert pairing_url(settings, lan_address=lambda: "10.0.0.7").startswith("https://192.168.8.10:")

@@ -5,13 +5,26 @@ import httpx
 import pytest
 
 from pipeline.inference import llama_server
-from pipeline.inference.llama_server import running_server, server_command, wait_healthy
+from pipeline.inference.llama_server import (
+    api_key_file,
+    running_server,
+    server_command,
+    wait_healthy,
+)
 
 
-def test_server_binds_to_localhost_with_jinja_and_a_key() -> None:
-    cmd = server_command(Path("m.gguf"), 8082, "k")
+def test_server_binds_to_localhost_with_jinja_and_a_key_file() -> None:
+    cmd = server_command(Path("m.gguf"), 8082, Path("key.txt"))
     assert cmd[cmd.index("--host") + 1] == "127.0.0.1"
-    assert "--jinja" in cmd and cmd[cmd.index("--api-key") + 1] == "k"
+    assert "--jinja" in cmd and cmd[cmd.index("--api-key-file") + 1] == "key.txt"
+    assert "--api-key" not in cmd
+
+
+def test_the_key_file_is_private_and_removed_afterwards() -> None:
+    with api_key_file("secret-for-test") as path:
+        assert path.read_text() == "secret-for-test\n"
+        assert path.stat().st_mode & 0o777 == 0o600
+    assert not path.exists()
 
 
 def test_wait_returns_once_health_is_ok() -> None:

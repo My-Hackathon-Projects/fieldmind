@@ -4,15 +4,31 @@ This banner is the only place the token is printed.
 """
 
 import io
+import socket
+from collections.abc import Callable
 from urllib.parse import urlencode
 
 import qrcode
 
 from server.settings import Settings
 
+# Any private address works: connecting a UDP socket sends nothing, it only picks the interface.
+PROBE_ADDRESS = ("10.255.255.255", 1)
+NO_NETWORK = "localhost"
 
-def pairing_url(settings: Settings) -> str:
-    return f"https://{settings.host_ip}:{settings.port}/#{urlencode({'token': settings.token})}"
+
+def lan_address() -> str:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(PROBE_ADDRESS)
+        except OSError:
+            return NO_NETWORK
+        return str(probe.getsockname()[0])
+
+
+def pairing_url(settings: Settings, lan_address: Callable[[], str] = lan_address) -> str:
+    host = settings.host_ip or lan_address()
+    return f"https://{host}:{settings.port}/#{urlencode({'token': settings.token})}"
 
 
 def pairing_banner(settings: Settings) -> str:
