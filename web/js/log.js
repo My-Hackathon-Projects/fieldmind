@@ -28,13 +28,15 @@ async function loadWellbores(picker, message) {
   picker.append(...(wellbores ?? []).map((name) => new Option(name, name)));
 }
 
-// Without a wellbore nothing is stored, so only the laptop's similar entries are asked for.
-async function similarFromLaptop(request) {
+// Without a wellbore nothing is stored, so only the laptop's similar entries are asked for. In
+// phone mode they are extras: whatever the laptop answers, the phone's result is shown.
+export async function fromLaptop(request, post = postJson) {
   try {
-    return (await postJson("/api/classify", request)).similar;
+    const { similar } = await post("/api/classify", request);
+    return { similar };
   } catch (err) {
-    if (err.status === UNREACHABLE) return [];
-    throw err;
+    console.warn("Showing the phone's result without the laptop's similar entries", err);
+    return {};
   }
 }
 
@@ -109,7 +111,7 @@ export function initLog() {
       similar: [],
       where: ON_PHONE,
     };
-    if (!request.wellbore) return { ...result, similar: await similarFromLaptop(request) };
+    if (!request.wellbore) return { ...result, similar: (await fromLaptop(request)).similar ?? [] };
     const item = { ...request, id: newEntryId(), logged_at: localTimestamp(new Date()),
       phone: { activity, problem: decision.problem } };
     shownId = item.id;

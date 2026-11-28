@@ -586,3 +586,25 @@ await Promise.all([first, second]);
     run = _phone("outbox", "{ sent, left: outbox.summary() }", [_item(1), _item(2)], setup)
 
     assert run == {"sent": [_item(1)["id"], _item(2)["id"]], "left": {"waiting": 0, "refused": []}}
+
+
+# The laptop's /api/classify answer for an entry without a wellbore: only extras in phone mode.
+LAPTOP_RUN = """
+const warned = [];
+console.warn = (...args) => { warned.push(String(args[0])); };
+const post = async () => {
+  if (inputs.status === null) return inputs.answer;
+  throw Object.assign(new Error(`refused with ${inputs.status}`), { status: inputs.status });
+};
+const laptop = await m.fromLaptop({ text: "Drilled ahead.", earlier: [], wellbore: null }, post);
+"""
+
+
+@needs_node
+@pytest.mark.parametrize("status", [0, 429, 500, 502, 503])
+def test_a_laptop_error_in_phone_mode_leaves_the_phone_result_without_similar_entries(
+        status: int) -> None:
+    run = _phone("log", "{ similar: laptop.similar ?? [], warned }",
+                 {"status": status, "answer": None}, LAPTOP_RUN)
+
+    assert run == {"similar": [], "warned": [run["warned"][0]]}
