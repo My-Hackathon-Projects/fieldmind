@@ -100,7 +100,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         base_url=url("FM_BASE_PORT", 8084),
         activity_model=models / "fm-activity-q8_0.gguf",
         problem_model=models / "fm-problem-q8_0.gguf",
-        answer_model=models / "gemma-3-4b-it-Q4_K_M.gguf",
+        answer_model=models / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
         base_model=models / "Qwen3-0.6B-Q8_0.gguf",
         host_ip=env.get("FM_HOST_IP", ""),
         port=_port(env, "FM_PORT", 8443),
