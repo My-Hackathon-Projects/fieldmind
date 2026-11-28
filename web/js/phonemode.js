@@ -76,6 +76,7 @@ async function warmActivity(model, onProgress) {
   try {
     return { model: await warmModel(model, onProgress, activityLabel), missing: "" };
   } catch (err) {
+    console.warn("The activity model did not load; problems only on this phone", err);
     return { model: null, missing: `the activity model did not load (${err.message})` };
   } finally {
     if (localStorage.getItem(ACTIVITY_KEY) === LOADING) localStorage.removeItem(ACTIVITY_KEY);
