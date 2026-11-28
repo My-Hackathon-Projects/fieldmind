@@ -6,9 +6,10 @@ from server.store import Entry
 OTHER_WELLBORE = "NO 2/2-B"
 
 
-def entry(n: int, text: str, wellbore: str = "NO 1/1-A", problem: bool = False) -> Entry:
+def entry(n: int, text: str, wellbore: str = "NO 1/1-A", problem: bool = False,
+          problem_type: str = "") -> Entry:
     return Entry(id=f"R#{n}", wellbore=wellbore, date="2001-01-02", hours=1.0, text=text,
-                 activity="drilling_trip", problem=problem)
+                 activity="drilling_trip", problem=problem, problem_type=problem_type)
 
 
 ENTRIES = [
@@ -61,6 +62,21 @@ def test_added_entries_are_found(retriever: Retriever) -> None:
     retriever.add(added)
     assert retriever.similar("lost circulation, pumped LCM", 1)[0][0] == added
     assert ids(retriever.similar("lost circulation", 1, problems_only=True)) == ["R#6"]
+
+
+def test_the_problem_type_is_matched_when_the_comment_does_not_name_it() -> None:
+    entries = [entry(1, "Circulated bottoms up"), entry(2, "Circulated hole clean"),
+               entry(3, "Circulated and conditioned mud"),
+               entry(4, "Pumped at 400 lpm, no returns, mixed LCM pill", problem=True,
+                     problem_type="circulation loss"),
+               entry(5, "Pump liner washed out", problem=True, problem_type="equipment failure")]
+    assert ids(Retriever(entries).similar("When did we lose circulation before?", 1)) == ["R#4"]
+
+
+def test_an_added_entry_is_found_by_its_problem_type(retriever: Retriever) -> None:
+    retriever.add(entry(6, "Pumped at 400 lpm, no returns", problem=True,
+                        problem_type="circulation loss"))
+    assert ids(retriever.similar("circulation loss", 1)) == ["R#6"]
 
 
 def test_k_below_one_is_rejected(retriever: Retriever) -> None:

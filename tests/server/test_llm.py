@@ -18,7 +18,7 @@ from server.llm import (
     ModelError,
     ModelUnavailable,
 )
-from server.prompts import ANSWER_PROMPT, GlossaryTerm, Prompts
+from server.prompts import ANSWER_PROMPT, GlossaryTerm, Prompts, Source
 from server.settings import Settings, load_settings
 
 PROMPTS = Prompts(activity_system="activity prompt", problem_system="problem prompt",
@@ -38,6 +38,7 @@ class Entry:
     text: str
     activity: str
     problem: bool
+    problem_type: str
 
 
 def reply(content: str) -> httpx.Response:
@@ -92,7 +93,8 @@ def test_activity_request_goes_to_the_activity_server_with_its_labels() -> None:
 
 def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
     seen: list[httpx.Request] = []
-    entries = [Entry("d#1", "NO 15/9-F-11", "2013-04-03", 2.0, "POOH to shoe", "other", False)]
+    entries = [Source(Entry("d#1", "NO 15/9-F-11", "2013-04-03", 2.0, "POOH to shoe", "other",
+                            False, ""))]
     result = call(recording(" Pulled out [1]. ", seen), "answer", "Why POOH?", entries)
     assert isinstance(result, Answer) and result.text == "Pulled out [1]."
     assert seen[0].url.port == 9103

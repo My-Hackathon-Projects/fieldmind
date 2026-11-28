@@ -1,10 +1,14 @@
 from dataclasses import replace
 from pathlib import Path
 
+import pandas as pd
 import pytest
+from chdb.session import Session
 
 from pipeline.data.load_chdb import load
-from server.store import Entry, Store
+from server.store import DATABASE, Entry, Store
+
+LONG_REPORT_ROWS = 11
 
 HOSTILE_TEXTS = [
     "it's a \"quoted\" entry",
@@ -17,7 +21,7 @@ HOSTILE_TEXTS = [
 
 def field_entry(text: str, wellbore: str = "NO 1/1-A") -> Entry:
     return Entry(id="field-1#1", wellbore=wellbore, date="2024-03-04", hours=1.25, text=text,
-                 activity="drilling_trip", problem=True)
+                 activity="drilling_trip", problem=True, problem_type="")
 
 
 def test_load_counts_rows_per_split(activities: Path, tmp_path: Path) -> None:
@@ -38,7 +42,58 @@ def test_entries_carry_stable_ids_within_each_report(store: Store) -> None:
                                "B_2002_05_06#1", "B_2002_05_06#2"]
     assert entries["A_2001_01_02#2"] == Entry(
         id="A_2001_01_02#2", wellbore="NO 1/1-A", date="2001-01-02", hours=6.0,
-        text="Stuck pipe at 1200 m, worked pipe free", activity="drilling_trip", problem=True)
+        text="Stuck pipe at 1200 m, worked pipe free", activity="drilling_trip", problem=True,
+        problem_type="stuck equipment")
+
+
+def test_only_problem_entries_carry_the_crews_problem_type(store: Store) -> None:
+    assert {entry.id: entry.problem_type for entry in store.entries()} == {
+        "A_2001_01_02#1": "", "A_2001_01_02#2": "stuck equipment", "A_2001_01_02#3": "",
+        "B_2002_05_06#1": "stuck equipment", "B_2002_05_06#2": "operation failed"}
+
+
+def ids(entries: list[Entry]) -> list[str]:
+    return [entry.id for entry in entries]
+
+
+def test_following_gives_the_next_entries_of_the_same_report(store: Store) -> None:
+    assert ids(store.following("A_2001_01_02#1", 2)) == ["A_2001_01_02#2", "A_2001_01_02#3"]
+    assert ids(store.following("A_2001_01_02#2", 5)) == ["A_2001_01_02#3"]
+    assert ids(store.following("B_2002_05_06#1", 1)) == ["B_2002_05_06#2"]
+    assert store.following("A_2001_01_02#3", 2) == []
+    assert store.following("A_2001_01_02#2", 1) == [
+        e for e in store.entries() if e.id == "A_2001_01_02#3"]
+
+
+def test_following_orders_rows_by_number_past_nine(activities: Path, tmp_path: Path) -> None:
+    report = pd.read_parquet(activities).head(1).loc[[0] * LONG_REPORT_ROWS].reset_index(drop=True)
+    report["t_start"] = [f"2001-01-01T{hour:02d}:00:00+01:00" for hour in report.index]
+    report["comment"] = [f"step {hour}" for hour in report.index]
+    report.to_parquet(tmp_path / "long.parquet")
+    load(tmp_path / "long.parquet", tmp_path / "long.chdb")
+    long = Store(tmp_path / "long.chdb")
+    try:
+        assert ids(long.following("A_2001_01_02#8", 3)) == [
+            "A_2001_01_02#9", "A_2001_01_02#10", "A_2001_01_02#11"]
+    finally:
+        long.close()
+
+
+def test_a_field_entry_has_no_following_entries(store: Store) -> None:
+    store.insert(field_entry("Drilled ahead"))
+    assert store.following("field-1#1", 2) == []
+
+
+@pytest.mark.parametrize(("entry_id", "count", "message"), [
+    ("A_2001_01_02", 1, "is not <report>#<row>"),
+    ("A_2001_01_02#x", 1, "is not <report>#<row>"),
+    ("#1", 1, "is not <report>#<row>"),
+    ("A_2001_01_02#1", 0, "count must be at least 1"),
+])
+def test_following_rejects_a_malformed_id_or_count(store: Store, entry_id: str, count: int,
+                                                   message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        store.following(entry_id, count)
 
 
 def test_stats_sums_problem_hours_per_wellbore_and_label(store: Store) -> None:
@@ -89,6 +144,18 @@ def test_inserts_leave_no_temporary_files(store: Store, tmp_path: Path,
     with pytest.raises(RuntimeError, match="not-a-date"):
         store.insert(replace(field_entry("Drilled ahead"), date="not-a-date"))
     assert list(scratch.iterdir()) == []
+
+
+def test_a_store_built_before_problem_types_asks_for_a_rebuild(tmp_path: Path) -> None:
+    path = tmp_path / "old.chdb"
+    session = Session(str(path))
+    session.query(f"CREATE DATABASE {DATABASE}")
+    session.query(f"CREATE TABLE {DATABASE}.activity (id String, wellbore String, date Date, "
+                  "hours Float64, comment String, label String, problem Bool) "
+                  "ENGINE = MergeTree ORDER BY id")
+    session.close()
+    with pytest.raises(RuntimeError, match="run make db"):
+        Store(path)
 
 
 def test_opening_a_missing_store_names_the_path(tmp_path: Path) -> None:

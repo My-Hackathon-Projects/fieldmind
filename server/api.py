@@ -36,13 +36,18 @@ from server.voice.base import SpeechToText, TextToSpeech
 from server.voice.select import backend_name
 
 SIMILAR_ENTRIES = 3
-# Five entries give the answer model several past occurrences to compare, and even five of the
-# longest logged comments (1070 characters) leave the prompt far below the server's 4096 tokens.
+# Five entries give the answer model several past occurrences to compare. What was done about a
+# problem is logged in the entries right after it. The five problem entries whose comment and two
+# following comments are longest (9063 characters) measured 3120 prompt tokens with the answer
+# model's tokenizer, which leaves room for the answer in the server's 4096 tokens.
 ASK_SOURCES = 5
+FOLLOWING_ENTRIES = 2
 FIELD_DOC_PREFIX = "field-"
 # A field entry is the only row of its own report, and the request carries no duration.
 FIELD_ROW = 1
 FIELD_HOURS = 0.0
+# The crew's problem type comes from the report system, which a spoken field entry never passes.
+FIELD_PROBLEM_TYPE = ""
 WAV_MEDIA_TYPE = "audio/wav"
 
 
@@ -51,6 +56,7 @@ class EntryStore(Protocol):
     def require_wellbore(self, wellbore: str) -> str: ...
     def stats(self) -> list[dict[str, Any]]: ...
     def insert(self, entry: Entry) -> None: ...
+    def following(self, entry_id: str, count: int) -> list[Entry]: ...
 
 
 class EntrySearch(Protocol):
@@ -98,6 +104,11 @@ def _wellbore(store: EntryStore, wellbore: str | None) -> str | None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(err)) from err
 
 
+def _with_following(store: EntryStore, entries: Sequence[Entry]) -> list[Source]:
+    return [Source(entry, tuple(store.following(entry.id, FOLLOWING_ENTRIES))) if entry.problem
+            else Source(entry) for entry in entries]
+
+
 def _record(services: Services, entry: Entry) -> None:
     services.store.insert(entry)
     services.retriever.add(entry)
@@ -134,7 +145,8 @@ def protected(token: str) -> APIRouter:
             entry_id = f"{FIELD_DOC_PREFIX}{uuid.uuid4().hex}{ID_SEPARATOR}{FIELD_ROW}"
             await run_in_threadpool(_record, services, Entry(
                 id=entry_id, wellbore=wellbore, date=date.today().isoformat(),
-                hours=FIELD_HOURS, text=body.text, activity=activity.label, problem=is_problem))
+                hours=FIELD_HOURS, text=body.text, activity=activity.label, problem=is_problem,
+                problem_type=FIELD_PROBLEM_TYPE))
         return ClassifyResponse(activity=activity.label, problem=is_problem,
                                 ms=_elapsed_ms(start),
                                 similar=[EntryOut.of(entry) for entry, _ in similar])
@@ -146,7 +158,8 @@ def protected(token: str) -> APIRouter:
         hits = await run_in_threadpool(services.retriever.similar, body.question, ASK_SOURCES,
                                        wellbore)
         entries = [entry for entry, _ in hits]
-        answer = await services.llm.answer(body.question, entries)
+        context = await run_in_threadpool(_with_following, services.store, entries)
+        answer = await services.llm.answer(body.question, context)
         sources = [SourceOut(n=n, **asdict(entry))
                    for n, entry in enumerate(entries, start=1)]
         return AskResponse(answer=answer.text, sources=sources, ms=_elapsed_ms(start))

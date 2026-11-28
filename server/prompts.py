@@ -21,18 +21,26 @@ LABELS_FILE = "labels.json"
 GLOSSARY_FILE = ROOT / "server" / "glossary.json"
 PROBLEM_LABELS = (PROBLEM, OK)
 NO_ENTRIES = "none"
+FOLLOWING_MARK = "then:"
+FOLLOWING_INDENT = "    "
 
 ANSWER_PROMPT = (
     "You answer a drilling engineer's question about entries from offshore daily drilling "
-    "reports (Equinor Volve field, North Sea). Use only the numbered entries in the message and "
-    "add no facts from anywhere else. Answer in 2 to 4 sentences. Cite every entry you use by its "
-    "number in square brackets, for example [1] or [2][3]. If the entries do not cover the "
-    "question, say so plainly instead of guessing. When you explain an abbreviation, use its "
-    "definition from the glossary in the message."
+    "reports (Equinor Volve field, North Sea). Each numbered entry gives its wellbore, date, "
+    "hours, activity, whether the crew logged a problem and of which type, and its text. Lines "
+    f"starting with \"{FOLLOWING_MARK}\" under an entry are what the same report logged next; "
+    "cite them by the number of the entry they sit under. Use only the numbered entries in the "
+    "message and add no facts from anywhere else. State only what the entries say. Say that "
+    "something fixed a problem only when an entry's text says the problem stopped. Answer in 2 "
+    "to 4 sentences. After each sentence, cite by number in square brackets, for example [1] or "
+    "[2][3], only the entries that support that sentence. If no entry describes the event the "
+    "question asks about, say so plainly instead of guessing, and do not present routine work as "
+    "that event. When you explain an abbreviation, use its definition from the glossary in the "
+    "message."
 )
 
 
-class Source(Protocol):
+class EntryFields(Protocol):
     """The fields of a stored entry the answer model sees."""
 
     @property
@@ -47,6 +55,16 @@ class Source(Protocol):
     def activity(self) -> str: ...
     @property
     def problem(self) -> bool: ...
+    @property
+    def problem_type(self) -> str: ...
+
+
+@dataclass(frozen=True)
+class Source:
+    """A retrieved entry and the entries its report logged right after it."""
+
+    entry: EntryFields
+    following: tuple[EntryFields, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -97,10 +115,20 @@ def mentioned(glossary: Sequence[GlossaryTerm], text: str) -> list[GlossaryTerm]
             if any(_pattern(name).search(text) for name in (term.term, *term.aliases))]
 
 
-def _entry_line(n: int, entry: Source) -> str:
-    flag = PROBLEM if entry.problem else f"no {PROBLEM}"
-    return (f"[{n}] {entry.wellbore}, {entry.date}, {entry.hours:g} h, {entry.activity}, {flag}: "
+def _describe(entry: EntryFields) -> str:
+    if not entry.problem:
+        flag = f"no {PROBLEM}"
+    elif entry.problem_type:
+        flag = f"{PROBLEM} ({entry.problem_type})"
+    else:
+        flag = PROBLEM
+    return (f"{entry.wellbore}, {entry.date}, {entry.hours:g} h, {entry.activity}, {flag}: "
             f"{entry.text}")
+
+
+def _source_lines(n: int, source: Source) -> list[str]:
+    return [f"[{n}] {_describe(source.entry)}",
+            *(f"{FOLLOWING_INDENT}{FOLLOWING_MARK} {_describe(e)}" for e in source.following)]
 
 
 def _glossary_line(term: GlossaryTerm) -> str:
@@ -108,12 +136,15 @@ def _glossary_line(term: GlossaryTerm) -> str:
     return f"- {term.term}{also}: {term.definition}"
 
 
-def answer_input(question: str, entries: Sequence[Source],
+def answer_input(question: str, sources: Sequence[Source],
                  glossary: Sequence[GlossaryTerm]) -> str:
-    """The user message for the answer model: numbered entries, the terms they use, the question."""
-    lines = [_entry_line(n, e) for n, e in enumerate(entries, start=1)] or [NO_ENTRIES]
+    """The user message for the answer model: numbered entries and what followed each, the terms
+    they use, the question."""
+    lines = [line for n, source in enumerate(sources, start=1)
+             for line in _source_lines(n, source)] or [NO_ENTRIES]
     sections = ["Entries:\n" + "\n".join(lines)]
-    used = mentioned(glossary, "\n".join([question, *(e.text for e in entries)]))
+    texts = [e.text for source in sources for e in (source.entry, *source.following)]
+    used = mentioned(glossary, "\n".join([question, *texts]))
     if used:
         sections.append("Glossary:\n" + "\n".join(_glossary_line(t) for t in used))
     sections.append(f"Question: {question}")

@@ -42,6 +42,7 @@ class EntryOut(BaseModel):
     text: str
     activity: str
     problem: bool
+    problem_type: str
 
     @classmethod
     def of(cls, entry: Entry) -> Self:

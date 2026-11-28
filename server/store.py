@@ -34,13 +34,19 @@ CREATE TABLE {TABLE} (
     hours Float64,
     label LowCardinality(String),
     problem Bool,
+    problem_type LowCardinality(String),
     split LowCardinality(String)
 ) ENGINE = MergeTree ORDER BY (wellbore, t_start)
 """
 WELLBORES = f"SELECT DISTINCT wellbore FROM {TABLE} ORDER BY wellbore"
-ENTRIES = f"""
-SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem
-FROM {TABLE} ORDER BY wellbore, t_start, id
+ENTRY_COLUMNS = "id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type"
+ENTRIES = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} ORDER BY wellbore, t_start, id"
+# Reading no rows still fails on a store built before a column was added.
+SCHEMA_CHECK = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} LIMIT 0"
+FOLLOWING = f"""
+SELECT {ENTRY_COLUMNS}, toUInt32(substring(id, length(doc) + 2)) AS row
+FROM {TABLE} WHERE doc = {{doc:String}} AND row > {{row:UInt32}}
+ORDER BY row LIMIT {{count:UInt32}}
 """
 STATS = f"""
 SELECT wellbore, label, sum(hours) AS hours, count() AS entries
@@ -59,12 +65,19 @@ class Entry:
     text: str
     activity: str
     problem: bool
+    problem_type: str
 
 
 def query_rows(session: Session, sql: str,
                params: Mapping[str, object] | None = None) -> list[dict[str, Any]]:
     result = session.query(sql, "JSONEachRow", params=params).data()
     return [json.loads(line) for line in result.splitlines()]
+
+
+def _entry(row: Mapping[str, Any]) -> Entry:
+    return Entry(id=row["id"], wellbore=row["wellbore"], date=row["date"],
+                 hours=float(row["hours"]), text=row["comment"], activity=row["label"],
+                 problem=bool(row["problem"]), problem_type=row["problem_type"])
 
 
 class Store:
@@ -74,6 +87,7 @@ class Store:
         self._lock = threading.Lock()
         self._session = Session(str(path))
         try:
+            query_rows(self._session, SCHEMA_CHECK)
             self._wellbores = [row["wellbore"] for row in query_rows(self._session, WELLBORES)]
         except RuntimeError as err:
             self._session.close()
@@ -105,15 +119,26 @@ class Store:
     def entries(self) -> list[Entry]:
         with self._lock:
             rows = query_rows(self._session, ENTRIES)
-        return [Entry(id=row["id"], wellbore=row["wellbore"], date=row["date"],
-                      hours=float(row["hours"]), text=row["comment"], activity=row["label"],
-                      problem=bool(row["problem"])) for row in rows]
+        return [_entry(row) for row in rows]
+
+    def following(self, entry_id: str, count: int) -> list[Entry]:
+        """Up to count entries logged after this one in the same report, in time order."""
+        if count < 1:
+            raise ValueError(f"count must be at least 1, got {count}")
+        doc, _, number = entry_id.rpartition(ID_SEPARATOR)
+        if not doc or not number.isdecimal():
+            raise ValueError(f"entry id {entry_id!r} is not <report>{ID_SEPARATOR}<row>")
+        params = {"doc": doc, "row": int(number), "count": count}
+        with self._lock:
+            rows = query_rows(self._session, FOLLOWING, params)
+        return [_entry(row) for row in rows]
 
     def insert(self, entry: Entry) -> None:
         row = {"id": entry.id, "doc": entry.id.partition(ID_SEPARATOR)[0],
                "wellbore": self.require_wellbore(entry.wellbore), "date": entry.date,
                "comment": entry.text, "hours": entry.hours, "label": entry.activity,
-               "problem": entry.problem, "split": FIELD_SPLIT}
+               "problem": entry.problem, "problem_type": entry.problem_type,
+               "split": FIELD_SPLIT}
         with self._lock, tempfile.TemporaryDirectory(prefix="fm-insert-") as folder:
             path = Path(folder) / INSERT_FILE
             path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")

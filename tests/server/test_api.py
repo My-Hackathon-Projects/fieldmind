@@ -19,8 +19,10 @@ WELLBORES = ["NO 1/1-A", "NO 2/2-B"]
 WAV = b"RIFF\x00\x00\x00\x00WAVEfmt "
 ENTRIES = [
     Entry(f"A_2001_01_02#{n}", WELLBORES[0], "2001-01-02", float(n), f"Lost circulation {n}",
-          "drilling_drill", n % 2 == 0)
+          "drilling_drill", n % 2 == 0, "circulation loss" if n % 2 == 0 else "")
     for n in range(1, 7)]
+NEXT = [Entry(f"B_2002_05_06#{n}", WELLBORES[1], "2002-05-06", 1.0, f"Pumped LCM pill {n}",
+              "drilling_drill", False, "") for n in range(1, 4)]
 STATS = [{"wellbore": WELLBORES[0], "label": "drilling_trip", "hours": 6.0, "entries": 2}]
 CLASSIFY = {"text": "Lost circulation at 1200 m", "earlier": ["Drilled to 1200 m"],
             "wellbore": WELLBORES[0]}
@@ -31,12 +33,13 @@ TTS = {"text": "Circulation was lost twice."}
 def entry_json(entry: Entry) -> dict[str, Any]:
     return {"id": entry.id, "wellbore": entry.wellbore, "date": entry.date,
             "hours": entry.hours, "text": entry.text, "activity": entry.activity,
-            "problem": entry.problem}
+            "problem": entry.problem, "problem_type": entry.problem_type}
 
 
 class FakeStore:
     def __init__(self) -> None:
         self.inserted: list[Entry] = []
+        self.followed: list[tuple[str, int]] = []
 
     def wellbores(self) -> list[str]:
         return list(WELLBORES)
@@ -51,6 +54,10 @@ class FakeStore:
 
     def insert(self, entry: Entry) -> None:
         self.inserted.append(entry)
+
+    def following(self, entry_id: str, count: int) -> list[Entry]:
+        self.followed.append((entry_id, count))
+        return NEXT[:count]
 
 
 class FakeRetriever:
@@ -218,8 +225,19 @@ def test_ask_numbers_the_sources_in_the_order_the_model_saw_them(api: Api) -> No
     assert body["ms"] >= 0
     assert body["sources"] == [{**entry_json(entry), "n": n}
                                for n, entry in enumerate(ENTRIES[:5], start=1)]
-    assert api.llm.sources == ENTRIES[:5]
+    assert [source.entry for source in api.llm.sources] == ENTRIES[:5]
     assert api.retriever.searches == [(ASK["question"], 5, None)]
+
+
+def test_ask_shows_the_model_what_followed_each_problem_source_under_its_number(api: Api) -> None:
+    body = api.client.post("/api/ask", headers=AUTH, json=ASK).json()
+
+    problems = [entry.id for entry in ENTRIES[:5] if entry.problem]
+    assert api.store.followed == [(entry_id, 2) for entry_id in problems]
+    assert [list(source.following) for source in api.llm.sources] == [
+        NEXT[:2] if entry.problem else [] for entry in ENTRIES[:5]]
+    assert [source["id"] for source in body["sources"]] == [entry.id for entry in ENTRIES[:5]]
+    assert [source["n"] for source in body["sources"]] == [1, 2, 3, 4, 5]
 
 
 def test_ask_filters_by_a_known_wellbore(api: Api) -> None:
