@@ -24,8 +24,8 @@ def test_balanced_sample_caps_each_label() -> None:
 
 def test_export_writes_valid_jsonl_with_disjoint_train_and_test(tmp_path: Path) -> None:
     counts = export_task(frame(30, 30, "train"), frame(20, 20, "test"), "problem", tmp_path,
-                         seeds_per_label=5, test_rows=12, seed=7)
-    assert counts == {"train": 10, "test": 12}
+                         seeds_per_label=5, real_rows_per_label=25, test_rows=12, seed=7)
+    assert counts == {"train": 10, "train_real": 50, "test": 12}
     rows = {name: [json.loads(line)
                    for line in (tmp_path / f"{name}.jsonl").read_text().splitlines()]
             for name in ("train", "test")}

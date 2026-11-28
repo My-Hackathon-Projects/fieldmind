@@ -68,9 +68,10 @@ def main(cfg: PrepareConfig | None = None) -> None:
             "low_test_support": thin}
     (cfg.data_dir / "labels.json").write_text(json.dumps(meta, indent=2) + "\n")
 
-    for task, target, per_label in (("activity", "label", cfg.activity_seeds_per_label),
-                                    ("problem", "problem", cfg.problem_seeds_per_label)):
-        counts = export_task(train, test, target, cfg.distil_dir / task, per_label,
+    tasks = (("activity", "label", cfg.activity_seeds_per_label, cfg.activity_real_rows_per_label),
+             ("problem", "problem", cfg.problem_seeds_per_label, cfg.problem_real_rows_per_label))
+    for task, target, seeds, real in tasks:
+        counts = export_task(train, test, target, cfg.distil_dir / task, seeds, real,
                              cfg.distil_test_rows, cfg.seed)
         print(f"distil/{task}: {counts}")
 

@@ -17,6 +17,8 @@ class PrepareConfig:
     min_test_rows_per_label: int = 20
     activity_seeds_per_label: int = 40
     problem_seeds_per_label: int = 100
+    activity_real_rows_per_label: int = 400
+    problem_real_rows_per_label: int = 3000
     distil_test_rows: int = 400
     seed: int = 7
     context_entries: int = 2

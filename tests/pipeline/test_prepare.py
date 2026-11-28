@@ -10,13 +10,16 @@ from pipeline.split import well_slot
 
 OUTPUTS = ["data/activities.parquet", "data/train.csv", "data/test.csv", "data/labels.json",
            "distil/activity/train.jsonl", "distil/activity/test.jsonl",
+           "distil/activity/train_real.jsonl", "distil/problem/train_real.jsonl",
            "distil/problem/train.jsonl", "distil/problem/test.jsonl"]
 
 
 def config(raw_dir: Path, out: Path) -> PrepareConfig:
     return PrepareConfig(raw_dir=raw_dir, data_dir=out / "data", distil_dir=out / "distil",
                          top_k_codes=3, min_test_rows_per_label=1,
-                         activity_seeds_per_label=4, problem_seeds_per_label=4, distil_test_rows=6)
+                         activity_seeds_per_label=4, problem_seeds_per_label=4,
+                         activity_real_rows_per_label=8, problem_real_rows_per_label=8,
+                         distil_test_rows=6)
 
 
 def digests(out: Path) -> dict[str, str]:
