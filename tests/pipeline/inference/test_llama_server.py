@@ -141,3 +141,63 @@ def test_a_log_folder_others_can_write_is_refused(tmp_path: Path,
         start_server(ServerSpec(Path("model.gguf"), 8099, shared / "server.log"),
                      Path("key.txt"))
     assert not (shared / "server.log").exists()
+
+
+def test_a_hard_link_at_the_log_path_is_refused_and_its_target_kept(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    target = tmp_path / "precious.txt"
+    target.write_text("keep me")
+    folder = tmp_path / "logs"
+    folder.mkdir(mode=0o700)
+    os.link(target, folder / "server.log")
+    with pytest.raises(PermissionError, match="2 links"):
+        start_server(ServerSpec(Path("model.gguf"), 8099, folder / "server.log"),
+                     Path("key.txt"))
+    assert target.read_text() == "keep me"
+
+
+def test_a_folder_at_the_log_path_is_refused(tmp_path: Path,
+                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    folder = tmp_path / "logs"
+    (folder / "server.log").mkdir(parents=True)
+    folder.chmod(0o700)
+    with pytest.raises(OSError):
+        start_server(ServerSpec(Path("model.gguf"), 8099, folder / "server.log"),
+                     Path("key.txt"))
+
+
+def test_a_fifo_at_the_log_path_is_refused_without_waiting_for_a_reader(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    folder = tmp_path / "logs"
+    folder.mkdir(mode=0o700)
+    os.mkfifo(folder / "server.log")
+    with pytest.raises(OSError):
+        start_server(ServerSpec(Path("model.gguf"), 8099, folder / "server.log"),
+                     Path("key.txt"))
+
+
+def test_an_old_log_is_truncated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    log = tmp_path / "logs" / "server.log"
+    log.parent.mkdir(mode=0o700)
+    log.write_text("an older and much longer run\n")
+    start_server(ServerSpec(Path("model.gguf"), 8099, log), Path("key.txt"))
+    assert log.read_text() == "listening\n"
+
+
+def test_a_sticky_log_folder_others_can_write_is_refused(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(subprocess, "Popen", fake_popen)
+    target = tmp_path / "precious.txt"
+    target.write_text("keep me")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o1777)
+    os.link(target, shared / "server.log")
+    with pytest.raises(PermissionError, match="writable by other accounts"):
+        start_server(ServerSpec(Path("model.gguf"), 8099, shared / "server.log"),
+                     Path("key.txt"))
+    assert target.read_text() == "keep me"

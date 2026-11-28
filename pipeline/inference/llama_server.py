@@ -1,6 +1,7 @@
 """Start local llama-servers, wait until they are healthy, and always stop them."""
 
 import os
+import stat
 import subprocess
 import tempfile
 import time
@@ -68,12 +69,27 @@ def open_log(path: Path) -> TextIO:
     """The log truncated for writing in an owner-only folder; a link at the path is refused.
 
     A folder others could write to is refused, as they may have planted files in it; one they can
-    only read, such as a logs/ folder made before this check, is closed to them.
+    only read, such as a logs/ folder made before this check, is closed to them. O_NOFOLLOW stops
+    a symbolic link but not a hard link, so the open file is checked before it is truncated, and
+    O_NONBLOCK keeps a FIFO at the path from blocking the open.
     """
     path.parent.mkdir(mode=LOG_FOLDER_MODE, parents=True, exist_ok=True)
     owner_only(path.parent).chmod(LOG_FOLDER_MODE)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
-    return os.fdopen(os.open(path, flags, LOG_FILE_MODE), "w")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+    descriptor = os.open(path, flags, LOG_FILE_MODE)
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode):
+            raise PermissionError(f"{path} is not a regular file, so it is not used as a log")
+        if info.st_nlink != 1:
+            raise PermissionError(f"{path} has {info.st_nlink} links, so truncating it would "
+                                  "change another file; remove it and start again")
+        os.set_blocking(descriptor, True)
+        os.ftruncate(descriptor, 0)
+    except OSError:
+        os.close(descriptor)
+        raise
+    return os.fdopen(descriptor, "w")
 
 
 def start_server(spec: ServerSpec, key_file: Path) -> subprocess.Popen[bytes]:

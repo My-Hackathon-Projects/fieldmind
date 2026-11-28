@@ -52,12 +52,41 @@ def test_a_folder_others_can_write_is_refused(tmp_path: Path) -> None:
         owner_only(folder / "fm.gguf")
 
 
-def test_a_sticky_shared_folder_is_trusted(tmp_path: Path) -> None:
+def test_a_file_in_a_sticky_shared_folder_is_refused(tmp_path: Path) -> None:
     folder = tmp_path / "shared"
     folder.mkdir()
     (folder / "fm.gguf").write_bytes(b"GGUF")
     folder.chmod(0o1777)
-    assert owner_only(folder / "fm.gguf") == (folder / "fm.gguf").resolve()
+    with pytest.raises(PermissionError, match="shared is writable by other accounts"):
+        owner_only(folder / "fm.gguf")
+
+
+def test_a_sticky_shared_folder_itself_is_refused(tmp_path: Path) -> None:
+    folder = tmp_path / "shared"
+    folder.mkdir()
+    folder.chmod(0o1777)
+    with pytest.raises(PermissionError, match="shared is writable by other accounts"):
+        owner_only(folder)
+
+
+def test_a_private_folder_inside_a_sticky_shared_folder_is_trusted(tmp_path: Path) -> None:
+    mine = tmp_path / "shared" / "mine"
+    mine.mkdir(parents=True)
+    (mine / "fm.gguf").write_bytes(b"GGUF")
+    mine.chmod(0o700)
+    (tmp_path / "shared").chmod(0o1777)
+    assert owner_only(mine / "fm.gguf") == (mine / "fm.gguf").resolve()
+
+
+def test_a_folder_others_can_open_inside_a_sticky_shared_folder_is_refused(
+        tmp_path: Path) -> None:
+    readable = tmp_path / "shared" / "readable"
+    readable.mkdir(parents=True)
+    (readable / "fm.gguf").write_bytes(b"GGUF")
+    readable.chmod(0o755)
+    (tmp_path / "shared").chmod(0o1777)
+    with pytest.raises(PermissionError, match="shared is writable by other accounts"):
+        owner_only(readable / "fm.gguf")
 
 
 def test_a_file_of_another_account_is_refused(tmp_path: Path,
