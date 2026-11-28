@@ -1,6 +1,7 @@
 """Scores of every method on the same scored rows: point values with 95% intervals, paired
 differences with exact McNemar tests, laptop parity, teacher error copying and label support."""
 
+import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -99,6 +100,12 @@ def lift(scored: ScoredSet, base: str, student: str, teacher_runs: Sequence[str]
             "ci": test["differences"][metric]["ci"], "student_ci": student_ci,
             "relative": (student_value - base_value) / base_value if base_value > 0 else None,
             "mcnemar_p": test["mcnemar"]["p_value"]}
+
+
+def rows_digest(positions: Sequence[int]) -> str:
+    """sha256 of the sorted row positions joined by commas: two results with the same digest
+    were scored on the same rows."""
+    return hashlib.sha256(",".join(str(p) for p in sorted(positions)).encode()).hexdigest()
 
 
 def agreement(a: Sequence[str], b: Sequence[str]) -> float:

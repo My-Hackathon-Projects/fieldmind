@@ -7,6 +7,7 @@ from pipeline.evaluation.scored_rows import (
     fragile_labels,
     lift,
     method_scores,
+    rows_digest,
     synthetic_top_up,
     teacher_errors,
 )
@@ -81,3 +82,9 @@ def test_fragile_labels_and_the_synthetic_top_up_score_without_the_thin_labels()
     assert top_up["rare_labels"] == ["c"]
     assert top_up["real_plus_500"]["student"]["f1_rare_labels"] == {"c": 1.0}
     assert top_up["mean_real"]["accuracy"] == pytest.approx(6 / 11)
+
+
+def test_rows_digest_ignores_order_and_changes_with_the_rows() -> None:
+    assert rows_digest([3, 1, 2]) == rows_digest([1, 2, 3])
+    assert rows_digest([1, 2, 3]) != rows_digest([1, 2, 4])
+    assert len(rows_digest([1])) == 64

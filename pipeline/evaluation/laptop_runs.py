@@ -36,7 +36,7 @@ def quantisation(scored: ScoredSet, prefix: str, metric: str, local: Path,
                                                      scored.predictions[reference]),
             "mcnemar_against_f16": asdict(mcnemar(scored.correct(key), scored.correct(f16))),
             "file_mib": runs[name]["model_bytes"] / MIB,
-            "file": relative(Path(runs[name]["model"])),
+            "file": relative(Path(runs[name]["model"]), local),
             "sha256": runs[name]["model_sha256"],
             "latency_ms": latency_ms(read_predictions(local_file(local, name)).latencies_ms or []),
         }

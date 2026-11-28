@@ -64,6 +64,7 @@ from pipeline.evaluation.scored_rows import (
     mean_metrics,
     method_scores,
     per_class_table,
+    rows_digest,
     synthetic_top_up,
     teacher_errors,
 )
@@ -213,7 +214,10 @@ def evaluate(local: Path) -> dict[str, Any]:
     threshold = load_threshold()
     result: dict[str, Any] = {
         "generated_by": "python -m pipeline.evaluation.report",
-        "rows": {"scored": len(positions), "test_entries": len(test)},
+        "rows": {"scored": len(positions), "test_entries": len(test),
+                 "positions": "places among the test-well entries of data/activities.parquet "
+                              "(split == test, file order); rows_sha256 is sha256 of the sorted "
+                              "positions joined by commas"},
         "data": data_summary(entries, test, positions),
         "bootstrap": {"resamples": RESAMPLES, "seed": SEED, "percentiles": CI_PERCENTILES},
         "lift": {}, "parity": {}, "quantisation": {}, "teacher_errors": {}, "latency_ms": {},
@@ -221,12 +225,14 @@ def evaluate(local: Path) -> dict[str, Any]:
         "parity_details": {}, "teacher_runs_agreement": {}, "reproducibility": {},
     }
     computed_all, sets = {}, {}
+    scored_rows = {"rows": len(positions), "rows_sha256": rows_digest(positions)}
+    every_row = {"rows": len(test), "rows_sha256": rows_digest(range(len(test)))}
     for task in TASKS:
         computed = baselines(entries, test, task)
         computed_all[task] = computed
         scored, names = scored_set(task, test, positions, computed, local)
         sets[task] = scored
-        result["lift"][task] = lift(scored, BASE, STUDENT, TEACHER_RUNS)
+        result["lift"][task] = {**lift(scored, BASE, STUDENT, TEACHER_RUNS), **scored_rows}
         metric = result["lift"][task]["metric"]
         result["parity"][task] = agreement(scored.predictions[STUDENT],
                                            scored.predictions[PLATFORM])
@@ -275,11 +281,13 @@ def evaluate(local: Path) -> dict[str, Any]:
         name: probability_agreement(local / name, VERIFICATION_PROBABILITIES / name, threshold)
         for name in PROBABILITY_FILES}
     speed = laptop_speed(local, runs)
-    result["contestants"] = contestant_rows(sets, held_out_sets(test, computed_all, local), speed)
+    result["contestants"] = [
+        {**row, **scored_rows, "test_wells": {**row["test_wells"], **every_row}}
+        for row in contestant_rows(sets, held_out_sets(test, computed_all, local), speed)]
     result["ablation"] = ablation_rows(sets, speed)
     result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS.read_text()),
                                                hidden_sample(flagged_ok(frame, threshold)))
-    result["inputs"] = {relative(path): sha256(path) for path in inputs(local)}
+    result["inputs"] = {relative(path, local): sha256(path) for path in inputs(local)}
     return {key: rounded(value, key) for key, value in result.items()}
 
 

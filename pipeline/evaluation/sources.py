@@ -21,6 +21,7 @@ HASH_CHUNK_BYTES = 1 << 20
 TEACHER = "teacher-evaluation"
 TRAINING = "model-training"
 SWEEP = RUNS / "sweep-predictions"
+LOCAL_RUNS_NAME = "<local runs>"
 SIZE_RUN_PREFIX = {"activity": "ACT", "problem": "PRB"}
 
 # Groups: the base student, the teacher, other large models, the shipped student, its training
@@ -175,6 +176,9 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def relative(path: Path) -> str:
-    """The path as a reader of the repository knows it."""
+def relative(path: Path, local: Path | None = None) -> str:
+    """The path as a reader of the repository knows it; files of our laptop runs are named
+    relative to that folder, which lives wherever --local-runs pointed."""
+    if local is not None and path.is_relative_to(local):
+        return f"{LOCAL_RUNS_NAME}/{path.relative_to(local)}"
     return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)

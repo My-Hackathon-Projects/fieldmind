@@ -20,7 +20,7 @@ METRICS = {"activity": ("macro_f1", "Activity macro-F1 (16 labels)"),
            "problem": ("f1", "Problem F1 (problem class)")}
 HIGHLIGHT = "laptop"
 FIELDMIND, OTHER = "#257de0", "#9a9a9a"
-FIGURE_SIZE = (11.0, 6.0)
+FIGURE_SIZE = (10.0, 10.0)
 DPI = 160
 LABEL_OFFSET = 0.01
 NOTE_SIZE = 8.0
@@ -58,7 +58,7 @@ def draw(result: dict[str, Any], out: Path) -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, axes = plt.subplots(1, 2, figsize=FIGURE_SIZE)
+    fig, axes = plt.subplots(2, 1, figsize=FIGURE_SIZE)
     for ax, task in zip(axes, METRICS, strict=True):
         shown = bars(result, task)
         rows = [float(len(shown) - 1 - i) for i in range(len(shown))]
@@ -70,8 +70,9 @@ def draw(result: dict[str, Any], out: Path) -> None:
             ax.text(b.high + LABEL_OFFSET, y, f"{b.value:.2f}", va="center", fontsize=NOTE_SIZE)
         ax.set_xlim(0.0, 1.0)
         ax.set_title(METRICS[task][1], loc="left")
-    fig.text(0.01, 0.01, "Same 400 test-well entries for every method; bars are 95% bootstrap "
-             "intervals. Source: results/metrics.json (make evaluate).", fontsize=NOTE_SIZE)
+    fig.text(0.01, 0.01, "Same 400 test-well entries for every method; black lines are 95% "
+             "bootstrap intervals. Source: results/metrics.json (make evaluate).",
+             fontsize=NOTE_SIZE)
     fig.tight_layout(rect=[0.0, 0.04, 1.0, 1.0])
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=DPI)

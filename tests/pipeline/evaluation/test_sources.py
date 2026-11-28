@@ -3,7 +3,14 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.evaluation.sources import MissingInputs, methods, read_predictions, require
+from pipeline.config import ROOT
+from pipeline.evaluation.sources import (
+    MissingInputs,
+    methods,
+    read_predictions,
+    relative,
+    require,
+)
 
 
 def test_both_prediction_formats_are_read_in_file_order(tmp_path: Path) -> None:
@@ -41,3 +48,8 @@ def test_methods_have_unique_keys_and_include_base_teacher_and_shipped(task: str
     assert len(keys) == len(set(keys))
     assert {"base", "glm_v2_r1", "glm_v2_r2", "gpt", "kimi", "claude", "laptop",
             "platform"} <= set(keys)
+
+
+def test_paths_are_shown_relative_to_the_repository_or_the_laptop_runs(tmp_path: Path) -> None:
+    assert relative(ROOT / "data" / "labels.json") == "data/labels.json"
+    assert relative(tmp_path / "runs.json", tmp_path) == "<local runs>/runs.json"
