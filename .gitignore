@@ -10,7 +10,7 @@ certs/
 *.pem
 *.wav
 distil/**/*.jsonl
-distil/runs/**/output/
+distil/runs/
 
 # Local tools, caches and logins kept next to the code
 .cache/

@@ -50,7 +50,7 @@ accuracy. "Base" is the same student before training.
 | 1 | Real crew labels, capped per label (6,338 / 5,341 rows) | Qwen3-0.6B | 0.31 → 0.45 / 0.43 | acc 0.24 → 0.81; F1 0.40 (0.36, 0.45) | $0.42 |
 | 1 | Same | Qwen3.5-0.8B | 0.13 → **0.54 / 0.50** | acc 0.63 → **0.84; F1 0.43 (0.42, 0.45)** | $0.42 |
 | 2 | Every real training entry, natural mix (19,490 rows) | Qwen3-0.6B | **0.64 / 0.60** | acc 0.875; F1 0.39 (0.62, 0.29) | $1.35 |
-| 2 | Same | Qwen3.5-0.8B | running | acc **0.885**; F1 0.44 (**0.69**, 0.32) | $1.35 |
+| 2 | Same | Qwen3.5-0.8B | 0.13 → 0.60 / 0.57 | acc **0.885**; F1 0.44 (**0.69**, 0.32) | $1.35 |
 
 Iteration 1 capped the rows per label, which under-weighted the common codes (`other` alone is 27%
 of the test set). Training on every real entry in its natural mix lifted the 0.6B activity student
@@ -59,6 +59,24 @@ problems the natural mix trades recall for precision: the 0.8B student reaches t
 precision of any method at the same F1 (0.44); with 56 problem rows in the test set, one row moves F1
 by about 0.01, so 0.43 to 0.45 is a tie.
 
+## Real against synthetic data
+
+The same Qwen3.5-0.8B student, trained four ways and scored on the same 400 rows. The synthetic
+rows are 1,500 teacher-written examples generated from the seeds.
+
+| Training data | Activity | Problem F1 (precision, recall) |
+| --- | --- | --- |
+| Synthetic only | 0.385 / 0.35 | 0.30 (0.23, 0.46) |
+| Real, capped per label | 0.54 / 0.50 | 0.435 (0.42, 0.45) |
+| Real, capped, plus 1,500 synthetic | 0.54 / 0.56 | 0.45 (0.43, 0.46) |
+| Every real entry | **0.60 / 0.57** | 0.44 (0.69, 0.32) |
+
+A student trained only on teacher-written rows scores below the teacher that wrote them (problem
+F1 0.30 against 0.40): it copies the teacher's habit of over-flagging, and the validator, being the
+same teacher, cannot catch that. Synthetic rows on top of a capped real set help slightly, but less
+than using every real entry. A larger sweep with a training-noise run is measuring whether any
+synthetic share helps beyond noise ([evaluation.md](evaluation.md)).
+
 ## Running on the laptop
 
 The iteration-1 problem model (Qwen3.5-0.8B) was merged, converted to GGUF and quantised to Q8_0
@@ -66,6 +84,11 @@ The iteration-1 problem model (Qwen3.5-0.8B) was merged, converted to GGUF and q
 accuracy as the platform (0.8375). Its labels match the platform's on 94.5% of rows; distil samples
 at temperature 1.0, and two sampled runs of the same model agree on only 95.75%, so the conversion is
 faithful. Q8_0 and full-precision F16 agree on every row, at half the size.
+
+The iteration-2 activity model (Qwen3-0.6B) is 604 MB at Q8_0 and takes 131 ms per entry (median).
+It scores 0.6375 accuracy and 0.66 macro-F1 against 0.64 and 0.60 on the platform. With 16 labels,
+temperature-1.0 sampling flips more answers, so its labels match the platform's on 85% of rows,
+while Q8_0 and F16 agree on 97.5%: the gap comes from sampling, not from the conversion.
 
 ## Spend
 

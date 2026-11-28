@@ -2,15 +2,15 @@
 
 **Drilling know-how that works without the cloud.**
 
-Every rig writes a daily drilling report: hour by hour, in free text, by the crew. Those reports hold
+Every rig writes a daily drilling report, hour by hour, in free text, by the crew. Those reports hold
 a company's hardest-won safety knowledge (every stuck pipe, every lost circulation, every kick, and
-what fixed it), but they are hard to search, problems hide in entries marked "OK", and the data is too
-confidential to send to a cloud AI.
+what fixed it). But they are hard to search, problems hide in entries marked "OK", and the data is
+too confidential to send to a cloud AI.
 
-FieldMind is a small model trained with [distil labs](https://www.distillabs.ai) that runs on a laptop
-with no internet. A crew member speaks or types a log entry and instantly sees what kind of operation
-it is and whether something went wrong. An engineer asks "when did we lose circulation before, and what
-fixed it?" and hears a short answer that cites the exact past reports.
+FieldMind runs small models trained with [distil labs](https://www.distillabs.ai) on a laptop and a
+phone with no internet. A crew member speaks or types a log entry and instantly sees what kind of
+operation it is and whether something went wrong. An engineer asks "when did we lose circulation
+before, and what fixed it?" and hears a short answer that cites the exact past reports.
 
 ## How it works
 
@@ -26,25 +26,44 @@ flowchart LR
     end
 ```
 
-- **Train once, run offline.** distil labs turns a few real examples per label into a fine-tuned
-  Qwen3 student. We convert it to GGUF and serve it with llama.cpp on the laptop CPU.
-- **Answers only from the reports.** Retrieval picks the most similar past entries; the answer model
-  must cite them and says so when the reports do not cover a question.
-- **Nothing leaves the rig.** The phone talks only to the laptop over a local network; every model and
-  the database run on the laptop.
+- **Trained on the crews' own labels.** distil labs fine-tunes Qwen3 students on 19,490 real report
+  entries, each read together with the two entries before it. We convert them to GGUF and serve them
+  with llama.cpp.
+- **Small enough for a phone.** The activity model is 604 MB at Q8_0 and labels an entry in about
+  130 ms on the laptop CPU. Running it on the phone itself is the next step.
+- **Answers only from the reports.** Retrieval picks the most similar past entries, and the answer
+  model must cite them or say the reports do not cover the question.
+- **Nothing leaves the rig.** The phone talks only to the laptop over a local network.
+
+## Results
+
+Scored on the same 400 entries from wells no model saw in training, against the crews' own labels.
+Activity is accuracy and macro-F1 over 16 labels; problem is F1 of the problem class.
+
+| Method | Activity | Problem F1 |
+| --- | --- | --- |
+| Keyword rules | n/a | 0.29 |
+| TF-IDF + logistic regression | 0.56 / 0.53 | 0.40 |
+| GLM-5.3 (the distil teacher), zero-shot | 0.505 / 0.43 | 0.40 |
+| GPT-6.1 Terra, zero-shot | 0.52 / 0.50 | 0.41 |
+| Kimi K3.1 Pro, zero-shot | 0.495 / 0.45 | 0.45 |
+| **FieldMind, Qwen3-0.6B / Qwen3.5-0.8B** | **0.64 / 0.60** | **0.44** (precision 0.69) |
+| Same students before training | 0.31 / n/a | accuracy 0.63 |
+
+The 0.6B student beats every large model on activity. On problems every method lands near 0.40 to
+0.45, because a crew flags a whole stretch of time, not one sentence; the student reaches the best
+precision and accuracy (0.885). The full comparison, costs and the data-mix sweep are in
+[docs/training-log.md](docs/training-log.md) and [docs/evaluation.md](docs/evaluation.md).
 
 ## Status
 
 | Part | State |
 | --- | --- |
-| HTTPS web app skeleton with a phone mic test | Done |
-| Hash-pinned dependencies, lint, type check, tests and CI | Done |
-| Data pipeline, held-out wells, distil training files and baselines | Done |
-| distil-trained activity and problem classifiers | Planned ([M3](../../milestone/3)) |
-| Offline app: speech in, classify, ask, speech out, dashboard | Planned ([M4](../../milestone/4)) |
-| Benchmark against keyword rules, TF-IDF, the base model and the teacher | Planned ([M5](../../milestone/5)) |
-
-The full plan is in the [issues](../../issues) and [milestones](../../milestones).
+| Data pipeline, held-out wells, baselines, CI | Done |
+| distil-trained classifiers, GGUF build, laptop evaluation | Done, final model sizes under test ([M3](../../milestone/3)) |
+| Offline app: speech in, classify, ask, speech out, dashboard | Next ([M4](../../milestone/4)) |
+| Classifier on the phone | Next ([#36](../../issues/36)) |
+| Benchmark write-up and demo | Planned ([M5](../../milestone/5)) |
 
 ## Quick start
 
@@ -52,71 +71,63 @@ Requires macOS or Linux and Python 3.11.
 
 ```bash
 python3.11 -m venv .venv
-make install                  # runtime and dev tools, hash-checked
-make lint typecheck test      # the same checks CI runs
+make install
+make lint typecheck test
 ```
 
-`make install-build` adds the training and data tools (torch, transformers, datasets). Dependencies
-are listed in the `requirements*.in` files and locked with `make lock`.
-
-Build the datasets (needs `make install-build`; only the download needs internet):
-
-```bash
-make raw-data     # download the Volve reports into data/raw/
-make data         # entries, labels, held-out wells, distil files
-make baselines    # keyword, majority and TF-IDF scores
-```
-
-Run the app over HTTPS (certificates from [mkcert](https://github.com/FiloSottile/mkcert) in `certs/`):
+`make install-build` adds the data and training tools. Then build the datasets and baselines (only
+the download needs internet), and run the app over HTTPS with [mkcert](https://github.com/FiloSottile/mkcert)
+certificates in `certs/`:
 
 ```bash
+make raw-data data baselines
 make run
 ```
 
-Then open `https://localhost:8443`.
+Then open `https://localhost:8443`. `make gguf TASK=activity SLM=<id>` turns a trained distil model
+into a quantised GGUF file.
 
-## Data and baselines
+**Tested on** an Apple M5 Pro laptop with 24 GB RAM.
 
-The 1,759 Volve daily reports hold 23,447 activity entries. Each gets two labels written by the
-crew: an **activity code** (15 most common in training, plus `other`) and a **problem flag** (the
-step failed, or its detail is anything but "success"; 12% of entries).
+## Data
 
-The test set is **whole wells the models never see**: the newest drilling (the F-11 well with its
-sidetracks, and F-10), 3,038 entries. Sidetracks stay with their parent well, and a training entry
-that repeats a test comment is removed, so phrasing cannot leak across.
-
-| Baseline on the held-out wells | Activity (macro-F1) | Problem (F1) |
-| --- | --- | --- |
-| Majority class | 0.03 | 0.00 |
-| Keyword rules | n/a | 0.24 |
-| TF-IDF + logistic regression | 0.47 | 0.38 |
+The 1,759 Volve daily reports hold 23,447 activity entries, each with an activity code and a problem
+flag written by the crew (12% of entries are problems). The test set is whole wells the models never
+see (the F-11 well with its sidetracks, and F-10), 3,038 entries. Sidetracks stay with their parent
+well, and training entries that repeat a test comment are removed, so phrasing cannot leak across.
 
 ## Built with
 
-| Partner / tool | Role in FieldMind | Network at run time |
+| Partner or tool | Role in FieldMind | Network at run time |
 | --- | --- | --- |
-| **distil labs** | Trains the activity and problem classifiers | None (model runs locally) |
-| **Gradium** (Phonon 31m) | Reads answers aloud on the laptop | None |
-| **ClickHouse** (chDB) | Stores every entry and label; dashboard analytics | None (in-process) |
+| **distil labs** | Trains the activity and problem classifiers | None (models run locally) |
+| **Gradium** (Phonon) | Reads answers aloud | None (optional cloud voice when online) |
+| **ClickHouse** (chDB) | Stores every entry and label, dashboard analytics | None (in-process) |
 | **Aikido** | Security scanning of this repository | Build time only |
-| **Tavily** | Builds the drilling glossary used in labels and answers | Build time only |
+| **Tavily** | Builds the drilling glossary | Build time only |
 | llama.cpp | Serves the models (GGUF) | None |
 | faster-whisper | Speech to text | None |
 | FastAPI | API and static files | Local network only |
 
-## Data and licences
-
-The code is [MIT licensed](LICENSE). Volve data © Equinor and the Volve licence partners, under the
-Equinor Open Data Licence. The data is not included in this repository and is not for sale; scripts
-download it from
-[bengsoon/volve_daily_drilling_report](https://huggingface.co/datasets/bengsoon/volve_daily_drilling_report).
-Every model and its licence is listed in [NOTICE](NOTICE).
-
 ## Repository layout
 
 ```text
-server/   FastAPI app
-web/      phone app (static files)
-tests/    test suite
-docs/     idea, architecture and results
+pipeline/   data preparation, baselines, distil export, GGUF build, evaluation
+distil/     distil labs job descriptions and configs
+server/     FastAPI app and glossary
+web/        phone app (static files)
+tests/      test suite
+docs/       idea, architecture, training log, evaluation
 ```
+
+## Licences
+
+The code is [MIT licensed](LICENSE). Volve data © Equinor and the Volve licence partners, under the
+Equinor Open Data Licence. The data is not included in this repository; scripts download it from
+[bengsoon/volve_daily_drilling_report](https://huggingface.co/datasets/bengsoon/volve_daily_drilling_report).
+Every model and its licence is listed in [NOTICE](NOTICE).
+
+## Authors
+
+- Rishabh Tiwari, rishtiwari98@gmail.com
+- Vinayak Joshi, vinayakjoshi2001@gmail.com
