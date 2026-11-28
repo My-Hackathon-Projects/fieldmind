@@ -5,6 +5,7 @@ once at start-up.
 """
 
 import logging
+import sys
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
@@ -16,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from server.api import EntrySearch, EntryStore, Models, Services, model_files, protected, public
 from server.limits import RequestLimits
 from server.llm import LlmClient, ModelError, ModelUnavailable
-from server.pairing import pairing_banner
+from server.pairing import startup_banner
 from server.prompts import load_prompts
 from server.retrieval import Retriever
 from server.security import add_security_headers
@@ -103,7 +104,7 @@ def serving(settings: Settings) -> Lifespan:
             stt, tts = voice_backends(settings)
             async with LlmClient(settings, load_prompts(settings.data_dir)) as llm:
                 app.state.services = Services(settings, store, retriever, llm, stt, tts)
-                print(pairing_banner(settings), flush=True)
+                print(startup_banner(settings, sys.stdout.isatty()), flush=True)
                 yield
         finally:
             store.close()
