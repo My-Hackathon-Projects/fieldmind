@@ -16,6 +16,8 @@ ENTRY_COLUMNS = ["doc", "well", "wellbore", "t_start", "t_end", "md_raw", "phase
 REPORT_COLUMNS = ["docName", "nameWell", "nameWellbore", "activity"]
 # The busiest Volve report has 49 activities; about 4 times that.
 MAX_ACTIVITIES_PER_REPORT = 200
+# Parquet names a nested column by its path, such as activity.list.element.comments.
+PATH_SEPARATOR = "."
 
 ACTIVITY_FIELDS = {
     "dTimStart": "t_start",
@@ -32,7 +34,12 @@ ACTIVITY_FIELDS = {
 @dataclass(frozen=True)
 class ParquetBudget:
     """Upper limits checked from file sizes and Parquet footers before any data is read, and the
-    longest string accepted in a field that is read."""
+    longest string accepted in a field that is read.
+
+    decoded_chars bounds the text a file can decode to: every value the footer counts in the
+    columns read, at string_chars characters each. Dictionary encoding stores a repeated string
+    once, so the uncompressed sizes alone do not bound it.
+    """
 
     files: int
     total_bytes: int
@@ -40,26 +47,61 @@ class ParquetBudget:
     uncompressed_bytes: int
     column_bytes: int
     string_chars: int
+    decoded_chars: int
 
 
 # The Volve set is 1 file of 2,180,278 bytes holding 1,759 reports. Its footer counts 5,338,020
-# bytes once uncompressed, 2,786,528 of them in the largest column (the comments), and its
-# longest string read is a comment of 1,102 characters. Each limit is about 4 times.
+# bytes once uncompressed, 2,786,528 of them in the largest column (the comments), and 192,925
+# values in the columns read (868,162,500 characters at string_chars each); its longest string
+# read is a comment of 1,102 characters. Each limit is about 4 times.
 VOLVE_BUDGET = ParquetBudget(files=4, total_bytes=9_000_000, rows=7_000,
                              uncompressed_bytes=22_000_000, column_bytes=12_000_000,
-                             string_chars=4_500)
+                             string_chars=4_500, decoded_chars=3_500_000_000)
 
 
-def column_bytes(metadata: pq.FileMetaData) -> dict[str, int]:
-    """Uncompressed bytes of every column over all row groups, as the footer states them."""
-    sizes: dict[str, int] = {}
+@dataclass
+class ColumnFooter:
+    """What the footer states for one column over all row groups."""
+
+    uncompressed_bytes: int = 0
+    values: int = 0
+
+
+def column_footers(metadata: pq.FileMetaData) -> dict[str, ColumnFooter]:
+    columns: dict[str, ColumnFooter] = {}
     for group_index in range(metadata.num_row_groups):
         group = metadata.row_group(group_index)
         for column_index in range(group.num_columns):
-            column = group.column(column_index)
-            sizes[column.path_in_schema] = (sizes.get(column.path_in_schema, 0)
-                                            + column.total_uncompressed_size)
-    return sizes
+            chunk = group.column(column_index)
+            footer = columns.setdefault(chunk.path_in_schema, ColumnFooter())
+            footer.uncompressed_bytes += chunk.total_uncompressed_size
+            footer.values += chunk.num_values
+    return columns
+
+
+def check_columns(path: Path, metadata: pq.FileMetaData, budget: ParquetBudget) -> None:
+    """Refuse a column the footer says is too large, or values that could decode past the
+    budget. A column nested in a report (a field of its activities) holds one value per
+    activity, so it may hold at most MAX_ACTIVITIES_PER_REPORT values for each report."""
+    nested_limit = metadata.num_rows * MAX_ACTIVITIES_PER_REPORT
+    values_read = 0
+    for column, footer in column_footers(metadata).items():
+        if footer.uncompressed_bytes > budget.column_bytes:
+            raise ValueError(f"{path} column {column} holds {footer.uncompressed_bytes} "
+                             f"uncompressed bytes, over the limit of {budget.column_bytes} bytes")
+        top, *nested = column.split(PATH_SEPARATOR)
+        if top not in REPORT_COLUMNS:
+            continue
+        if nested and footer.values > nested_limit:
+            raise ValueError(f"{path} column {column} holds {footer.values} values, over the "
+                             f"limit of {nested_limit} for {metadata.num_rows} reports of at "
+                             f"most {MAX_ACTIVITIES_PER_REPORT} activities")
+        values_read += footer.values
+    decoded = values_read * budget.string_chars
+    if decoded > budget.decoded_chars:
+        raise ValueError(f"{path} brings the decoded text to at most {decoded} characters "
+                         f"({values_read} values of up to {budget.string_chars}), over the limit "
+                         f"of {budget.decoded_chars} characters")
 
 
 def check_budget(files: list[Path], budget: ParquetBudget) -> None:
@@ -79,10 +121,7 @@ def check_budget(files: list[Path], budget: ParquetBudget) -> None:
         if uncompressed > budget.uncompressed_bytes:
             raise ValueError(f"{f} brings the Parquet footers to {uncompressed} uncompressed "
                              f"bytes, over the limit of {budget.uncompressed_bytes} bytes")
-        for column, size in column_bytes(metadata).items():
-            if size > budget.column_bytes:
-                raise ValueError(f"{f} column {column} holds {size} uncompressed bytes, over the "
-                                 f"limit of {budget.column_bytes} bytes")
+        check_columns(f, metadata, budget)
     if rows > budget.rows:
         raise ValueError(f"{rows} Parquet rows exceed the limit of {budget.rows} rows")
 

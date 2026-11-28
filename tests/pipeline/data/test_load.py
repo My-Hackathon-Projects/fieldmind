@@ -2,10 +2,12 @@ from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
 import pytest
 
 from pipeline.data.load import (
     ENTRY_COLUMNS,
+    MAX_ACTIVITIES_PER_REPORT,
     REPORT_COLUMNS,
     ParquetBudget,
     explode_activities,
@@ -13,7 +15,7 @@ from pipeline.data.load import (
 )
 
 BUDGET = ParquetBudget(files=4, total_bytes=10**7, rows=1000, uncompressed_bytes=10**7,
-                       column_bytes=10**7, string_chars=1000)
+                       column_bytes=10**7, string_chars=1000, decoded_chars=10**9)
 # Repetitive enough to compress to a few kilobytes, as a decompression bomb would.
 BOMB_CHARS = 2 * 1024 * 1024
 
@@ -117,3 +119,38 @@ def test_strings_up_to_the_cap_are_read(tmp_path: Path, reports: pd.DataFrame) -
     reports.assign(nameWellbore="w" * BUDGET.string_chars).to_parquet(
         tmp_path / "all.parquet", index=False)
     assert read_reports(tmp_path, BUDGET)["nameWellbore"].str.len().max() == BUDGET.string_chars
+
+
+def write_shared_string_bomb(raw: Path, reports: pd.DataFrame, activities: int) -> Path:
+    """One report whose activities all repeat the same long strings, which dictionary encoding
+    stores once, so the footer looks small while the decoded table is large."""
+    shared = {**reports["activity"].iloc[0][0], "comments": "y" * BUDGET.string_chars}
+    path = raw / "bomb.parquet"
+    column = list(reports["activity"].head(1))
+    column[0] = [shared] * activities
+    reports.head(1).assign(activity=column).to_parquet(path, index=False, compression="zstd")
+    return path
+
+
+def refuse_reading(*_args: object, **_kwargs: object) -> None:
+    raise AssertionError("the file was read before the footer check refused it")
+
+
+def test_more_activities_than_the_reports_may_hold_are_refused_before_reading(
+        tmp_path: Path, reports: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = write_shared_string_bomb(tmp_path, reports, MAX_ACTIVITIES_PER_REPORT + 1)
+    monkeypatch.setattr(pq, "read_table", refuse_reading)
+    with pytest.raises(ValueError, match=f"{path} column activity.list.element.comments holds "
+                                         f"{MAX_ACTIVITIES_PER_REPORT + 1} values, over the "
+                                         f"limit of {MAX_ACTIVITIES_PER_REPORT}"):
+        read_reports(tmp_path, BUDGET)
+
+
+def test_text_that_could_decode_past_the_budget_is_refused_before_reading(
+        tmp_path: Path, reports: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = write_shared_string_bomb(tmp_path, reports, MAX_ACTIVITIES_PER_REPORT)
+    monkeypatch.setattr(pq, "read_table", refuse_reading)
+    with pytest.raises(ValueError, match=f"{path} brings the decoded text to at most .* "
+                                         r"characters \(.* values of up to 1000\), over the "
+                                         "limit of 1000000 characters"):
+        read_reports(tmp_path, replace(BUDGET, decoded_chars=10**6))

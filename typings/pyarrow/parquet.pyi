@@ -5,6 +5,7 @@ from pyarrow import Table
 class ColumnChunkMetaData:
     path_in_schema: str
     total_uncompressed_size: int
+    num_values: int
 
 class RowGroupMetaData:
     num_columns: int
