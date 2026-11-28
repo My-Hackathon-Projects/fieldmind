@@ -32,6 +32,9 @@ THINKING_KEY = re.compile(r"^\s*-?\s*[\w.]*(think|reason)[\w.]*\s*:", re.MULTILI
 THINK_TAG = "<think>"
 CLIENT_THINKING_OFF = '"enable_thinking": False'
 DEMO = Path("docs") / "demo.md"
+# The header row of the table the demo shows on stage: the student's score next to the teacher's.
+STAGE_TABLE_HEADER = "| | Teacher GLM-5.3 | FieldMind |"
+SHORT_DIGEST = 12
 TRAINING_LOG = Path("docs") / "training-log.md"
 LEDGER_COLUMNS = ("Hypothesis", "Change", "SLM")
 QUANT_FIELDS = ("f16", "q8_0")
@@ -50,14 +53,18 @@ def _lifts(ctx: Context) -> dict[str, metrics.Lift]:
 
 def compared_on_same_data(ctx: Context) -> Result:
     try:
-        lifts = _lifts(ctx)
+        data = metrics.load(ctx.metrics)
+        lifts = {task: metrics.lift(data, task) for task in TASKS}
+        rows = {task: metrics.scored_rows(data, task) for task in TASKS}
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
-    summary = "; ".join(f"{task} {lift.metric}: teacher {lift.teacher:.3f}, base "
-                        f"{lift.base:.3f}, student {lift.student:.3f}"
-                        for task, lift in lifts.items())
-    return Result(Status.PASS, f"same held-out test-well rows for all three: {summary}",
-                  (shown(ctx, ctx.metrics), "make evaluate"))
+    summary = "; ".join(
+        f"{task} {lift.metric} on {rows[task].rows} rows (sha256 "
+        f"{rows[task].sha256[:SHORT_DIGEST]}): teacher {lift.teacher:.3f}, base {lift.base:.3f}, "
+        f"student {lift.student:.3f}" for task, lift in lifts.items())
+    return Result(Status.PASS, f"teacher, base and student scored on the same held-out "
+                               f"test-well rows: {summary}", (shown(ctx, ctx.metrics),
+                                                              "make evaluate"))
 
 
 def lift_reported(ctx: Context) -> Result:
@@ -214,10 +221,11 @@ def student_against_teacher(ctx: Context) -> Result:
     summary = "; ".join(f"{task} student {lift.student:.3f} against teacher {lift.teacher:.3f}"
                         for task, lift in lifts.items())
     evidence = (shown(ctx, ctx.metrics), str(DEMO))
-    if "teacher" not in (ctx.root / DEMO).read_text().lower():
-        return Result(Status.FAIL, f"{summary}; {DEMO} does not show the student next to the "
-                                   "teacher", evidence)
-    return Result(Status.PASS, f"{summary}; shown in {DEMO}", evidence)
+    lines = {line.strip() for line in (ctx.root / DEMO).read_text().splitlines()}
+    if STAGE_TABLE_HEADER not in lines:
+        return Result(Status.FAIL, f"{summary}; {DEMO} has no student against teacher table "
+                                   f"(header row \"{STAGE_TABLE_HEADER}\")", evidence)
+    return Result(Status.PASS, f"{summary}; the table is in {DEMO}", evidence)
 
 
 def one_change_per_iteration(ctx: Context) -> Result:

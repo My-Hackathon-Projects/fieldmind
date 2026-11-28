@@ -1,8 +1,10 @@
 {
   "lift": {
     "activity": {"metric": "accuracy", "base": 0.3, "student": 0.6, "teacher": 0.5,
-                 "ci": [0.25, 0.35]},
-    "problem": {"metric": "accuracy", "base": 0.2, "student": 0.8, "teacher": 0.7}
+                 "ci": [0.25, 0.35], "rows": 400,
+                 "rows_sha256": "0000000000000000000000000000000000000000000000000000000000000001"},
+    "problem": {"metric": "accuracy", "base": 0.2, "student": 0.8, "teacher": 0.7,
+                "rows": 400, "rows_sha256": "0000000000000000000000000000000000000000000000000000000000000001"}
   },
   "parity": {"activity": 0.9, "problem": 0.95},
   "quantisation": {

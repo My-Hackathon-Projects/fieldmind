@@ -118,7 +118,48 @@ def test_comparison_lists_teacher_base_and_student(tmp_path: Path, metrics_file:
     result = track.compared_on_same_data(make_ctx(tmp_path, metrics=metrics_file))
 
     assert result.status is Status.PASS
-    assert "activity accuracy: teacher 0.500, base 0.300, student 0.600" in result.how
+    assert ("activity accuracy on 400 rows (sha256 000000000000): teacher 0.500, base 0.300, "
+            "student 0.600") in result.how
+
+
+def _edit_lift(metrics_file: Path, task: str, **values: object) -> None:
+    data = json.loads(metrics_file.read_text())
+    for key, value in values.items():
+        if value is None:
+            del data["lift"][task][key]
+        else:
+            data["lift"][task][key] = value
+    metrics_file.write_text(json.dumps(data))
+
+
+@pytest.mark.parametrize(("values", "reason"), [
+    ({"rows": None}, "no lift.problem.rows; run make evaluate"),
+    ({"rows_sha256": None}, "no lift.problem.rows_sha256"),
+    ({"rows": {"teacher": 400, "base": 399, "student": 400}}, "different rows"),
+    ({"rows_sha256": {"teacher": "a" * 64, "base": "b" * 64, "student": "a" * 64}},
+     "different rows"),
+    ({"rows": {"teacher": 400, "student": 400}}, "rows for base"),
+    ({"rows": 0}, "positive whole number"),
+    ({"rows_sha256": "not a digest"}, "sha256 hex digest"),
+])
+def test_comparison_fails_unless_every_contestant_used_the_same_rows(
+        tmp_path: Path, metrics_file: Path, make_ctx: MakeContext,
+        values: dict[str, object], reason: str) -> None:
+    _edit_lift(metrics_file, "problem", **values)
+
+    result = track.compared_on_same_data(make_ctx(tmp_path, metrics=metrics_file))
+
+    assert result.status is Status.FAIL
+    assert reason in result.how
+
+
+def test_comparison_accepts_the_same_rows_given_per_contestant(
+        tmp_path: Path, metrics_file: Path, make_ctx: MakeContext) -> None:
+    _edit_lift(metrics_file, "problem", rows={"teacher": 400, "base": 400, "student": 400})
+
+    result = track.compared_on_same_data(make_ctx(tmp_path, metrics=metrics_file))
+
+    assert result.status is Status.PASS
 
 
 def test_lift_shows_the_gain_and_its_interval(tmp_path: Path, metrics_file: Path,
@@ -166,11 +207,14 @@ def test_student_against_teacher_needs_the_demo_script(tmp_path: Path, metrics_f
                                                       make_ctx: MakeContext) -> None:
     demo = tmp_path / track.DEMO
     demo.parent.mkdir()
-    demo.write_text("Show the label.")
-    ctx = make_ctx(tmp_path, metrics=metrics_file)
-    assert track.student_against_teacher(ctx).status is Status.FAIL
-
     demo.write_text("Show the student's score next to the teacher's.")
+    ctx = make_ctx(tmp_path, metrics=metrics_file)
+    failed = track.student_against_teacher(ctx)
+    assert failed.status is Status.FAIL
+    assert track.STAGE_TABLE_HEADER in failed.how
+
+    demo.write_text(f"## On stage\n\n{track.STAGE_TABLE_HEADER}\n| --- | --- | --- |\n"
+                    "| Activity accuracy | 0.50 | 0.60 |\n")
     assert track.student_against_teacher(ctx).status is Status.PASS
 
 

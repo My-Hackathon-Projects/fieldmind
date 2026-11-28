@@ -9,6 +9,7 @@ Shape (optional keys may be missing):
 """
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,10 +17,20 @@ from typing import Any
 from pipeline.config import TASKS
 
 TaskNumbers = dict[str, dict[str, float]]
+CONTESTANTS = ("teacher", "base", "student")
+SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
 class MetricsError(ValueError):
     """results/metrics.json is missing, unreadable or lacks a value a check needs."""
+
+
+@dataclass(frozen=True)
+class RowSet:
+    """How many held-out rows every contestant was scored on, and a digest of which rows."""
+
+    rows: int
+    sha256: str
 
 
 @dataclass(frozen=True)
@@ -76,3 +87,32 @@ def task_numbers(data: dict[str, Any], key: str, fields: tuple[str, ...]) -> Tas
     """A section that holds named numbers per task, such as quantisation."""
     return {task: {name: number(section(data, key, task), name, f"{key}.{task}")
                    for name in fields} for task in TASKS}
+
+
+def _per_contestant(value: Any, where: str) -> set[Any]:
+    """One shared value, or one per contestant; the set of the values found."""
+    if isinstance(value, dict):
+        missing = [c for c in CONTESTANTS if c not in value]
+        if missing:
+            raise MetricsError(f"metrics.json has no {where} for {', '.join(missing)}")
+        return {value[c] for c in CONTESTANTS}
+    if value is None:
+        raise MetricsError(f"metrics.json has no {where}")
+    return {value}
+
+
+def scored_rows(data: dict[str, Any], task: str) -> RowSet:
+    """The rows behind lift.<task>, refused unless every contestant used the same ones."""
+    values = section(data, "lift", task)
+    where = f"lift.{task}"
+    counts = _per_contestant(values.get("rows"), f"{where}.rows")
+    digests = _per_contestant(values.get("rows_sha256"), f"{where}.rows_sha256")
+    if len(counts) != 1 or len(digests) != 1:
+        raise MetricsError(f"{where}: the contestants were scored on different rows "
+                           f"(counts {sorted(map(str, counts))}, {len(digests)} digests)")
+    (count,), (digest,) = counts, digests
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise MetricsError(f"{where}.rows must be a positive whole number, got {count!r}")
+    if not isinstance(digest, str) or not SHA256_HEX.match(digest):
+        raise MetricsError(f"{where}.rows_sha256 must be a sha256 hex digest, got {digest!r}")
+    return RowSet(count, digest)
