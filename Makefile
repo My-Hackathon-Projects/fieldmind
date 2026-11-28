@@ -7,6 +7,7 @@ DATASET = bengsoon/volve_daily_drilling_report
 DISTIL ?= $(if $(wildcard tools/bin/distil),tools/bin/distil,distil)
 CONVERT_PY ?= tools/.venv-convert/bin/python
 LLAMA_SRC ?= tools/llama.cpp-src
+RETRY_WAIT_S ?= 10
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
 .PHONY: install install-build lock raw-data data baselines glossary gguf run lint typecheck test scan
@@ -36,7 +37,9 @@ glossary:
 
 gguf:
 	@test -n "$(TASK)" -a -n "$(SLM)" || { echo "usage: make gguf TASK=activity|problem SLM=<slm-id>"; exit 2; }
-	$(DISTIL) slm download --destination models/$(TASK) $(SLM)
+	@for attempt in 1 2 3; do $(DISTIL) slm download --destination models/$(TASK) $(SLM) && break; \
+		echo "download attempt $$attempt failed, retrying"; sleep $(RETRY_WAIT_S); done; \
+	test -f models/$(TASK)/model.tar || { echo "model download failed 3 times"; exit 1; }
 	tar -xf models/$(TASK)/model.tar -C models/$(TASK)
 	$(PY) -m pipeline.merge_lora models/$(TASK) models/$(TASK)/merged
 	$(CONVERT_PY) $(LLAMA_SRC)/convert_hf_to_gguf.py models/$(TASK)/merged \

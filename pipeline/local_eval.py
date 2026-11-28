@@ -1,9 +1,10 @@
 """Run a test split through a local llama-server and score it, optionally against the
 predictions distil made for the same rows (the parity check).
 
-Run: python -m pipeline.local_eval --task problem --url http://127.0.0.1:8082 \
+Run: python -m pipeline.local_eval --task problem (--model models/fm-problem-q8_0.gguf | --url URL)
          [--parity distil_predictions.jsonl] [--out local_predictions.jsonl]
-The server needs --jinja (Qwen3 thinking is switched off per request) and the API key from .env.
+With --model a llama-server is started on localhost for the run and stopped afterwards; with --url
+the server must already run with --jinja and the API key from .env.
 """
 
 import argparse
@@ -21,11 +22,13 @@ from dotenv import load_dotenv
 
 from pipeline.config import ROOT
 from pipeline.distil_predictions import message_text, read_predictions
+from pipeline.llama_server import running_server
 from pipeline.metrics import scores
 
 REQUEST_TIMEOUT_S = 60.0
 CONCURRENCY = 4
 PROBLEM_LABELS = ["problem", "ok"]
+EVAL_PORT = 8099
 
 
 @dataclass(frozen=True)
@@ -45,10 +48,11 @@ def grammar(labels: list[str]) -> str:
     return "root ::= " + " | ".join(f'"{label}"' for label in labels)
 
 
-def request_body(system: str, user: str, labels: list[str]) -> dict[str, Any]:
+def request_body(system: str, user: str, labels: list[str],
+                 temperature: float = 0.0) -> dict[str, Any]:
     longest = max(len(label) for label in labels)
     return {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": 0, "max_tokens": longest, "grammar": grammar(labels),
+            "temperature": temperature, "max_tokens": longest, "grammar": grammar(labels),
             "chat_template_kwargs": {"enable_thinking": False}}
 
 
@@ -70,14 +74,16 @@ async def classify(client: httpx.AsyncClient, url: str, body: dict[str, Any]) ->
 
 
 async def run(examples: list[Example], url: str, system: str, labels: list[str], api_key: str,
-              transport: httpx.AsyncBaseTransport | None = None) -> list[Prediction]:
+              transport: httpx.AsyncBaseTransport | None = None,
+              temperature: float = 0.0) -> list[Prediction]:
     limit = asyncio.Semaphore(CONCURRENCY)
     headers = {"Authorization": f"Bearer {api_key}"}
     async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S, headers=headers,
                                  transport=transport) as client:
         async def one(example: Example) -> Prediction:
             async with limit:
-                return await classify(client, url, request_body(system, example.user, labels))
+                body = request_body(system, example.user, labels, temperature)
+                return await classify(client, url, body)
         return list(await asyncio.gather(*(one(e) for e in examples)))
 
 
@@ -103,9 +109,13 @@ def summary(examples: list[Example], predictions: list[Prediction], positive: st
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", choices=["activity", "problem"], required=True)
-    parser.add_argument("--url", required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--url", help="a llama-server that is already running")
+    target.add_argument("--model", type=Path, help="a GGUF file to serve for this run")
     parser.add_argument("--parity", type=Path, help="distil predictions on the same test split")
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--temperature", type=float, default=0.0,
+                        help="0 for the deployed classifier; 1.0 matches distil's sampling")
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
@@ -114,8 +124,15 @@ def main() -> None:
     labels = (PROBLEM_LABELS if args.task == "problem"
               else json.loads((ROOT / "data" / "labels.json").read_text())["labels"])
     examples = read_examples(task_dir / "test.jsonl")
-    predictions = asyncio.run(run(examples, args.url, system, labels,
-                                  os.environ.get("FM_LLM_KEY", "")))
+    key = os.environ.get("FM_LLM_KEY", "")
+    if args.model:
+        log = ROOT / "data" / f"llama-server-{args.model.stem}.log"
+        with running_server(args.model, EVAL_PORT, key, log) as url:
+            predictions = asyncio.run(run(examples, url, system, labels, key,
+                                          temperature=args.temperature))
+    else:
+        predictions = asyncio.run(run(examples, args.url, system, labels, key,
+                                      temperature=args.temperature))
     platform = read_predictions(args.parity)[1] if args.parity else None
     if args.out:
         args.out.write_text("".join(json.dumps({"gold": e.gold, "prediction": p.label}) + "\n"
