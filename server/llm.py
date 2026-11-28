@@ -3,6 +3,7 @@ model. A server that cannot be reached raises ModelUnavailable, which the API re
 """
 
 import asyncio
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -25,6 +26,8 @@ ANSWER_TEMPERATURE = 0.2
 ANSWER_MAX_TOKENS = 320
 ERROR_EXCERPT_CHARS = 200
 MS_PER_S = 1000.0
+# The answer model groups citations as [1, 2]; the app links each [n] to its source.
+GROUPED_CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
 
 
 class ModelError(RuntimeError):
@@ -48,6 +51,11 @@ class Classification:
 class Answer:
     text: str
     ms: float
+
+
+def _split_citations(text: str) -> str:
+    return GROUPED_CITATION.sub(
+        lambda match: "".join(f"[{n.strip()}]" for n in match.group(1).split(",")), text)
 
 
 class LlmClient:
@@ -84,7 +92,7 @@ class LlmClient:
         user = answer_input(question, entries, self._prompts.glossary)
         body = chat_body(ANSWER_PROMPT, user, ANSWER_TEMPERATURE, ANSWER_MAX_TOKENS)
         text, ms = await self._chat(ANSWER, body, self._settings.answer_timeout_s)
-        return Answer(text=text, ms=ms)
+        return Answer(text=_split_citations(text), ms=ms)
 
     async def health(self) -> dict[str, bool]:
         names = list(self._urls)

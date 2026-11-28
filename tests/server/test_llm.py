@@ -104,6 +104,11 @@ def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
     assert "[1] NO 15/9-F-11" in user and "- POOH (also POH): pull out of hole" in user
 
 
+def test_grouped_citations_are_split_into_one_bracket_each() -> None:
+    result = call(lambda request: reply("Leaks [1, 2,3] and wear [2]."), "answer", "q", [])
+    assert result.text == "Leaks [1][2][3] and wear [2]."
+
+
 def test_a_label_outside_the_list_raises() -> None:
     with pytest.raises(ModelError, match="problem model server returned 'maybe'"):
         call(lambda request: reply("maybe"), "classify_problem", "RIH", [])
