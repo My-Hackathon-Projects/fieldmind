@@ -10,12 +10,11 @@ certs/
 *.pem
 *.wav
 
-# Local setup kept in the same folder as the repo (caches, distil login, third-party tools, prep notes)
+# Local tools, caches and logins kept next to the code
 .cache/
 .config/
 tools/
-smoke/
-boilerplate/
 docs/vendor/
-SETUP_REPORT.md
+.pytest_cache/
+.ruff_cache/
 .DS_Store
