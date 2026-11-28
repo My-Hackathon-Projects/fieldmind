@@ -290,15 +290,13 @@ def test_the_phone_decides_and_explains_like_the_laptop() -> None:
 
 
 @needs_node
-def test_the_phone_reads_the_problem_probability_like_the_laptop() -> None:
-    top = [{"token": "pro", "logprob": -2.3}, {"token": "problem", "logprob": -1.2},
-           {"token": "ok", "logprob": -0.4}, {"token": "OK", "logprob": -3.0}]
+def test_the_phone_reads_the_problem_probability_from_the_two_labels_like_the_laptop() -> None:
+    logprobs = {"problem": -1.2, "ok": -0.4}
+    top = [{"token": label, "logprob": lp} for label, lp in logprobs.items()]
     reply = {"choices": [{"message": {"content": "ok"},
                           "logprobs": {"content": [{"top_logprobs": top}]}}]}
-    labels = ["problem", "ok"]
-    phone = _phone("ondevice", "m.labelProbability(inputs.reply, 'problem', inputs.labels)",
-                   {"reply": reply, "labels": labels})
-    assert phone == pytest.approx(label_probability(reply, "problem", labels), abs=1e-12)
+    phone = _phone("ondevice", "m.labelProbability(inputs, 'problem')", logprobs)
+    assert phone == pytest.approx(label_probability(reply, "problem", list(logprobs)), abs=1e-12)
 
 
 @needs_node

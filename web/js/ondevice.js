@@ -8,14 +8,15 @@ const COMPAT = { wasm: "/vendor/wllama/compat/wllama.wasm" };
 const CONTEXT_TOKENS = 2048;
 const NO_EARLIER = "none";
 const REPLY_EXCERPT_CHARS = 200;
-// As in pipeline/inference/chat.py: the first token's alternatives come from the logits before
-// the grammar, so both labels appear even when the grammar forces one.
-const TOP_LOGPROBS = 20;
-export const PROBLEM_LABEL = "problem";
+// The chosen token's log probability comes from the logits before the grammar, but is only
+// reported with at least one alternative. One keeps the list to the most likely token: the longer
+// lists the laptop reads can hold partial UTF-8 tokens, which wllama 4.0 fails to serialise.
+const ALTERNATIVES = 1;
+const PROBLEM_LABEL = "problem";
 // The matcher below is a port of server/safety.py; both read the same term file, and a test runs
 // the same cases through both.
-export const MODEL_REASON = "crew-convention model";
-export const SAFETY_REASON = "safety term";
+const MODEL_REASON = "crew-convention model";
+const SAFETY_REASON = "safety term";
 const TOKEN = /([0-9]+(?:[.,][0-9]+)?)|([a-z]+)|([.;!?,\n])/g;
 const BLANK = "";
 
@@ -39,25 +40,16 @@ export function requestBody(system, user, labels) {
   };
 }
 
-export function scoredRequestBody(system, user, labels) {
-  return { ...requestBody(system, user, labels), logprobs: true, top_logprobs: TOP_LOGPROBS };
+function labelBody(system, user, label) {
+  return { ...requestBody(system, user, [label]), logprobs: true, top_logprobs: ALTERNATIVES };
 }
 
-export function labelProbability(reply, label, labels) {
-  const top = reply?.choices?.[0]?.logprobs?.content?.[0]?.top_logprobs;
-  if (!Array.isArray(top)) {
-    throw new Error("The on-device model sent no first-token probabilities");
-  }
-  const mass = Object.fromEntries(labels.map((name) => [name, 0]));
-  for (const { token, logprob } of top) {
-    const owner = labels.find((name) => token && name.startsWith(token));
-    if (owner !== undefined) mass[owner] += Math.exp(logprob);
-  }
-  const total = Object.values(mass).reduce((sum, value) => sum + value, 0);
-  if (total === 0) {
-    throw new Error(`No first-token candidate starts any of the labels ${labels.join(", ")}`);
-  }
-  return mass[label] / total;
+// P(label) from each label's first-token log probability, as the laptop computes it from its
+// list of alternatives.
+export function labelProbability(logprobs, label) {
+  const total = Object.values(logprobs).reduce((sum, lp) => sum + Math.exp(lp), 0);
+  if (!(total > 0)) throw new Error("The on-device model gave no label any probability");
+  return Math.exp(logprobs[label]) / total;
 }
 
 export function clauses(text) {
@@ -202,14 +194,18 @@ export async function loadClassifier(source, { system, labels, ...options }) {
     threads: wllama.getNumThreads(),
     async classify(input) {
       const begun = performance.now();
-      const reply = await wllama.createChatCompletion(scoredRequestBody(system, input, labels));
-      const label = (reply.choices[0]?.message?.content ?? "").trim();
-      if (!labels.includes(label)) {
-        throw new Error(
-          `On-device model returned "${label.slice(0, REPLY_EXCERPT_CHARS)}", not one of its labels`);
+      const logprobs = {};
+      for (const label of labels) {
+        const reply = await wllama.createChatCompletion(labelBody(system, input, label));
+        const first = reply.choices[0]?.logprobs?.content?.[0];
+        if (!first || !label.startsWith(first.token) || typeof first.logprob !== "number") {
+          const text = JSON.stringify(first ?? reply).slice(0, REPLY_EXCERPT_CHARS);
+          throw new Error(`On-device model sent no log probability for "${label}": ${text}`);
+        }
+        logprobs[label] = first.logprob;
       }
-      const probability = labelProbability(reply, PROBLEM_LABEL, labels);
-      return { label, probability, ms: performance.now() - begun };
+      const probability = labelProbability(logprobs, PROBLEM_LABEL);
+      return { probability, ms: performance.now() - begun };
     },
     unload: () => wllama.exit(),
   };
