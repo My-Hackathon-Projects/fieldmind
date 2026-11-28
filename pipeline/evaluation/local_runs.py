@@ -7,7 +7,7 @@ Writes to --out: <task>-<variant>.jsonl (gold, prediction and milliseconds per r
 a time after one warm-up request, as a crew member sends them), runs.json (model file, sha256 and
 the load average before and after each run), gguf/ (Q6_K, Q5_K_M and Q4_K_M quantisations of the
 shipped F16 files, made with llama-quantize), activity-q8_0-test-wells.jsonl (the shipped
-activity model on every test-well entry, four requests at a time) and
+activity model on every test-well entry) and
 {test,validation}-probabilities.jsonl (pipeline.evaluation.problem_alerts predict).
 """
 
@@ -137,7 +137,9 @@ def score_test_wells(port: int, out: Path) -> None:
     key = secrets.token_urlsafe(24)
     with running_server(MODELS / "fm-activity-q8_0.gguf", port, key,
                         out / f"{TEST_WELLS_RUN}.log") as url:
-        predictions = asyncio.run(run(rows, url, system, labels, key))
+        # One at a time: parallel requests share the server's context between slots, and the
+        # longest activity inputs then overflow their slot.
+        predictions = asyncio.run(run(rows, url, system, labels, key, concurrency=SEQUENTIAL))
     (out / f"{TEST_WELLS_RUN}.jsonl").write_text("".join(
         json.dumps({"gold": r.answer, "prediction": p.label}) + "\n"
         for r, p in zip(rows, predictions, strict=True)))
