@@ -203,3 +203,39 @@ def test_field_entries_already_in_the_store_count_at_start_up(store_path: Path) 
             reopened.require_room()
     finally:
         reopened.close()
+
+
+def test_an_entry_is_found_by_its_id_or_is_none(store: Store) -> None:
+    entry = field_entry("Drilled ahead")
+    assert store.entry(entry.id) is None
+    store.insert(entry)
+    assert store.entry(entry.id) == entry
+
+
+def test_adding_an_entry_once_records_it_a_single_time(store: Store) -> None:
+    first = field_entry("Drilled ahead")
+    retry = replace(first, text="Drilled ahead again", activity="drilling_drill")
+
+    assert store.add_once(first) == (first, True)
+    assert store.add_once(retry) == (first, False)
+    assert [e for e in store.entries() if e.id == first.id] == [first]
+
+
+def test_adding_an_entry_once_for_an_unknown_wellbore_is_rejected(store: Store) -> None:
+    before = store.entries()
+    with pytest.raises(ValueError, match="NO 9/9-Z"):
+        store.add_once(field_entry("Drilled ahead", wellbore="NO 9/9-Z"))
+    assert store.entries() == before
+
+
+def test_a_resent_entry_is_found_even_when_the_field_log_is_full(store_path: Path) -> None:
+    store = Store(store_path, 1)
+    try:
+        first = field_entry("Drilled ahead")
+        store.add_once(first)
+
+        assert store.add_once(first) == (first, False)
+        with pytest.raises(FieldLogFull):
+            store.add_once(replace(first, id="field-2#1"))
+    finally:
+        store.close()

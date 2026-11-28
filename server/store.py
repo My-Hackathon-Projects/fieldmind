@@ -56,6 +56,7 @@ FROM {TABLE} WHERE {{where}}
 GROUP BY wellbore, label ORDER BY hours DESC, wellbore, label
 """
 INSERT = f"INSERT INTO {TABLE} SELECT * FROM file({{path:String}}, JSONEachRow)"
+BY_ID = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} WHERE id = {{id:String}} LIMIT 1"
 
 
 @dataclass(frozen=True)
@@ -157,13 +158,37 @@ class Store:
             rows = query_rows(self._session, FOLLOWING, params)
         return [_entry(row) for row in rows]
 
+    def entry(self, entry_id: str) -> Entry | None:
+        with self._lock:
+            rows = query_rows(self._session, BY_ID, {"id": entry_id})
+        return _entry(rows[0]) if rows else None
+
     def insert(self, entry: Entry) -> None:
-        row = {"id": entry.id, "doc": entry.id.partition(ID_SEPARATOR)[0],
-               "wellbore": self.require_wellbore(entry.wellbore), "date": entry.date,
-               "comment": entry.text, "hours": entry.hours, "label": entry.activity,
-               "problem": entry.problem, "problem_type": entry.problem_type,
-               "split": FIELD_SPLIT}
-        with self._lock, tempfile.TemporaryDirectory(prefix="fm-insert-") as folder:
+        row = self._row(entry)
+        with self._lock:
+            self._write(row)
+
+    def add_once(self, entry: Entry) -> tuple[Entry, bool]:
+        """The entry stored under this id, and whether this call stored it: a retry of the same
+        id finds the first one and records nothing, even once the field log is full."""
+        row = self._row(entry)
+        with self._lock:
+            rows = query_rows(self._session, BY_ID, {"id": entry.id})
+            if rows:
+                return _entry(rows[0]), False
+            self._write(row)
+        return entry, True
+
+    def _row(self, entry: Entry) -> dict[str, Any]:
+        return {"id": entry.id, "doc": entry.id.partition(ID_SEPARATOR)[0],
+                "wellbore": self.require_wellbore(entry.wellbore), "date": entry.date,
+                "comment": entry.text, "hours": entry.hours, "label": entry.activity,
+                "problem": entry.problem, "problem_type": entry.problem_type,
+                "split": FIELD_SPLIT}
+
+    def _write(self, row: dict[str, Any]) -> None:
+        """Called with the lock held."""
+        with tempfile.TemporaryDirectory(prefix="fm-insert-") as folder:
             self.require_room()
             path = Path(folder) / INSERT_FILE
             path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
