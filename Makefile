@@ -77,6 +77,6 @@ test:
 	$(PY) -m pytest -q $(PYTEST_ARGS)
 
 scan:
-	$(PY) -m pip_audit -r requirements.txt
+	$(PY) -m pip_audit --disable-pip -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
 	$(PY) -m bandit -r server -ll
 	gitleaks git -v
