@@ -21,8 +21,8 @@ them.
 Set a fixed FM_TOKEN for a demo: without it every restart makes a new token and the phone has to
 pair again. Set FM_HOST_IP to the laptop's address on the router: the banner shows it, and
 `make serve` and `make run` bind to it. HOST (a make variable, for example `make serve
-HOST=192.168.8.10`) overrides the bind address; without HOST or FM_HOST_IP, `make run` binds to
-127.0.0.1 and `make serve` to every interface (0.0.0.0).
+HOST=192.168.8.10`) overrides the bind address; without HOST or FM_HOST_IP, both `make run` and
+`make serve` bind to 127.0.0.1, so the API is reachable on the LAN only when one of them is set.
 Model downloads use HF_HOME; set HF_HUB_OFFLINE=1 at run time (tools/offline.sh) so nothing is
 fetched from the network.
 """
