@@ -17,8 +17,8 @@ from server.upload import upload_body_limit
 API_PREFIX = "/api/"
 PUBLIC = frozenset({("GET", "/api/health")})
 UPLOAD_PATH = "/api/stt"
-# Each holds a large model for seconds: the answer model or Whisper.
-SLOW_PATHS = frozenset({"/api/ask", UPLOAD_PATH})
+# Each holds a large model for seconds: the answer model, Whisper or Phonon.
+SLOW_PATHS = frozenset({"/api/ask", "/api/tts", UPLOAD_PATH})
 # A slow request takes one to seven seconds, so a slot is usually free again within a second.
 BUSY_RETRY_AFTER_S = 1
 NO_CLIENT = ""

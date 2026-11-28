@@ -357,6 +357,28 @@ def test_only_two_slow_requests_per_client_run_at_once() -> None:
     assert after == 200
 
 
+def test_speech_counts_as_a_slow_request() -> None:
+    api = Api()
+    api.llm.release.clear()
+    headers = {**AUTH, "content-type": "application/json"}
+
+    async def scenario() -> Reply:
+        running = [asyncio.ensure_future(call(api.app, scope("POST", "/api/ask", headers),
+                                              json_body(ASK)))
+                   for _ in range(SETTINGS.max_slow_requests)]
+        while api.llm.answering < SETTINGS.max_slow_requests:
+            await asyncio.sleep(0)
+        speech = await call(api.app, scope("POST", "/api/tts", headers),
+                            json_body({"text": "Circulated bottoms up."}))
+        api.llm.release.set()
+        await asyncio.gather(*running)
+        return speech
+
+    speech = asyncio.run(asyncio.wait_for(scenario(), WAIT_S))
+
+    assert speech.status == 429
+
+
 def test_health_stays_public() -> None:
     assert Api().client.get("/api/health").status_code == 200
 
