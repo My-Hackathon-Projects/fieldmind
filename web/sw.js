@@ -1,4 +1,5 @@
-const CACHE = "fieldmind-shell-v2";
+const CACHE = "fieldmind-shell-v3";
+const VENDOR = "/vendor/";
 const SHELL = [
   "/",
   "/style.css",
@@ -35,7 +36,7 @@ self.addEventListener("activate", (event) => {
 });
 
 // Serve the cached shell at once so the app starts without the laptop, then refresh the copy.
-// Only the shell is handled; /api/ and every other request go straight to the network.
+// Only the shell is handled; /api/, /models/ and every other request go straight to the network.
 async function fromShell(event) {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(event.request, { ignoreSearch: true });
@@ -49,9 +50,20 @@ async function fromShell(event) {
   return cached;
 }
 
+// The vendored runtime changes only together with CACHE, so a refresh would download its 10 to
+// 17 MB wasm files again on every start for nothing.
+async function fromVendor(event) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(event.request, { ignoreSearch: true });
+  if (cached) return cached;
+  const response = await fetch(event.request);
+  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   const isShell = url.origin === self.location.origin && SHELL.includes(url.pathname);
   if (event.request.method !== "GET" || !isShell) return;
-  event.respondWith(fromShell(event));
+  event.respondWith(url.pathname.startsWith(VENDOR) ? fromVendor(event) : fromShell(event));
 });

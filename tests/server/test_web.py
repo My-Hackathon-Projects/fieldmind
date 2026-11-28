@@ -96,9 +96,9 @@ def test_index_loads_only_local_resources_that_exist() -> None:
             assert client.get(url).status_code == 200, url
 
 
-def test_service_worker_caches_the_whole_shell_and_nothing_under_api() -> None:
+def test_service_worker_caches_the_whole_shell_and_nothing_under_api_or_models() -> None:
     shell = _shell_paths()
-    assert not [path for path in shell if path.startswith("/api/")]
+    assert not [path for path in shell if path.startswith(("/api/", "/models/"))]
     for path in shell:
         assert client.get(path).status_code == 200, path
     served = {f"/{p.relative_to(WEB).as_posix()}" for p in WEB.rglob("*") if p.is_file()}
@@ -145,7 +145,50 @@ const handled = (method, path) => {{
 process.stdout.write(JSON.stringify({{
   api: handled("GET", "/api/stats"),
   apiPost: handled("POST", "/api/classify"),
+  model: handled("GET", "/models/problem.gguf"),
   shell: handled("GET", "/"),
 }}));
 """
-    assert json.loads(_node(script)) == {"api": False, "apiPost": False, "shell": True}
+    assert json.loads(_node(script)) == {
+        "api": False, "apiPost": False, "model": False, "shell": True}
+
+
+@needs_node
+def test_service_worker_serves_cached_vendor_files_without_downloading_them_again() -> None:
+    script = f"""
+import {{ readFileSync }} from "node:fs";
+import vm from "node:vm";
+const listeners = {{}};
+const fetched = [];
+const self = {{
+  location: {{ origin: "http://phone" }},
+  addEventListener: (type, fn) => {{ listeners[type] = fn; }},
+}};
+const cache = {{ match: async () => "cached", put: async () => {{}} }};
+const caches = {{ open: async () => cache }};
+const fetch = async (request) => {{ fetched.push(new URL(request.url).pathname); return "fresh"; }};
+vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"),
+  {{ self, caches, fetch, URL, console }});
+const serve = async (path) => {{
+  let answer;
+  const pending = [];
+  listeners.fetch({{
+    request: {{ method: "GET", url: "http://phone" + path }},
+    respondWith: (promise) => {{ answer = promise; }},
+    waitUntil: (promise) => {{ pending.push(promise); }},
+  }});
+  const body = await answer;
+  await Promise.all(pending);
+  return body;
+}};
+const served = {{
+  wasm: await serve("/vendor/wllama/wllama.wasm"),
+  compat: await serve("/vendor/wllama/compat/wllama.wasm"),
+}};
+const vendorFetches = fetched.length;
+served.shell = await serve("/js/main.js");
+process.stdout.write(JSON.stringify({{ served, vendorFetches, fetched }}));
+"""
+    assert json.loads(_node(script)) == {
+        "served": {"wasm": "cached", "compat": "cached", "shell": "cached"},
+        "vendorFetches": 0, "fetched": ["/js/main.js"]}
