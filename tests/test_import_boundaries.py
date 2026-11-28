@@ -46,9 +46,14 @@ def locked(lock_file: str) -> set[str]:
     return {canonical(n) for n in PIN.findall((ROOT / lock_file).read_text())}
 
 
+def build_only_distributions() -> set[str]:
+    return (locked("requirements-build.txt") - locked("requirements.txt")
+            - locked("requirements-dev.txt"))
+
+
 def build_only_modules() -> set[str]:
-    build_only = (locked("requirements-build.txt") - locked("requirements.txt")
-                  - locked("requirements-dev.txt"))
+    """Import names of the build-only distributions; exact where they are installed."""
+    build_only = build_only_distributions()
     modules = {name.replace("-", "_") for name in build_only}
     for module, dists in packages_distributions().items():
         if any(canonical(d) in build_only for d in dists):
@@ -63,8 +68,9 @@ def project_modules() -> list[str]:
 
 
 def test_build_only_set_is_derived_from_the_locks() -> None:
-    assert {"torch", "transformers", "datasets", "tavily"} <= build_only_modules()
-    assert not {"pandas", "fastapi", "sklearn"} & build_only_modules()
+    dists = build_only_distributions()
+    assert {"torch", "transformers", "datasets", "tavily-python"} <= dists
+    assert not {"pandas", "fastapi", "scikit-learn", "huggingface-hub"} & dists
 
 
 def test_modules_import_without_build_only_packages() -> None:
