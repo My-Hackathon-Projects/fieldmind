@@ -49,7 +49,7 @@ gguf:
 		$(DISTIL) slm download --destination models/$(TASK) $(SLM) && { ok=1; break; }; \
 		echo "download attempt $$attempt failed, retrying"; sleep $(RETRY_WAIT_S); done; \
 	test -n "$$ok" || { echo "model download failed $(DOWNLOAD_ATTEMPTS) times"; exit 1; }
-	tar -xf models/$(TASK)/model.tar -C models/$(TASK)
+	$(PY) -m pipeline.inference.unpack models/$(TASK)/model.tar models/$(TASK)
 	$(PY) -m pipeline.inference.merge_lora models/$(TASK) models/$(TASK)/merged
 	$(CONVERT_PY) $(LLAMA_SRC)/convert_hf_to_gguf.py models/$(TASK)/merged \
 		--outfile models/fm-$(TASK)-f16.gguf --outtype f16
