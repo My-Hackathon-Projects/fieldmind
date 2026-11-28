@@ -5,7 +5,7 @@ import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Protocol
 
@@ -24,6 +24,8 @@ from server.schemas import (
     ClassifyRequest,
     ClassifyResponse,
     EntryOut,
+    FieldEntryRequest,
+    FieldEntryResponse,
     HealthResponse,
     OnDeviceAlert,
     OnDeviceModel,
@@ -55,6 +57,11 @@ FIELD_ROW = 1
 FIELD_HOURS = 0.0
 # The crew's problem type comes from the report system, which a spoken field entry never passes.
 FIELD_PROBLEM_TYPE = ""
+# A phone left away from the laptop longer than this, or with a wrong clock, sends dates that no
+# report covers; the phone keeps such an entry and shows why it was refused.
+SYNC_WINDOW_DAYS = 30
+# The phone and the laptop set their clocks from different sources.
+CLOCK_TOLERANCE = timedelta(minutes=5)
 MODELS_PATH = "/models"
 GGUF_SUFFIX = ".gguf"
 UNKNOWN_WELLBORE = "unknown wellbore"
@@ -66,6 +73,8 @@ class EntryStore(Protocol):
     def require_room(self) -> None: ...
     def stats(self) -> list[dict[str, Any]]: ...
     def insert(self, entry: Entry) -> None: ...
+    def entry(self, entry_id: str) -> Entry | None: ...
+    def add_once(self, entry: Entry) -> tuple[Entry, bool]: ...
     def following(self, entry_id: str, count: int) -> list[Entry]: ...
 
 
@@ -104,13 +113,30 @@ ServicesDep = Annotated[Services, Depends(get_services)]
 public = APIRouter(prefix="/api")
 
 
-def _wellbore(store: EntryStore, wellbore: str | None) -> str | None:
-    if wellbore is None:
-        return None
+def _known_wellbore(store: EntryStore, wellbore: str) -> str:
     try:
         return store.require_wellbore(wellbore)
     except ValueError as err:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNKNOWN_WELLBORE) from err
+
+
+def _wellbore(store: EntryStore, wellbore: str | None) -> str | None:
+    return None if wellbore is None else _known_wellbore(store, wellbore)
+
+
+def _logged_date(logged_at: datetime, now: datetime) -> str:
+    """The calendar day on the phone when the entry was logged, if that time is plausible."""
+    if logged_at > now + CLOCK_TOLERANCE:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            "the entry's time is in the future")
+    if logged_at < now - timedelta(days=SYNC_WINDOW_DAYS):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                            f"the entry was logged more than {SYNC_WINDOW_DAYS} days ago")
+    return logged_at.date().isoformat()
+
+
+def _field_entry_id(name: str) -> str:
+    return f"{FIELD_DOC_PREFIX}{name}{ID_SEPARATOR}{FIELD_ROW}"
 
 
 def _with_following(store: EntryStore, entries: Sequence[Entry]) -> list[Source]:
@@ -121,6 +147,28 @@ def _with_following(store: EntryStore, entries: Sequence[Entry]) -> list[Source]
 def _record(services: Services, entry: Entry) -> None:
     services.store.insert(entry)
     services.retriever.add(entry)
+
+
+def _record_once(services: Services, entry: Entry) -> tuple[Entry, bool]:
+    stored, recorded = services.store.add_once(entry)
+    if recorded:
+        services.retriever.add(stored)
+    return stored, recorded
+
+
+def _field_entry(entry_id: str, wellbore: str, day: str, text: str, activity: str,
+                 problem: bool) -> Entry:
+    return Entry(id=entry_id, wellbore=wellbore, date=day, hours=FIELD_HOURS, text=text,
+                 activity=activity, problem=problem, problem_type=FIELD_PROBLEM_TYPE)
+
+
+async def _labelled(services: Services, entry_id: str, wellbore: str, day: str, text: str,
+                    earlier: Sequence[str]) -> Entry:
+    activity, probability = await asyncio.gather(
+        services.llm.classify_activity(text, earlier),
+        services.llm.problem_probability(text, earlier))
+    decision = decide(probability, text, services.rules)
+    return _field_entry(entry_id, wellbore, day, text, activity, decision.problem)
 
 
 def _model_file(task: str) -> str:
@@ -184,16 +232,34 @@ def protected(token: str) -> APIRouter:
             run_in_threadpool(services.retriever.similar, body.text, SIMILAR_ENTRIES, wellbore))
         decision = decide(probability, body.text, services.rules)
         if wellbore is not None:
-            entry_id = f"{FIELD_DOC_PREFIX}{uuid.uuid4().hex}{ID_SEPARATOR}{FIELD_ROW}"
-            await run_in_threadpool(_record, services, Entry(
-                id=entry_id, wellbore=wellbore, date=date.today().isoformat(),
-                hours=FIELD_HOURS, text=body.text, activity=activity,
-                problem=decision.problem, problem_type=FIELD_PROBLEM_TYPE))
+            await run_in_threadpool(_record, services, _field_entry(
+                _field_entry_id(uuid.uuid4().hex), wellbore, date.today().isoformat(),
+                body.text, activity, decision.problem))
         return ClassifyResponse(activity=activity, problem=decision.problem,
                                 problem_confidence=decision.confidence,
                                 problem_reasons=decision.reasons, safety_terms=decision.terms,
                                 ms=elapsed_ms(start),
                                 similar=[EntryOut.of(entry) for entry, _ in similar])
+
+    @router.post("/entries")
+    async def field_entry(body: FieldEntryRequest, services: ServicesDep) -> FieldEntryResponse:
+        """An entry logged on the phone while the laptop was away. The laptop labels it with its
+        own models, as /api/classify would have; a resent id is answered from the store."""
+        wellbore = _known_wellbore(services.store, body.wellbore)
+        day = _logged_date(body.logged_at, datetime.now(UTC))
+        entry_id = _field_entry_id(body.id)
+        similar = await run_in_threadpool(services.retriever.similar, body.text,
+                                          SIMILAR_ENTRIES, wellbore)
+        known = await run_in_threadpool(services.store.entry, entry_id)
+        if known is None:
+            services.store.require_room()
+            entry = await _labelled(services, entry_id, wellbore, day, body.text, body.earlier)
+            stored, recorded = await run_in_threadpool(_record_once, services, entry)
+        else:
+            stored, recorded = known, False
+        return FieldEntryResponse(entry=EntryOut.of(stored), recorded=recorded,
+                                  similar=[EntryOut.of(entry) for entry, _ in similar
+                                           if entry.id != entry_id])
 
     @router.post("/ask")
     async def ask(body: AskRequest, services: ServicesDep) -> AskResponse:

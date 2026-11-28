@@ -3,12 +3,14 @@
 from dataclasses import asdict
 from typing import Annotated, Any, Self
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from server.settings import settings
 from server.store import Entry
 
 MAX_EARLIER_ENTRIES = 2
+# The phone names an entry with 16 random bytes in lower-case hex before it is ever sent.
+CLIENT_ID_PATTERN = r"^[0-9a-f]{32}$"
 
 EntryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
                                              max_length=settings.max_entry_chars)]
@@ -23,6 +25,14 @@ class ClassifyRequest(BaseModel):
     text: EntryText
     earlier: list[EarlierText] = Field(default_factory=list, max_length=MAX_EARLIER_ENTRIES)
     wellbore: str | None = None
+
+
+class FieldEntryRequest(BaseModel):
+    id: Annotated[str, StringConstraints(pattern=CLIENT_ID_PATTERN)]
+    wellbore: str
+    text: EntryText
+    earlier: list[EarlierText] = Field(default_factory=list, max_length=MAX_EARLIER_ENTRIES)
+    logged_at: AwareDatetime
 
 
 class AskRequest(BaseModel):
@@ -60,6 +70,12 @@ class ClassifyResponse(BaseModel):
     problem_reasons: list[str]
     safety_terms: list[str]
     ms: float
+    similar: list[EntryOut]
+
+
+class FieldEntryResponse(BaseModel):
+    entry: EntryOut
+    recorded: bool
     similar: list[EntryOut]
 
 

@@ -3,6 +3,7 @@ import json
 import stat
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,19 @@ ASK = {"question": "When did we lose circulation before?", "wellbore": None}
 TTS = {"text": "Circulation was lost twice."}
 FIELD_LOG_PATH = "/Users/operator/data/fieldmind.chdb"
 SERVER_LEAK = "/Users/operator/models/fm-problem.gguf: Traceback (most recent call last)"
+
+
+CLIENT_ID = "0123456789abcdef0123456789abcdef"
+RIG_TIME = timezone(timedelta(hours=1))
+
+
+def logged(ago: timedelta) -> datetime:
+    return (datetime.now(UTC) - ago).astimezone(RIG_TIME)
+
+
+FIELD_ENTRY: dict[str, Any] = {
+    "id": CLIENT_ID, "wellbore": WELLBORES[0], "text": "Lost circulation at 1200 m",
+    "earlier": ["Drilled to 1200 m"], "logged_at": logged(timedelta(hours=1)).isoformat()}
 
 
 def entry_json(entry: Entry) -> dict[str, Any]:
@@ -72,6 +86,17 @@ class FakeStore:
     def following(self, entry_id: str, count: int) -> list[Entry]:
         self.followed.append((entry_id, count))
         return NEXT[:count]
+
+    def entry(self, entry_id: str) -> Entry | None:
+        return next((entry for entry in self.inserted if entry.id == entry_id), None)
+
+    def add_once(self, entry: Entry) -> tuple[Entry, bool]:
+        stored = [known for known in self.inserted if known.id == entry.id]
+        if stored:
+            return stored[0], False
+        self.require_room()
+        self.inserted.append(entry)
+        return entry, True
 
 
 class FakeRetriever:
@@ -179,6 +204,7 @@ PROTECTED: list[tuple[str, str, dict[str, Any]]] = [
     ("POST", "/api/ask", {"json": ASK}),
     ("POST", "/api/tts", {"json": TTS}),
     ("POST", "/api/stt", {"files": upload()}),
+    ("POST", "/api/entries", {"json": FIELD_ENTRY}),
 ]
 
 
@@ -672,3 +698,148 @@ def test_a_missing_model_file_in_a_folder_others_can_write_is_refused_at_start(
 
     with pytest.raises(PermissionError, match="writable by other accounts"):
         Api(settings=settings)
+
+
+def test_a_phone_entry_is_labelled_by_the_laptop_and_stored_on_the_day_it_was_logged(
+        api: Api) -> None:
+    when = logged(timedelta(days=2, hours=3))
+
+    body = api.client.post("/api/entries", headers=AUTH,
+                           json={**FIELD_ENTRY, "logged_at": when.isoformat()}).json()
+
+    stored = Entry(f"field-{CLIENT_ID}#1", WELLBORES[0], when.date().isoformat(), 0.0,
+                   FIELD_ENTRY["text"], "drilling_trip", True, "")
+    assert body == {"entry": entry_json(stored), "recorded": True,
+                    "similar": [entry_json(entry) for entry in ENTRIES[:3]]}
+    assert api.store.inserted == api.retriever.added == [stored]
+    assert api.retriever.searches == [(FIELD_ENTRY["text"], 3, WELLBORES[0])]
+
+
+def test_the_day_logged_is_the_phones_own_calendar_day() -> None:
+    api = Api()
+    early_utc = datetime.now(UTC).replace(hour=2, minute=30, second=0, microsecond=0)
+    when = (early_utc - timedelta(days=1)).astimezone(timezone(timedelta(hours=-5)))
+
+    body = api.client.post("/api/entries", headers=AUTH,
+                           json={**FIELD_ENTRY, "logged_at": when.isoformat()}).json()
+
+    assert body["entry"]["date"] == when.date().isoformat()
+    assert when.date() != when.astimezone(UTC).date()
+
+
+def test_a_resent_phone_entry_is_recorded_once_and_not_labelled_again(api: Api) -> None:
+    first = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY).json()
+    calls = api.llm.calls
+
+    again = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY).json()
+
+    assert (first["recorded"], again["recorded"]) == (True, False)
+    assert again["entry"] == first["entry"]
+    assert api.llm.calls == calls
+    assert len(api.store.inserted) == len(api.retriever.added) == 1
+
+
+def test_two_sends_of_one_entry_racing_past_the_first_check_record_it_once(
+        api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(api.store, "entry", lambda _entry_id: None)
+
+    sent = [api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY).json()
+            for _ in range(2)]
+
+    assert [body["recorded"] for body in sent] == [True, False]
+    assert sent[0]["entry"] == sent[1]["entry"]
+    assert len(api.store.inserted) == len(api.retriever.added) == 1
+
+
+def test_phone_entries_with_different_ids_are_both_recorded(api: Api) -> None:
+    for client_id in (CLIENT_ID, "f" * len(CLIENT_ID)):
+        api.client.post("/api/entries", headers=AUTH, json={**FIELD_ENTRY, "id": client_id})
+
+    assert [entry.id for entry in api.store.inserted] == [
+        f"field-{CLIENT_ID}#1", f"field-{'f' * len(CLIENT_ID)}#1"]
+
+
+@pytest.mark.parametrize("change", [
+    {"id": CLIENT_ID.upper()},
+    {"id": CLIENT_ID[:-1]},
+    {"id": f"{CLIENT_ID}#2"},
+    {"id": None},
+    {"wellbore": "NO 9/9-Z"},
+    {"wellbore": None},
+    {"text": "x" * (SETTINGS.max_entry_chars + 1)},
+    {"text": "  "},
+    {"earlier": ["one", "two", "three"]},
+    {"earlier": ["x" * (SETTINGS.max_entry_chars + 1)]},
+    {"logged_at": logged(timedelta(hours=1)).replace(tzinfo=None).isoformat()},
+    {"logged_at": logged(-timedelta(hours=1)).isoformat()},
+    {"logged_at": logged(timedelta(days=31)).isoformat()},
+    {"logged_at": "yesterday"},
+])
+def test_an_invalid_phone_entry_is_rejected_before_anything_runs(
+        api: Api, change: dict[str, Any]) -> None:
+    resp = api.client.post("/api/entries", headers=AUTH, json={**FIELD_ENTRY, **change})
+
+    assert resp.status_code == 422
+    assert api.llm.calls == 0
+    assert api.retriever.searches == []
+    assert api.store.inserted == []
+
+
+@pytest.mark.parametrize(("ago", "detail"), [
+    (-timedelta(hours=1), "the entry's time is in the future"),
+    (timedelta(days=31), "the entry was logged more than 30 days ago"),
+])
+def test_a_logged_time_out_of_range_is_named_in_the_error(api: Api, ago: timedelta,
+                                                          detail: str) -> None:
+    resp = api.client.post("/api/entries", headers=AUTH,
+                           json={**FIELD_ENTRY, "logged_at": logged(ago).isoformat()})
+
+    assert resp.json() == {"detail": detail}
+
+
+@pytest.mark.parametrize("ago", [timedelta(days=29), -timedelta(minutes=1)])
+def test_a_logged_time_inside_the_window_and_the_clock_tolerance_is_accepted(
+        api: Api, ago: timedelta) -> None:
+    resp = api.client.post("/api/entries", headers=AUTH,
+                           json={**FIELD_ENTRY, "logged_at": logged(ago).isoformat()})
+
+    assert resp.status_code == 200
+
+
+def test_a_phone_entry_at_the_text_limits_fits_the_request_size_limit(api: Api) -> None:
+    longest = "\u00e5" * SETTINGS.max_entry_chars
+
+    resp = api.client.post("/api/entries", headers=AUTH,
+                           json={**FIELD_ENTRY, "text": longest, "earlier": [longest, longest]})
+
+    assert resp.status_code == 200
+
+
+def test_a_full_field_log_refuses_a_new_phone_entry_before_any_model_runs(api: Api) -> None:
+    api.store.full = True
+
+    resp = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY)
+
+    assert resp.status_code == 507
+    assert api.llm.calls == 0
+    assert api.store.inserted == [] and api.retriever.added == []
+
+
+def test_a_resent_phone_entry_is_answered_even_when_the_field_log_is_full(api: Api) -> None:
+    first = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY).json()
+    api.store.full = True
+
+    again = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY)
+
+    assert again.status_code == 200
+    assert again.json()["entry"] == first["entry"]
+    assert len(api.store.inserted) == 1
+
+
+def test_a_phone_entry_is_kept_for_later_when_a_model_server_is_down() -> None:
+    api = Api(FakeLlm(ModelUnavailable("activity")))
+
+    resp = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY)
+
+    assert resp.status_code == 503
+    assert api.store.inserted == [] and api.retriever.added == []
