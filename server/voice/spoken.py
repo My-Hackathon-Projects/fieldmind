@@ -92,14 +92,19 @@ def _decimal(match: re.Match[str]) -> str:
     return f"{whole} point {' '.join(ONES[int(digit)] for digit in digits)}"
 
 
+def expansion(term: GlossaryTerm) -> str:
+    """The short form at the start of a definition, such as "run in hole" for RIH."""
+    head = DEFINITION_END.split(term.definition, maxsplit=1)[0]
+    return " ".join(PARENTHESES.sub("", head).split())
+
+
 def _said(name: str, glossary: tuple[GlossaryTerm, ...]) -> str:
     for term in glossary:
         if name not in (term.term, *term.aliases):
             continue
         if name != term.term and " " in term.term:
             return term.term
-        head = DEFINITION_END.split(term.definition, maxsplit=1)[0]
-        return " ".join(PARENTHESES.sub("", head).split())
+        return expansion(term)
     raise ValueError(f"{name!r} is spoken in full but is not a term or alias in {GLOSSARY_FILE}")
 
 

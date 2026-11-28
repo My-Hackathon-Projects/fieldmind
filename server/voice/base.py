@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
+from faster_whisper import decode_audio
 from numpy.typing import NDArray
 
 AUDIO_SUFFIXES = frozenset({".webm", ".mp4", ".wav"})
@@ -14,10 +15,18 @@ WAV_MEDIA_TYPE = "audio/wav"
 LANGUAGE = "en"
 MONO = 1
 PCM = np.dtype("<i2")
+SAMPLE_RATE = 16000
 
 
 class VoiceError(RuntimeError):
     """A speech backend failed. The message never contains a secret."""
+
+
+class UnusableRecording(VoiceError):
+    """The recording holds nothing to transcribe; the user should record again.
+
+    The message is meant for the user and never contains a path.
+    """
 
 
 @dataclass(frozen=True)
@@ -38,6 +47,15 @@ class TextToSpeech(Protocol):
 def check_suffix(suffix: str) -> None:
     if suffix not in AUDIO_SUFFIXES:
         raise VoiceError(f"unsupported audio {suffix!r}, expected one of {sorted(AUDIO_SUFFIXES)}")
+
+
+def decode(audio: bytes, suffix: str) -> NDArray[np.float32]:
+    """The recording as mono float samples at SAMPLE_RATE."""
+    try:
+        return decode_audio(io.BytesIO(audio), sampling_rate=SAMPLE_RATE)
+    except (OSError, ValueError) as err:
+        raise UnusableRecording(
+            f"could not decode {len(audio)} bytes of {suffix} audio: {err}") from err
 
 
 def wav_bytes(samples: NDArray[np.float32], sample_rate: int) -> bytes:

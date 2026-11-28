@@ -10,21 +10,32 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Protocol
 
+import numpy as np
 import ptts
 from faster_whisper import WhisperModel
+from numpy.typing import NDArray
 
 from server.prompts import GLOSSARY_FILE, read_glossary
 from server.settings import ROOT
 from server.timing import elapsed_ms
-from server.voice.base import LANGUAGE, Transcript, VoiceError, check_suffix, wav_bytes
-from server.voice.spoken import spoken
+from server.voice.base import (
+    LANGUAGE,
+    Transcript,
+    UnusableRecording,
+    VoiceError,
+    check_suffix,
+    decode,
+    wav_bytes,
+)
+from server.voice.spoken import expansion, spoken
 
 log = logging.getLogger(__name__)
 
 VOICE_CATALOG = ROOT / "models" / "hf" / "phonon-voices" / "voices.jsonl"
 WHISPER_DEVICE = "cpu"
-# Whisper keeps only the last 223 prompt tokens; twelve terms with their expansions are about 95.
+# Whisper keeps only the last 223 prompt tokens; twelve terms with their expansions are 92.
 PROMPT_TERMS = 12
+NO_SPEECH = "no speech was heard in the recording; record again closer to the microphone"
 PHONON_QUANT = "q8_0"
 PHONON_COMMAND = "ptts"
 
@@ -35,13 +46,13 @@ class Segment(Protocol):
 
 
 class Whisper(Protocol):
-    def transcribe(self, audio: str, *, language: str,
-                   initial_prompt: str) -> tuple[Iterable[Segment], object]: ...
+    def transcribe(self, audio: NDArray[np.float32], *, language: str, initial_prompt: str,
+                   vad_filter: bool) -> tuple[Iterable[Segment], object]: ...
 
 
 def hotword_prompt() -> str:
     terms = read_glossary(GLOSSARY_FILE)[:PROMPT_TERMS]
-    hints = ", ".join(f"{t.term} ({t.definition.split(':')[0]})" for t in terms)
+    hints = ", ".join(f"{t.term} ({expansion(t)})" for t in terms)
     return f"Drilling report: {hints}."
 
 
@@ -68,18 +79,20 @@ class WhisperSTT:
 
     def transcribe(self, audio: bytes, suffix: str) -> Transcript:
         check_suffix(suffix)
+        samples = decode(audio, suffix)
         model = self._whisper()
         start = time.perf_counter()
-        with tempfile.NamedTemporaryFile(suffix=suffix) as file:
-            file.write(audio)
-            file.flush()
-            try:
-                segments, _ = model.transcribe(file.name, language=LANGUAGE,
-                                               initial_prompt=self._prompt)
-                text = " ".join(segment.text.strip() for segment in segments).strip()
-            except (OSError, ValueError, RuntimeError) as err:
-                raise VoiceError(
-                    f"could not transcribe {len(audio)} bytes of {suffix} audio: {err}") from err
+        try:
+            # Voice detection drops silence and noise, which Whisper otherwise fills with words
+            # from the prompt ("POOH, POOH, POOH!" for 2 s of noise).
+            segments, _ = model.transcribe(samples, language=LANGUAGE,
+                                           initial_prompt=self._prompt, vad_filter=True)
+            text = " ".join(segment.text.strip() for segment in segments).strip()
+        except (OSError, ValueError, RuntimeError) as err:
+            raise VoiceError(
+                f"could not transcribe {len(audio)} bytes of {suffix} audio: {err}") from err
+        if not text:
+            raise UnusableRecording(NO_SPEECH)
         return Transcript(text, elapsed_ms(start))
 
 

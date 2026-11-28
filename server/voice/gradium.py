@@ -4,23 +4,23 @@ API reference: https://docs.gradium.ai/api-reference/endpoint/stt-post and
 https://docs.gradium.ai/api-reference/endpoint/tts-post
 """
 
-import io
 import json
 import time
 from collections.abc import Iterator
 from typing import Any
 
 import httpx
-from faster_whisper import decode_audio
 
 from server.timing import elapsed_ms
 from server.voice.base import (
     LANGUAGE,
+    SAMPLE_RATE,
     WAV_MEDIA_TYPE,
     WAV_SUFFIX,
     Transcript,
     VoiceError,
     check_suffix,
+    decode,
     wav_bytes,
 )
 from server.voice.spoken import spoken
@@ -31,8 +31,6 @@ TTS_PATH = "/speech/tts"
 KEY_HEADER = "x-api-key"
 OUTPUT_FORMAT = "wav"
 WAV_MAGIC = b"RIFF"
-# The STT endpoint takes WAV, raw PCM or Ogg Opus, so phone WebM and MP4 recordings are decoded.
-DECODE_SAMPLE_RATE = 16000
 AUTH_FAILURES = frozenset({httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN})
 ERROR_BODY_CHARS = 200
 REDACTED = "[redacted]"
@@ -79,14 +77,10 @@ class GradiumClient:
 
     @staticmethod
     def _wav(audio: bytes, suffix: str) -> bytes:
+        # The STT endpoint takes WAV, raw PCM or Ogg Opus, so phone WebM and MP4 are decoded.
         if suffix == WAV_SUFFIX:
             return audio
-        try:
-            samples = decode_audio(io.BytesIO(audio), sampling_rate=DECODE_SAMPLE_RATE)
-        except (OSError, ValueError) as err:
-            raise VoiceError(
-                f"could not decode {len(audio)} bytes of {suffix} audio: {err}") from err
-        return wav_bytes(samples, DECODE_SAMPLE_RATE)
+        return wav_bytes(decode(audio, suffix), SAMPLE_RATE)
 
     def _send(self, operation: str, request: httpx.Request) -> httpx.Response:
         try:

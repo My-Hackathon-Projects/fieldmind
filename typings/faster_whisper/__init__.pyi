@@ -19,6 +19,7 @@ class WhisperModel:
         language: str | None = ...,
         *,
         initial_prompt: str | None = ...,
+        vad_filter: bool = ...,
     ) -> tuple[Iterable[Segment], TranscriptionInfo]: ...
 
 def decode_audio(input_file: str | BinaryIO, sampling_rate: int = ...) -> NDArray[np.float32]: ...

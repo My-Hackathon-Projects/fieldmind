@@ -2,14 +2,17 @@ import os
 import re
 import shutil
 import stat
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
+import numpy as np
 import ptts
 import pytest
+from numpy.typing import NDArray
 
 from server.settings import load_settings
-from server.voice.base import Transcript, VoiceError
+from server.voice.base import SAMPLE_RATE, Transcript, UnusableRecording, VoiceError, wav_bytes
 from server.voice.local import VOICE_CATALOG, PhononTTS, WhisperSTT, hotword_prompt
 
 SENTENCE = "Pulled out of hole to the casing shoe and circulated bottoms up."
@@ -21,51 +24,68 @@ class Segment:
         self.text = text
 
 
-class FakeWhisper:
-    def __init__(self, error: Exception | None = None) -> None:
-        self.error = error
-        self.paths: list[Path] = []
-        self.prompts: list[str] = []
+HEARD = [Segment(" Pulled out of hole"), Segment(" to the shoe. ")]
 
-    def transcribe(self, audio: str, *, language: str,
-                   initial_prompt: str) -> tuple[Iterable[Segment], object]:
-        path = Path(audio)
-        assert path.exists()
-        self.paths.append(path)
-        self.prompts.append(initial_prompt)
+
+class FakeWhisper:
+    def __init__(self, error: Exception | None = None,
+                 segments: list[Segment] | None = None) -> None:
+        self.error = error
+        self.segments = HEARD if segments is None else segments
+        self.calls: list[tuple[int, str, bool]] = []
+
+    def transcribe(self, audio: NDArray[np.float32], *, language: str, initial_prompt: str,
+                   vad_filter: bool) -> tuple[Iterable[Segment], object]:
+        self.calls.append((audio.size, initial_prompt, vad_filter))
         if self.error is not None:
             raise self.error
-        return [Segment(" Pulled out of hole"), Segment(" to the shoe. ")], None
+        return self.segments, None
+
+
+def recording(seconds: float = 1.0) -> bytes:
+    return wav_bytes(np.zeros(int(seconds * SAMPLE_RATE), np.float32), SAMPLE_RATE)
 
 
 def test_the_prompt_expands_drilling_abbreviations() -> None:
     prompt = hotword_prompt()
     assert "POOH (pull out of hole)" in prompt
-    assert "RIH" in prompt
+    assert "RIH (run in hole)" in prompt
 
 
-def test_transcription_joins_segments_and_removes_the_temporary_file() -> None:
+def test_transcription_joins_segments_of_the_decoded_recording_with_voice_detection() -> None:
     model = FakeWhisper()
     stt = WhisperSTT(lambda: model, "Drilling report: POOH.")
 
-    transcript = stt.transcribe(b"audio", ".webm")
+    transcript = stt.transcribe(recording(), ".wav")
 
     assert transcript.text == "Pulled out of hole to the shoe."
     assert transcript.ms >= 0
-    assert model.prompts == ["Drilling report: POOH."]
-    assert model.paths[0].suffix == ".webm"
-    assert not model.paths[0].exists()
+    assert model.calls == [(SAMPLE_RATE, "Drilling report: POOH.", True)]
 
 
-def test_the_temporary_file_is_removed_when_transcription_raises() -> None:
-    model = FakeWhisper(RuntimeError("decoder failed"))
-    stt = WhisperSTT(lambda: model, "prompt")
+def test_a_recording_without_speech_is_rejected_for_the_user() -> None:
+    stt = WhisperSTT(lambda: FakeWhisper(segments=[]), "prompt")
+    with pytest.raises(UnusableRecording, match="no speech was heard"):
+        stt.transcribe(recording(), ".wav")
 
+
+def test_audio_that_cannot_be_decoded_is_rejected_before_the_model_loads() -> None:
+    loads: list[FakeWhisper] = []
+
+    def load() -> FakeWhisper:
+        loads.append(FakeWhisper())
+        return loads[-1]
+
+    with pytest.raises(UnusableRecording, match="could not decode 4 bytes of .webm") as raised:
+        WhisperSTT(load, "prompt").transcribe(b"junk", ".webm")
+    assert tempfile.gettempdir() not in str(raised.value)
+    assert loads == []
+
+
+def test_a_transcription_failure_is_a_voice_error() -> None:
+    stt = WhisperSTT(lambda: FakeWhisper(RuntimeError("decoder failed")), "prompt")
     with pytest.raises(VoiceError, match="decoder failed"):
-        stt.transcribe(b"audio", ".mp4")
-
-    assert len(model.paths) == 1
-    assert not model.paths[0].exists()
+        stt.transcribe(recording(), ".wav")
 
 
 def test_the_model_loads_once() -> None:
@@ -76,8 +96,8 @@ def test_the_model_loads_once() -> None:
         return loads[-1]
 
     stt = WhisperSTT(load, "prompt")
-    stt.transcribe(b"a", ".wav")
-    stt.transcribe(b"b", ".wav")
+    stt.transcribe(recording(), ".wav")
+    stt.transcribe(recording(), ".wav")
     assert len(loads) == 1
 
 
@@ -85,7 +105,7 @@ def test_an_unknown_audio_suffix_is_rejected_before_the_model_runs() -> None:
     model = FakeWhisper()
     with pytest.raises(VoiceError, match="unsupported audio"):
         WhisperSTT(lambda: model, "prompt").transcribe(b"a", "/../escape")
-    assert model.paths == []
+    assert model.calls == []
 
 
 def broken_phonon(*args: object, **kwargs: object) -> None:
@@ -132,7 +152,7 @@ def test_a_whisper_model_that_cannot_load_is_a_voice_error() -> None:
 
     stt = WhisperSTT(missing, "prompt")
     with pytest.raises(VoiceError, match="speech-to-text model could not load.*offline cache"):
-        stt.transcribe(b"RIFF", ".wav")
+        stt.transcribe(recording(), ".wav")
 
 
 def test_a_phonon_synthesis_failure_is_a_voice_error(monkeypatch: pytest.MonkeyPatch) -> None:
