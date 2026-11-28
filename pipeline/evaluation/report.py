@@ -23,11 +23,29 @@ from pipeline.data.distil_export import read_rows
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.data.split import TRAIN
 from pipeline.evaluation import report_tables
+from pipeline.evaluation.ablation import ablation_rows
 from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
 from pipeline.evaluation.calibration import expected_calibration_error, reliability
+from pipeline.evaluation.contestants import contestant_rows
+from pipeline.evaluation.data_summary import data_summary
 from pipeline.evaluation.events import event_report
+from pipeline.evaluation.hidden_problems import flagged_ok
+from pipeline.evaluation.hidden_problems import sample as hidden_sample
+from pipeline.evaluation.hidden_problems import summary as hidden_summary
+from pipeline.evaluation.laptop_runs import (
+    laptop_speed,
+    local_file,
+    probability_agreement,
+    quantisation,
+)
 from pipeline.evaluation.local_eval import latency_ms
-from pipeline.evaluation.local_runs import DEFAULT_OUT, QUANTISATIONS, RUNS_FILE
+from pipeline.evaluation.local_runs import (
+    DEFAULT_OUT,
+    ITERATION_2_PREFIX,
+    RUNS_FILE,
+    TEST_WELLS_RUN,
+    local_models,
+)
 from pipeline.evaluation.problem_alerts import (
     THRESHOLDS,
     alert_scores,
@@ -73,9 +91,7 @@ COMPARED = ("base", "glm_v2_r1", "glm_v2_r2", "gpt", "kimi", "claude", "tfidf", 
 # teacher's prompt, so they show how often reading the definitions leads to the same mistake.
 TEACHER_REFERENCES = {"activity": ("tfidf", "realall_q06_laptop", "gpt", "kimi"),
                       "problem": ("tfidf", "gpt", "kimi")}
-QUANTISED = ("f16", "q8_0", *(kind.lower() for kind in QUANTISATIONS))
-ITERATION_2_PREFIX = "it2-"
-MIB = 1 << 20
+HIDDEN_PROBLEMS = ROOT / "results" / "hidden-problems.json"
 DECIMALS = 4
 P_VALUE_DIGITS = 3
 TARGET = {"activity": "label", "problem": "problem"}
@@ -85,20 +101,14 @@ PHONE_LATENCY = ("not measured: needs the phone; the last device timing (489 ms 
                  "check) predates the change to one request per label")
 
 
-def local_file(local: Path, name: str) -> Path:
-    return local / f"{name}.jsonl"
-
-
 def inputs(local: Path) -> list[Path]:
     stored = [m.path for task in TASKS for m in methods(task)]
-    runs = [local_file(local, f"{task}-{variant}") for task in TASKS
-            for variant in ("base", *QUANTISED)]
-    runs += [local_file(local, f"activity-{ITERATION_2_PREFIX}{v}") for v in QUANTISED]
+    runs = [local_file(local, spec.name) for spec in local_models(local)]
     probabilities = [local / name for name in PROBABILITY_FILES]
     reference = [VERIFICATION_PROBABILITIES / name for name in PROBABILITY_FILES]
     data = [ACTIVITIES, LABELS_FILE, *(ROOT / "distil" / t / "test.jsonl" for t in TASKS)]
-    return [*data, *stored, *runs, local / RUNS_FILE, *probabilities, *reference,
-            SAFETY_TERMS_FILE, THRESHOLD_FILE]
+    return [*data, *stored, *runs, local_file(local, TEST_WELLS_RUN), local / RUNS_FILE,
+            *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS]
 
 
 def baselines(entries: pd.DataFrame, test: pd.DataFrame, task: str) -> dict[str, list[str]]:
@@ -128,58 +138,16 @@ def scored_set(task: str, test: pd.DataFrame, positions: Sequence[int],
         predictions[key] = [labels[i] for i in positions]
     names |= {"tfidf": "TF-IDF + logistic regression", "majority": "Majority class",
               "keyword": "Keyword rules (entry only)"}
-    for variant in ("base", *QUANTISED):
-        run = read_predictions(local_file(local, f"{task}-{variant}"))
-        predictions[f"rerun_{variant}"] = run.predictions
-        names[f"rerun_{variant}"] = f"our laptop run, {variant}"
-    if task == "activity":
-        for variant in QUANTISED:
-            key = f"rerun_{ITERATION_2_PREFIX}{variant}"
-            predictions[key] = read_predictions(
-                local_file(local, f"activity-{ITERATION_2_PREFIX}{variant}")).predictions
-            names[key] = f"our laptop run, iteration 2, {variant}"
+    for spec in local_models(local):
+        if spec.task == task:
+            run = read_predictions(local_file(local, spec.name))
+            if run.gold != gold:
+                raise ValueError(f"our run {spec.name} has other gold labels than the scored rows")
+            predictions[f"rerun_{spec.variant}"] = run.predictions
+            names[f"rerun_{spec.variant}"] = f"our laptop run, {spec.variant} ({spec.model.name})"
     labels = (json.loads(LABELS_FILE.read_text())["labels"] if task == "activity"
               else [PROBLEM, OK])
     return ScoredSet(task, labels, gold, predictions), names
-
-
-def quantisation(scored: ScoredSet, prefix: str, metric: str, local: Path,
-                 runs: dict[str, Any], reference: str) -> dict[str, Any]:
-    """Each quantisation of one model on the scored rows, against its own F16 file."""
-    f16 = f"rerun_{prefix}f16"
-    result: dict[str, Any] = {"metric": metric}
-    details = {}
-    for variant in QUANTISED:
-        key = f"rerun_{prefix}{variant}"
-        result[variant] = scored.metrics(key)[metric]
-        name = f"{scored.task}-{prefix}{variant}"
-        details[variant] = {
-            "accuracy": scored.metrics(key)["accuracy"],
-            "agreement_with_f16": agreement(scored.predictions[key], scored.predictions[f16]),
-            f"agreement_with_{reference}": agreement(scored.predictions[key],
-                                                     scored.predictions[reference]),
-            "mcnemar_against_f16": asdict(mcnemar(scored.correct(key), scored.correct(f16))),
-            "file_mib": runs[name]["model_bytes"] / MIB,
-            "file": relative(Path(runs[name]["model"])),
-            "sha256": runs[name]["model_sha256"],
-            "latency_ms": latency_ms(read_predictions(local_file(local, name)).latencies_ms or []),
-        }
-    result["details"] = details
-    return result
-
-
-def probability_agreement(ours: Path, theirs: Path, threshold: float) -> dict[str, Any]:
-    a = [json.loads(line) for line in ours.read_text().splitlines()]
-    b = [json.loads(line) for line in theirs.read_text().splitlines()]
-    if len(a) != len(b):
-        raise ValueError(f"{ours} has {len(a)} rows, {theirs} has {len(b)}")
-    return {"rows": len(a),
-            "labels_equal": sum(x["label"] == y["label"] for x, y in zip(a, b, strict=True)),
-            "largest_probability_difference": max(abs(x["p_problem"] - y["p_problem"])
-                                                  for x, y in zip(a, b, strict=True)),
-            "other_side_of_threshold": sum((x["p_problem"] >= threshold)
-                                           != (y["p_problem"] >= threshold)
-                                           for x, y in zip(a, b, strict=True))}
 
 
 def calibration(entries: pd.DataFrame, test_frame: pd.DataFrame, local: Path,
@@ -207,6 +175,21 @@ def calibration(entries: pd.DataFrame, test_frame: pd.DataFrame, local: Path,
             "threshold_reproduced": choose_threshold(table) == threshold}
 
 
+def held_out_sets(test: pd.DataFrame, computed: dict[str, dict[str, list[str]]],
+                   local: Path) -> dict[str, ScoredSet]:
+    """Every test-well entry, for the methods that have a prediction for each of them."""
+    activity = read_predictions(local_file(local, TEST_WELLS_RUN))
+    if activity.gold != list(test["label"]):
+        raise ValueError(f"{TEST_WELLS_RUN}.jsonl does not follow the test-well entries")
+    problem = [json.loads(line)["label"] for line in
+               (local / PROBABILITY_FILES[0]).read_text().splitlines()]
+    labels = json.loads(LABELS_FILE.read_text())["labels"]
+    return {"activity": ScoredSet("activity", labels, list(test["label"]),
+                                  {**computed["activity"], STUDENT: activity.predictions}),
+            "problem": ScoredSet("problem", [PROBLEM, OK], list(test["problem"]),
+                                 {**computed["problem"], STUDENT: problem})}
+
+
 def rounded(value: Any, key: str = "") -> Any:
     """Floats to DECIMALS places; p-values to P_VALUE_DIGITS significant digits."""
     if isinstance(value, dict):
@@ -231,16 +214,18 @@ def evaluate(local: Path) -> dict[str, Any]:
     result: dict[str, Any] = {
         "generated_by": "python -m pipeline.evaluation.report",
         "rows": {"scored": len(positions), "test_entries": len(test)},
+        "data": data_summary(entries, test, positions),
         "bootstrap": {"resamples": RESAMPLES, "seed": SEED, "percentiles": CI_PERCENTILES},
         "lift": {}, "parity": {}, "quantisation": {}, "teacher_errors": {}, "latency_ms": {},
         "phone_latency": PHONE_LATENCY, "methods": {}, "teacher_mean": {}, "comparisons": {},
         "parity_details": {}, "teacher_runs_agreement": {}, "reproducibility": {},
     }
-    computed_all = {}
+    computed_all, sets = {}, {}
     for task in TASKS:
         computed = baselines(entries, test, task)
         computed_all[task] = computed
         scored, names = scored_set(task, test, positions, computed, local)
+        sets[task] = scored
         result["lift"][task] = lift(scored, BASE, STUDENT, TEACHER_RUNS)
         metric = result["lift"][task]["metric"]
         result["parity"][task] = agreement(scored.predictions[STUDENT],
@@ -289,6 +274,11 @@ def evaluate(local: Path) -> dict[str, Any]:
     result["reproducibility"]["event_probabilities"] = {
         name: probability_agreement(local / name, VERIFICATION_PROBABILITIES / name, threshold)
         for name in PROBABILITY_FILES}
+    speed = laptop_speed(local, runs)
+    result["contestants"] = contestant_rows(sets, held_out_sets(test, computed_all, local), speed)
+    result["ablation"] = ablation_rows(sets, speed)
+    result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS.read_text()),
+                                               hidden_sample(flagged_ok(frame, threshold)))
     result["inputs"] = {relative(path): sha256(path) for path in inputs(local)}
     return {key: rounded(value, key) for key, value in result.items()}
 

@@ -113,6 +113,47 @@ def reliability_table(calibration: dict[str, Any]) -> str:
                    "Observed problem rate"], rows)
 
 
+def _num(value: float | None, digits: int = 3) -> str:
+    return "n/a" if value is None else f"{value:.{digits}f}"
+
+
+def _speed(laptop: dict[str, Any] | None, task: str) -> str:
+    run = (laptop or {}).get(task)
+    return "n/a" if run is None else (f"{run['median_ms']:.0f} / {run['p95_ms']:.0f} ms, "
+                                      f"{run['file_mib']:.0f} MiB")
+
+
+def contestants_table(rows: list[dict[str, Any]]) -> str:
+    def get(scores: dict[str, float] | None, key: str) -> float | None:
+        return None if scores is None else scores[key]
+
+    return _table(["Contestant", "Activity accuracy", "Activity macro-F1", "Problem F1",
+                   "Precision", "Recall", "Activity laptop median / p95, file",
+                   "Problem laptop median / p95, file", "Cost per 1,000 entries", "Offline"],
+                  [[r["name"], _num(get(r["activity"], "accuracy")),
+                    _num(get(r["activity"], "macro_f1")), _num(get(r["problem"], "f1")),
+                    _num(get(r["problem"], "precision")), _num(get(r["problem"], "recall")),
+                    _speed(r["laptop"], "activity"), _speed(r["laptop"], "problem"),
+                    "$0 marginal" if r["offline"] else (
+                        "n/a" if r["cost_per_1000_entries"] is None
+                        else f"${r['cost_per_1000_entries']:.2f}"),
+                    "yes" if r["offline"] else "no"] for r in rows])
+
+
+def ablation_table(rows: list[dict[str, Any]]) -> str:
+    def cell(part: dict[str, Any] | None, metric: str) -> str:
+        return "n/a" if part is None else f"{part[metric]:.3f} ({part['student']})"
+
+    return _table(["Group", "Variant", "Activity accuracy", "Activity macro-F1", "Problem F1",
+                   "Problem MCC", "Activity laptop", "Problem laptop"],
+                  [[r["group"], r["variant"], cell(r["activity"], "accuracy"),
+                    cell(r["activity"], "macro_f1"), cell(r["problem"], "f1"),
+                    cell(r["problem"], "mcc"),
+                    _speed({"activity": (r["activity"] or {}).get("laptop")}, "activity"),
+                    _speed({"problem": (r["problem"] or {}).get("laptop")}, "problem")]
+                   for r in rows])
+
+
 def render(result: dict[str, Any]) -> str:
     parts = [f"Scored rows: {result['rows']['scored']}; test-well entries: "
              f"{result['rows']['test_entries']}.", "## Lift over the base model",
@@ -143,6 +184,12 @@ def render(result: dict[str, Any]) -> str:
               f"Threshold chosen again on the validation wells: "
               f"{result['calibration']['chosen_threshold']} (shipped "
               f"{result['calibration']['shipped_threshold']})"]
+    parts += ["## Contestants (same 400 rows)", contestants_table(result["contestants"]),
+              "## Ablation", ablation_table(result["ablation"])]
+    hidden = result["hidden_problems"]
+    parts += ["## Hidden-problem check", f"{hidden['sample']} of {hidden['population']} crew-ok "
+              f"entries flagged by the shipped detector (seed {hidden['seed']}): "
+              f"{hidden['counts']}; judged by {hidden['judge']}"]
     parts += ["## Reproducibility", "```json",
               json.dumps(result["reproducibility"], indent=1), "```"]
     return "\n\n".join(parts)

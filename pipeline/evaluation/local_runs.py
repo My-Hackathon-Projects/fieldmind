@@ -6,8 +6,9 @@ Run (needs models/, llama-server and llama-quantize; pick a free port of your ow
 Writes to --out: <task>-<variant>.jsonl (gold, prediction and milliseconds per row, one request at
 a time after one warm-up request, as a crew member sends them), runs.json (model file, sha256 and
 the load average before and after each run), gguf/ (Q6_K, Q5_K_M and Q4_K_M quantisations of the
-shipped F16 files, made with llama-quantize) and {test,validation}-probabilities.jsonl
-(pipeline.evaluation.problem_alerts predict).
+shipped F16 files, made with llama-quantize), activity-q8_0-test-wells.jsonl (the shipped
+activity model on every test-well entry, four requests at a time) and
+{test,validation}-probabilities.jsonl (pipeline.evaluation.problem_alerts predict).
 """
 
 import argparse
@@ -18,6 +19,8 @@ import secrets
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
+
+import pandas as pd
 
 from pipeline.config import ROOT, TASKS
 from pipeline.data.distil_export import Row, read_rows
@@ -30,6 +33,14 @@ from pipeline.inference.llama_server import running_server
 MODELS = ROOT / "models"
 DEFAULT_OUT = ROOT / "logs" / "evaluation"
 BASE_MODEL = MODELS / "Qwen3-0.6B-Q8_0.gguf"
+# General local models with no training, on the same prompt and grammar: the alternative to
+# fine-tuning that a team could run offline today.
+UNTUNED = {"gemma4b": MODELS / "gemma-3-4b-it-Q4_K_M.gguf",
+           "gemma1b": MODELS / "gemma-3-1b-it-Q8_0.gguf"}
+# The iteration-1 problem student (Qwen3.5-0.8B, real rows capped per label), the only local
+# file of a student larger than 0.6B: its size and speed stand for that student size.
+LARGER_STUDENT = ("problem", "it1q08-q8_0", MODELS / "fm-problem-it1-q08-q8_0.gguf")
+TEST_WELLS_RUN = "activity-q8_0-test-wells"
 QUANTISATIONS = ("Q6_K", "Q5_K_M", "Q4_K_M")
 # The iteration-2 activity model (slm 667f08e2, all real rows): its K-quant files in models/ are
 # byte-identical to llama-quantize of fm-activity-realall-f16.gguf, not of the shipped model.
@@ -74,6 +85,8 @@ def local_models(out: Path) -> list[LocalModel]:
                    LocalModel(task, "q8_0", MODELS / f"fm-{task}-q8_0.gguf")]
         models += [LocalModel(task, kind.lower(), quantised_file(out, task, kind))
                    for kind in QUANTISATIONS]
+        models += [LocalModel(task, name, path) for name, path in UNTUNED.items()]
+    models.append(LocalModel(*LARGER_STUDENT))
     iteration_2 = {"f16": MODELS / "fm-activity-realall-f16.gguf",
                    "q8_0": MODELS / "fm-activity-realall-q8_0.gguf"}
     iteration_2 |= {kind.lower(): MODELS / f"fm-activity-{kind.lower()}.gguf"
@@ -115,6 +128,21 @@ def score_model(spec: LocalModel, port: int, out: Path) -> RunRecord:
                      load_average_after=after)
 
 
+def score_test_wells(port: int, out: Path) -> None:
+    """The shipped activity model on every test-well entry, in test order (throughput run)."""
+    system, labels, _ = task_inputs("activity")
+    entries = problem_alerts.held_out_entries(pd.read_parquet(ROOT / "data" / "activities.parquet"))
+    rows = [Row(user=text, answer=label) for text, label in zip(entries["input"], entries["label"],
+                                                                strict=True)]
+    key = secrets.token_urlsafe(24)
+    with running_server(MODELS / "fm-activity-q8_0.gguf", port, key,
+                        out / f"{TEST_WELLS_RUN}.log") as url:
+        predictions = asyncio.run(run(rows, url, system, labels, key))
+    (out / f"{TEST_WELLS_RUN}.jsonl").write_text("".join(
+        json.dumps({"gold": r.answer, "prediction": p.label}) + "\n"
+        for r, p in zip(rows, predictions, strict=True)))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -133,6 +161,8 @@ def main() -> None:
         records.append(asdict(record))
         print(f"{record.name}: {record.rows} rows, load {record.load_average_after[0]:.2f}")
     (args.out / RUNS_FILE).write_text(json.dumps(records, indent=1) + "\n")
+    score_test_wells(args.port, args.out)
+    print(f"{TEST_WELLS_RUN}.jsonl written")
     for rows in ("test", "validation"):
         problem_alerts.predict(rows, args.port, args.out / f"{rows}-probabilities.jsonl")
         print(f"{rows}-probabilities.jsonl written")

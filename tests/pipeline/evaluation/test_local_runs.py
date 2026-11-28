@@ -14,7 +14,8 @@ def test_every_local_run_has_its_own_name_and_the_shipped_f16_and_q8_0_are_score
     names = [m.name for m in models]
     assert len(names) == len(set(names))
     assert {"activity-f16", "activity-q8_0", "problem-f16", "problem-q8_0", "activity-base",
-            "problem-base", "problem-q4_k_m", "activity-it2-q4_k_m"} <= set(names)
+            "problem-base", "problem-q4_k_m", "activity-it2-q4_k_m", "activity-gemma4b",
+            "problem-gemma1b", "problem-it1q08-q8_0"} <= set(names)
     by_name = {m.name: m.model for m in models}
     assert by_name["problem-q4_k_m"] == quantised_file(tmp_path, "problem", "Q4_K_M")
     assert by_name["activity-it2-q4_k_m"].name == "fm-activity-q4_k_m.gguf"
