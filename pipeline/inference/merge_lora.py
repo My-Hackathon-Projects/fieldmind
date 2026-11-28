@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import tempfile
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -25,6 +26,7 @@ VISION_LANGUAGE_SUFFIX = "ForConditionalGeneration"
 CHAT_TEMPLATE = "chat_template.jinja"
 TOKENIZER_CONFIG = "tokenizer_config.json"
 BASE_RECORD = "base_model.json"
+OUT_FOLDER_MODE = 0o700
 # Hub commits, so a base cannot change under the adapter after it was trained.
 PINNED_BASES = {
     "Qwen/Qwen3-0.6B": "c1899de289a04d12100db370d81485cdf75e47ca",
@@ -68,8 +70,15 @@ class Base:
 
 def model_folders(model_dir: Path, out_dir: Path,
                   models_dir: Path = MODELS_DIR) -> tuple[Path, Path]:
-    """Both folders resolved, refused when either leads outside models/."""
-    return inside(model_dir, models_dir), inside(out_dir, models_dir)
+    """Both folders resolved, refused when either leads outside models/, when another account
+    could replace them or a folder above them, or when out_dir is a link."""
+    if out_dir.is_symlink():
+        raise PermissionError(f"{out_dir} is a symbolic link; remove it and merge again")
+    resolved_out = inside(out_dir, models_dir)
+    if resolved_out == models_dir.resolve():
+        raise ValueError(f"{out_dir} is the models folder itself, not a folder inside it")
+    owner_only(next(part for part in (resolved_out, *resolved_out.parents) if part.exists()))
+    return owner_only(inside(model_dir, models_dir)), resolved_out
 
 
 def base_model_name(adapter_dir: Path) -> str:
@@ -129,7 +138,18 @@ def readable_by_converter(config: dict[str, Any]) -> dict[str, Any]:
     return converted
 
 
+def install(built: Path, out_dir: Path, staging: Path) -> None:
+    """Move built into out_dir and any old out_dir into staging; a link at out_dir is refused."""
+    if out_dir.is_symlink():
+        raise PermissionError(f"{out_dir} is a symbolic link; remove it and merge again")
+    if out_dir.exists():
+        out_dir.rename(staging / "old")
+    built.rename(out_dir)
+
+
 def merge(model_dir: Path, out_dir: Path, local_models: Path = LOCAL_MODELS) -> Path:
+    """Write the merged model into a fresh private folder next to out_dir, then move it into
+    place, so nothing is written through a link put at out_dir while the merge runs."""
     # Build-only packages (make install-build), imported here so the module loads without them.
     import torch
     from peft import PeftModel
@@ -147,18 +167,25 @@ def merge(model_dir: Path, out_dir: Path, local_models: Path = LOCAL_MODELS) -> 
     loader = AutoModelForImageTextToText if vision else AutoModelForCausalLM
     model = loader.from_pretrained(base.source, dtype=torch.bfloat16, revision=base.revision)
     merged = PeftModel.from_pretrained(model, adapter).merge_and_unload()
-    merged.save_pretrained(out_dir, safe_serialization=True)
-    if (adapter / TOKENIZER_CONFIG).exists():
-        tokenizer = AutoTokenizer.from_pretrained(adapter)
-    else:
-        tokenizer = AutoTokenizer.from_pretrained(base.source, revision=base.revision)
-    tokenizer.save_pretrained(out_dir)
-    saved = out_dir / TOKENIZER_CONFIG
-    config = readable_by_converter(json.loads(saved.read_text()))
-    saved.write_text(json.dumps(config, indent=2, ensure_ascii=False))
-    if (adapter / CHAT_TEMPLATE).exists():
-        shutil.copy(adapter / CHAT_TEMPLATE, out_dir / CHAT_TEMPLATE)
-    (out_dir / BASE_RECORD).write_text(json.dumps(asdict(base), indent=2) + "\n")
+    staging = Path(tempfile.mkdtemp(prefix=".merge-", dir=out_dir.parent))
+    try:
+        built = staging / "new"
+        built.mkdir(mode=OUT_FOLDER_MODE)
+        merged.save_pretrained(built, safe_serialization=True)
+        if (adapter / TOKENIZER_CONFIG).exists():
+            tokenizer = AutoTokenizer.from_pretrained(adapter)
+        else:
+            tokenizer = AutoTokenizer.from_pretrained(base.source, revision=base.revision)
+        tokenizer.save_pretrained(built)
+        saved = built / TOKENIZER_CONFIG
+        config = readable_by_converter(json.loads(saved.read_text()))
+        saved.write_text(json.dumps(config, indent=2, ensure_ascii=False))
+        if (adapter / CHAT_TEMPLATE).exists():
+            shutil.copy(adapter / CHAT_TEMPLATE, built / CHAT_TEMPLATE)
+        (built / BASE_RECORD).write_text(json.dumps(asdict(base), indent=2) + "\n")
+        install(built, out_dir, staging)
+    finally:
+        shutil.rmtree(staging)
     return out_dir
 
 

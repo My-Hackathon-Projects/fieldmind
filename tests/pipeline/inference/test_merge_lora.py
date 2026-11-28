@@ -176,6 +176,65 @@ def test_merge_folders_must_stay_inside_models(tmp_path: Path) -> None:
         model_folders(models / ".." / "elsewhere", models / "out", models)
 
 
+def test_merge_folders_others_can_write_are_refused(tmp_path: Path) -> None:
+    models = tmp_path / "models"
+    (models / "activity" / "model-adapter").mkdir(parents=True)
+    models.chmod(0o777)
+    with pytest.raises(PermissionError, match="writable by other accounts"):
+        model_folders(models / "activity", models / "activity" / "merged", models)
+
+
+def test_a_link_at_the_merge_output_is_refused(tmp_path: Path) -> None:
+    models = tmp_path / "models"
+    (models / "activity" / "elsewhere").mkdir(parents=True)
+    (models / "activity" / "merged").symlink_to(models / "activity" / "elsewhere")
+    with pytest.raises(PermissionError, match="symbolic link"):
+        model_folders(models / "activity", models / "activity" / "merged", models)
+
+
+def adapter_folder(models: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    adapter = models / "activity" / "model-adapter"
+    adapter.mkdir(parents=True)
+    (adapter / "adapter_config.json").write_text(
+        json.dumps({"base_model_name_or_path": "Qwen/Qwen3.5-0.8B"}))
+    for module, fake in Loads("Qwen3_5ForConditionalGeneration").modules().items():
+        monkeypatch.setitem(sys.modules, module, fake)
+    return models / "activity"
+
+
+def test_the_merge_output_replaces_the_old_one_in_a_private_folder(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    models = tmp_path / "models"
+    model_dir = adapter_folder(models, monkeypatch)
+    (model_dir / "merged").mkdir()
+    (model_dir / "merged" / "stale.safetensors").write_text("old")
+    model_dir, out_dir = model_folders(model_dir, model_dir / "merged", models)
+
+    merge(model_dir, out_dir, local_models=tmp_path / "hf")
+
+    assert sorted(p.name for p in out_dir.iterdir()) == ["base_model.json",
+                                                         "tokenizer_config.json"]
+    assert out_dir.stat().st_mode & 0o777 == 0o700
+    assert sorted(p.name for p in model_dir.iterdir()) == ["merged", "model-adapter"]
+
+
+def test_a_merge_output_swapped_for_a_link_after_the_check_is_not_written_through(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    models = tmp_path / "models"
+    model_dir = adapter_folder(models, monkeypatch)
+    (model_dir / "merged").mkdir()
+    model_dir, out_dir = model_folders(model_dir, model_dir / "merged", models)
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    out_dir.rmdir()
+    out_dir.symlink_to(victim)
+
+    with pytest.raises(PermissionError, match="symbolic link"):
+        merge(model_dir, out_dir, local_models=tmp_path / "hf")
+
+    assert list(victim.iterdir()) == []
+    assert sorted(p.name for p in model_dir.iterdir()) == ["merged", "model-adapter"]
+
 
 def test_local_digests_pinned_at_another_commit_are_refused(tmp_path: Path) -> None:
     record = tmp_path / "local_bases.json"
