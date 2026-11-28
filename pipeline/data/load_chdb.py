@@ -1,0 +1,57 @@
+"""Load data/activities.parquet into the chDB store the server reads, rebuilt from scratch.
+
+Run: python -m pipeline.data.load_chdb   (or: make db)
+Needs data/activities.parquet (make data). Writes settings.chdb_path and prints rows per split.
+"""
+
+from pathlib import Path
+
+from chdb.session import Session
+
+from server.settings import settings
+from server.store import DATABASE, ID_SEPARATOR, SCHEMA, TABLE, query_rows
+
+ACTIVITIES_FILE = "activities.parquet"
+PROBLEM = "problem"
+DROP_DATABASE = f"DROP DATABASE IF EXISTS {DATABASE}"
+CREATE_DATABASE = f"CREATE DATABASE {DATABASE}"
+# _row_number is the row's position in the parquet file, which lists each report in time order.
+LOAD = f"""
+INSERT INTO {TABLE}
+SELECT
+    concat(doc, {{separator:String}},
+           toString(row_number() OVER (PARTITION BY doc ORDER BY _row_number))) AS id,
+    doc, wellbore, toDate(date) AS date,
+    parseDateTimeBestEffort(t_start, 'UTC') AS t_start,
+    parseDateTimeBestEffort(t_end, 'UTC') AS t_end,
+    comment, md_m, hours, label, problem = {{problem:String}} AS problem, split
+FROM file({{parquet:String}}, Parquet)
+"""
+SPLIT_COUNTS = f"SELECT split, count() AS rows FROM {TABLE} GROUP BY split ORDER BY split"
+
+
+def load(parquet: Path, chdb_path: Path) -> dict[str, int]:
+    if not parquet.exists():
+        raise FileNotFoundError(f"{parquet} not found; run make data first")
+    session = Session(str(chdb_path))
+    try:
+        session.query(DROP_DATABASE)
+        session.query(CREATE_DATABASE)
+        session.query(SCHEMA)
+        session.query(LOAD, params={"parquet": str(parquet.resolve()), "problem": PROBLEM,
+                                    "separator": ID_SEPARATOR})
+        rows = query_rows(session, SPLIT_COUNTS)
+    finally:
+        session.close()
+    return {row["split"]: int(row["rows"]) for row in rows}
+
+
+def main() -> None:
+    counts = load(settings.data_dir / ACTIVITIES_FILE, settings.chdb_path)
+    for split, rows in counts.items():
+        print(f"{split}: {rows} rows")
+    print(f"loaded {sum(counts.values())} rows into {TABLE} at {settings.chdb_path}")
+
+
+if __name__ == "__main__":
+    main()

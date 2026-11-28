@@ -11,7 +11,7 @@ RETRY_WAIT_S ?= 10
 DOWNLOAD_ATTEMPTS ?= 3
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data baselines glossary gguf run lint typecheck test scan
+.PHONY: install install-build lock raw-data data db baselines glossary gguf run lint typecheck test scan
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -29,6 +29,9 @@ raw-data:
 
 data:
 	$(PY) -m pipeline.data.prepare
+
+db:
+	$(PY) -m pipeline.data.load_chdb
 
 baselines:
 	$(PY) -m pipeline.evaluation.baseline_report
