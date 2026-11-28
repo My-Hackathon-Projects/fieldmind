@@ -11,8 +11,8 @@ change with any prompt change: re-run each question on the final build before go
 1. **Restart the server on current `main`.** A server started before the fixes has no safety terms,
    so the overpull entry gets no badge. Stop `make serve`, update `main`, start it again.
 2. **Fix the token and the address.** Put `FM_TOKEN` and `FM_HOST_IP` in `.env` (see the README).
-   Without a fixed token, every restart unpairs the phone. With `FM_HOST_IP` set, the server binds
-   only to the router address.
+   Without a fixed token, every restart unpairs the phone. Without `FM_HOST_IP`, the server listens
+   on 127.0.0.1 only and the phone cannot connect.
 3. **Network.** Laptop and phone on the team's travel router, nothing in its WAN port. The laptop
    keeps the fixed IP that is in the certificate. `ping -c 2 1.1.1.1` must fail.
 4. **Pair.** Scan the QR code in the terminal with the phone camera; Safari opens with no

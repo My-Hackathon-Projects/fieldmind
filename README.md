@@ -154,7 +154,9 @@ make gguf TASK=problem SLM=2142df14-dfe8-44c9-baca-3550ce79518b
 Without them, `make serve` stops and names each missing file.
 
 Then put a fixed pairing token and the laptop's router address in `.env`, so a restart does not
-unpair the phone and the server binds only to that address. Make the token with
+unpair the phone and the server listens on that address. Without `FM_HOST_IP` (or
+`make serve HOST=<address>`) it listens on 127.0.0.1 only and no phone can reach it. Make the
+token with
 `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
 ```bash
@@ -167,7 +169,8 @@ make serve
 ```
 
 `make serve` starts the three model servers, waits until they are ready and serves the app over
-HTTPS. It prints a pairing address and a QR code: scan it with the phone on the same network.
+HTTPS. In a terminal it prints a pairing address and a QR code (never to a log file): scan it
+with the phone on the same network.
 Ctrl+C stops everything.
 
 ## Data
