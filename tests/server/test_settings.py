@@ -53,3 +53,23 @@ def test_a_non_numeric_port_names_the_variable() -> None:
 def test_a_cloud_timeout_that_is_not_a_positive_number_names_the_variable(value: str) -> None:
     with pytest.raises(ValueError, match="FM_VOICE_CLOUD_TIMEOUT_S"):
         load_settings({"FM_VOICE_CLOUD_TIMEOUT_S": value})
+
+
+def test_request_limits_default_to_a_json_cap_a_rate_and_a_slow_request_count() -> None:
+    settings = load_settings({})
+    assert settings.max_json_bytes == 64 * 1024
+    assert settings.rate_limit_requests == 30
+    assert settings.rate_limit_window_s == 10.0
+    assert settings.max_slow_requests == 2
+
+
+def test_the_rate_limit_can_be_raised_for_load_tests() -> None:
+    settings = load_settings({"FM_RATE_LIMIT_REQUESTS": "600", "FM_RATE_LIMIT_WINDOW_S": "60"})
+    assert settings.rate_limit_requests == 600
+    assert settings.rate_limit_window_s == 60.0
+
+
+@pytest.mark.parametrize("value", ["many", "0", "-3", "2.5"])
+def test_a_rate_limit_that_is_not_a_positive_count_names_the_variable(value: str) -> None:
+    with pytest.raises(ValueError, match="FM_RATE_LIMIT_REQUESTS"):
+        load_settings({"FM_RATE_LIMIT_REQUESTS": value})

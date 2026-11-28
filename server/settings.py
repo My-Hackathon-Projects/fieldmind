@@ -10,6 +10,13 @@ Variables (all optional):
   FM_WHISPER_MODEL  faster-whisper model name; FM_VOICE  Phonon voice name
   FM_VOICE_BACKEND  local (default, offline) or gradium (cloud, needs GRADIUM_API_KEY)
   FM_VOICE_CLOUD_TIMEOUT_S  seconds before a Gradium call gives up and the local backend answers
+  FM_RATE_LIMIT_REQUESTS, FM_RATE_LIMIT_WINDOW_S  requests each client may make to /api/* per
+                    window (default 30 per 10 s); raise them for load tests such as a latency run
+Set a fixed FM_TOKEN for a demo: without it every restart makes a new token and the phone has to
+pair again. Set FM_HOST_IP to the laptop's address on the router: the banner shows it, and
+`make serve` and `make run` bind to it. HOST (a make variable, for example `make serve
+HOST=192.168.8.10`) overrides the bind address; without HOST or FM_HOST_IP, `make run` binds to
+127.0.0.1 and `make serve` to every interface (0.0.0.0).
 Model downloads use HF_HOME; set HF_HUB_OFFLINE=1 at run time (tools/offline.sh) so nothing is
 fetched from the network.
 """
@@ -27,7 +34,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MODEL_HOST = "127.0.0.1"
 TOKEN_BYTES = 32
 VOICE_BACKENDS = ("local", "gradium")
-MEBIBYTE = 1024 * 1024
+KIBIBYTE = 1024
+MEBIBYTE = 1024 * KIBIBYTE
 
 
 @dataclass(frozen=True)
@@ -55,7 +63,13 @@ class Settings:
     voice_backend: str
     gradium_api_key: str
     voice_cloud_timeout_s: float
+    rate_limit_requests: int
+    rate_limit_window_s: float
     max_audio_bytes: int = 5 * MEBIBYTE
+    # The largest valid request the app sends, an entry and two earlier entries of 2,000
+    # characters at up to 4 UTF-8 bytes each, is under 25 KB.
+    max_json_bytes: int = 64 * KIBIBYTE
+    max_slow_requests: int = 2
     max_entry_chars: int = 2000
     max_question_chars: int = 500
     max_tts_chars: int = 1200
@@ -67,6 +81,13 @@ def _port(env: Mapping[str, str], name: str, default: int) -> int:
     value = env.get(name, str(default))
     if not value.isdigit():
         raise ValueError(f"{name} must be a port number, got {value!r}")
+    return int(value)
+
+
+def _count(env: Mapping[str, str], name: str, default: int) -> int:
+    value = env.get(name, str(default))
+    if not (value.isdigit() and int(value) > 0):
+        raise ValueError(f"{name} must be a positive whole number, got {value!r}")
     return int(value)
 
 
@@ -115,6 +136,8 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         voice_backend=voice_backend,
         gradium_api_key=env.get("GRADIUM_API_KEY", ""),
         voice_cloud_timeout_s=_seconds(env, "FM_VOICE_CLOUD_TIMEOUT_S", 8.0),
+        rate_limit_requests=_count(env, "FM_RATE_LIMIT_REQUESTS", 30),
+        rate_limit_window_s=_seconds(env, "FM_RATE_LIMIT_WINDOW_S", 10.0),
     )
 
 
