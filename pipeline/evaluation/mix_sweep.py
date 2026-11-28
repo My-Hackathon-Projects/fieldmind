@@ -1,10 +1,11 @@
 """Build real/synthetic training mixes and report how each one scores.
 
 Run:
-  python -m pipeline.mix_sweep build --task problem --generated <downloaded train.jsonl>
+  python -m pipeline.evaluation.mix_sweep build --task problem --generated <downloaded train.jsonl>
       writes data/mixes/<task>/<mix>/train.jsonl for every mix in MIXES (real-only ones
       when --generated is left out)
-  python -m pipeline.mix_sweep report --task problem --predictions <mix>=<predictions.jsonl> ...
+  python -m pipeline.evaluation.mix_sweep report --task problem
+      --predictions <mix>=<predictions.jsonl> ...
       prints a Markdown table of the scores
 
 Synthetic rows are the rows of a generated Dataset whose user text is not a real training row.
@@ -17,9 +18,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from pipeline.config import ROOT, TASKS
-from pipeline.distil_export import Row, message_row, read_rows
-from pipeline.distil_predictions import score_file
-from pipeline.labels import PROBLEM
+from pipeline.data.distil_export import Row, message_row, read_rows
+from pipeline.data.labels import PROBLEM
+from pipeline.evaluation.distil_predictions import score_file
 
 SEED = 7
 MIX_DIR = ROOT / "data" / "mixes"

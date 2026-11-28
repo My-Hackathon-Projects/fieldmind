@@ -1,8 +1,8 @@
 import pandas as pd
 
-from pipeline.clean import clean_entries
-from pipeline.load import explode_activities
-from pipeline.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks, well_slot
+from pipeline.data.clean import clean_entries
+from pipeline.data.load import explode_activities
+from pipeline.data.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks, well_slot
 
 
 def entries(reports: pd.DataFrame) -> pd.DataFrame:

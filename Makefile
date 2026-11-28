@@ -28,13 +28,13 @@ raw-data:
 	$(PY) -m huggingface_hub.cli.hf download $(DATASET) --repo-type dataset --local-dir data/raw/volve_ddr
 
 data:
-	$(PY) -m pipeline.prepare
+	$(PY) -m pipeline.data.prepare
 
 baselines:
-	$(PY) -m pipeline.baseline_report
+	$(PY) -m pipeline.evaluation.baseline_report
 
 glossary:
-	$(PY) -m pipeline.glossary
+	$(PY) -m pipeline.data.glossary
 
 gguf:
 	@test -n "$(TASK)" -a -n "$(SLM)" || { echo "usage: make gguf TASK=activity|problem SLM=<slm-id>"; exit 2; }
@@ -43,7 +43,7 @@ gguf:
 		echo "download attempt $$attempt failed, retrying"; sleep $(RETRY_WAIT_S); done; \
 	test -n "$$ok" || { echo "model download failed $(DOWNLOAD_ATTEMPTS) times"; exit 1; }
 	tar -xf models/$(TASK)/model.tar -C models/$(TASK)
-	$(PY) -m pipeline.merge_lora models/$(TASK) models/$(TASK)/merged
+	$(PY) -m pipeline.inference.merge_lora models/$(TASK) models/$(TASK)/merged
 	$(CONVERT_PY) $(LLAMA_SRC)/convert_hf_to_gguf.py models/$(TASK)/merged \
 		--outfile models/fm-$(TASK)-f16.gguf --outtype f16
 	llama-quantize models/fm-$(TASK)-f16.gguf models/fm-$(TASK)-q8_0.gguf Q8_0

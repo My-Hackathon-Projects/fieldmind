@@ -3,8 +3,8 @@ import asyncio
 import httpx
 import pytest
 
-from pipeline.distil_export import Row
-from pipeline.local_eval import Prediction, grammar, parity, request_body, run, summary
+from pipeline.data.distil_export import Row
+from pipeline.evaluation.local_eval import Prediction, grammar, parity, request_body, run, summary
 
 
 def test_grammar_allows_only_the_labels() -> None:

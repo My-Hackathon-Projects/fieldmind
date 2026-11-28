@@ -4,8 +4,8 @@ import pandas as pd
 import pytest
 
 from pipeline.config import PrepareConfig
-from pipeline.glossary import GLOSSARY_FILE
-from pipeline.vocabulary import abbreviation_counts, is_abbreviation
+from pipeline.data.glossary import GLOSSARY_FILE
+from pipeline.data.vocabulary import abbreviation_counts, is_abbreviation
 
 ACTIVITIES = PrepareConfig().data_dir / "activities.parquet"
 COVERAGE_SHARE = 0.005

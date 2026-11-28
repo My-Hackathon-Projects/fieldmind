@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from pipeline.distil_export import balanced_sample, export_task, message_row
+from pipeline.data.distil_export import balanced_sample, export_task, message_row
 
 
 def frame(n_ok: int, n_problem: int, prefix: str) -> pd.DataFrame:

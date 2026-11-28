@@ -63,7 +63,7 @@ def build_only_modules() -> set[str]:
 
 def project_modules() -> list[str]:
     return sorted(".".join(path.relative_to(ROOT).with_suffix("").parts)
-                  for package in CHECKED_PACKAGES for path in (ROOT / package).glob("*.py")
+                  for package in CHECKED_PACKAGES for path in (ROOT / package).rglob("*.py")
                   if path.name != "__init__.py")
 
 

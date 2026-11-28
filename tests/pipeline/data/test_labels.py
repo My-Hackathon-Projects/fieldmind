@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from pipeline.labels import (
+from pipeline.data.labels import (
     OK,
     OTHER,
     PROBLEM,

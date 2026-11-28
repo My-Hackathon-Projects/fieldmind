@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.merge_lora import (
+from pipeline.inference.merge_lora import (
     base_model_name,
     is_vision_language,
     readable_by_converter,

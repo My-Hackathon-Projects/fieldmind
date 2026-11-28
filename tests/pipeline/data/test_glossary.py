@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from pipeline import glossary
+from pipeline.data import glossary
 
 MIN_DEFINITION_CHARS = 10
 MAX_DEFINITION_CHARS = 140

@@ -2,7 +2,7 @@ import math
 
 import pandas as pd
 
-from pipeline.clean import clean_entries, depths_m, durations_h, normalize_text, report_dates
+from pipeline.data.clean import clean_entries, depths_m, durations_h, normalize_text, report_dates
 
 
 def test_normalize_text_collapses_whitespace_and_handles_missing() -> None:

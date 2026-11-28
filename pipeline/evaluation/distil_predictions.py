@@ -1,20 +1,14 @@
 """Score a distil labs predictions file (teacher evaluation or trained model) with our metrics.
 
-Run: python -m pipeline.distil_predictions <predictions.jsonl> [--positive problem]
+Run: python -m pipeline.evaluation.distil_predictions <predictions.jsonl> [--positive problem]
 """
 
 import argparse
 import json
 from pathlib import Path
-from typing import Any
 
-from pipeline.metrics import scores
-
-
-def message_text(message: Any) -> str:
-    """The answer text of a message object, or the value itself when it is plain text."""
-    text = message.get("content") if isinstance(message, dict) else message
-    return str(text or "").strip()
+from pipeline.data.distil_export import message_text
+from pipeline.evaluation.metrics import scores
 
 
 def read_predictions(path: Path) -> tuple[list[str], list[str]]:

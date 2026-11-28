@@ -1,6 +1,6 @@
 import pandas as pd
 
-from pipeline.context import NO_EARLIER, add_model_inputs, model_input, previous_entries
+from pipeline.data.context import NO_EARLIER, add_model_inputs, model_input, previous_entries
 
 
 def entries() -> pd.DataFrame:

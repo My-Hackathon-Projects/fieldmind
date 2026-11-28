@@ -7,13 +7,17 @@ from typing import Any
 
 import pandas as pd
 
-from pipeline.distil_predictions import message_text
-
 
 @dataclass(frozen=True)
 class Row:
     user: str
     answer: str
+
+
+def message_text(message: Any) -> str:
+    """The answer text of a message object, or the value itself when it is plain text."""
+    text = message.get("content") if isinstance(message, dict) else message
+    return str(text or "").strip()
 
 
 def message_row(text: str, answer: str) -> dict[str, Any]:

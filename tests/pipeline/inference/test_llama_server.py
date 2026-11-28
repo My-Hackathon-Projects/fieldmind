@@ -4,8 +4,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from pipeline import llama_server
-from pipeline.llama_server import running_server, server_command, wait_healthy
+from pipeline.inference import llama_server
+from pipeline.inference.llama_server import running_server, server_command, wait_healthy
 
 
 def test_server_binds_to_localhost_with_jinja_and_a_key() -> None:

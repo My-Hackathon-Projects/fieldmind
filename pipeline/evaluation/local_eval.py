@@ -1,7 +1,8 @@
 """Run a test split through a local llama-server and score it, optionally against the
 predictions distil made for the same rows (the parity check).
 
-Run: python -m pipeline.local_eval --task problem (--model models/fm-problem-q8_0.gguf | --url URL)
+Run: python -m pipeline.evaluation.local_eval --task problem
+         (--model models/fm-problem-q8_0.gguf | --url URL)
          [--parity distil_predictions.jsonl] [--out local_predictions.jsonl]
 With --model a llama-server is started on localhost for the run and stopped afterwards; with --url
 the server must already run with --jinja and the API key from .env.
@@ -22,11 +23,11 @@ import httpx
 from dotenv import load_dotenv
 
 from pipeline.config import ROOT, TASKS
-from pipeline.distil_export import Row, read_rows
-from pipeline.distil_predictions import message_text, read_predictions
-from pipeline.labels import OK, PROBLEM
-from pipeline.llama_server import running_server
-from pipeline.metrics import scores
+from pipeline.data.distil_export import Row, message_text, read_rows
+from pipeline.data.labels import OK, PROBLEM
+from pipeline.evaluation.distil_predictions import read_predictions
+from pipeline.evaluation.metrics import scores
+from pipeline.inference.llama_server import running_server
 
 REQUEST_TIMEOUT_S = 60.0
 CONCURRENCY = 4

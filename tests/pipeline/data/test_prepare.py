@@ -4,9 +4,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from pipeline import baseline_report, prepare
+from pipeline.data import prepare
+from pipeline.evaluation import baseline_report
 from pipeline.config import PrepareConfig
-from pipeline.split import well_slot
+from pipeline.data.split import well_slot
 
 OUTPUTS = ["data/activities.parquet", "data/train.csv", "data/test.csv", "data/labels.json",
            "distil/activity/train.jsonl", "distil/activity/test.jsonl",

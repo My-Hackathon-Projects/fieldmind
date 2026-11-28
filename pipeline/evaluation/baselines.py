@@ -8,7 +8,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
-from pipeline.labels import OK, PROBLEM
+from pipeline.data.labels import OK, PROBLEM
 
 # The heuristic used in prior Volve work: words crews use when something goes wrong.
 PROBLEM_WORDS = re.compile(

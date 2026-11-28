@@ -1,7 +1,7 @@
 import pytest
 
-from pipeline.baselines import keyword_problem, majority, tfidf_predict
-from pipeline.metrics import scores
+from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
+from pipeline.evaluation.metrics import scores
 
 
 def test_scores_match_hand_computed_values() -> None:

@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from pipeline.load import ENTRY_COLUMNS, explode_activities, read_reports
+from pipeline.data.load import ENTRY_COLUMNS, explode_activities, read_reports
 
 
 def test_explode_gives_one_row_per_activity(reports: pd.DataFrame) -> None:

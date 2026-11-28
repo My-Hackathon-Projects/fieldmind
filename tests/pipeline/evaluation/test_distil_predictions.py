@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from pipeline.distil_predictions import message_text, read_predictions, score_file
+from pipeline.data.distil_export import message_text
+from pipeline.evaluation.distil_predictions import read_predictions, score_file
 
 
 def write(tmp_path: Path, pairs: list[tuple[str, str]]) -> Path:

@@ -1,6 +1,6 @@
 """Merge a distil labs LoRA adapter into its base model so llama.cpp can convert it to GGUF.
 
-Run: python -m pipeline.merge_lora <model-dir> <out-dir>   (needs make install-build)
+Run: python -m pipeline.inference.merge_lora <model-dir> <out-dir>   (needs make install-build)
 <model-dir> is the extracted `distil slm download` folder holding model-adapter/.
 A base model already in models/hf/<name> is used instead of the Hub, so this works offline.
 """

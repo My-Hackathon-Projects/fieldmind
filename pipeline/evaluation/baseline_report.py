@@ -1,6 +1,6 @@
 """Score the baselines on the held-out wells.
 
-Run: python -m pipeline.baseline_report   (or: make baselines; needs make data first)
+Run: python -m pipeline.evaluation.baseline_report   (or: make baselines; needs make data first)
 Writes data/baselines.json.
 """
 
@@ -9,10 +9,10 @@ from typing import Any
 
 import pandas as pd
 
-from pipeline.baselines import keyword_problem, majority, tfidf_predict
 from pipeline.config import PrepareConfig
-from pipeline.labels import PROBLEM
-from pipeline.metrics import scores
+from pipeline.data.labels import PROBLEM
+from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
+from pipeline.evaluation.metrics import scores
 
 
 def task_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str) -> dict[str, list[str]]:

@@ -1,6 +1,6 @@
 """Build every dataset FieldMind needs from the raw Volve reports.
 
-Run: python -m pipeline.prepare   (or: make data)
+Run: python -m pipeline.data.prepare   (or: make data)
 Writes data/activities.parquet, data/train.csv, data/test.csv, data/labels.json,
 distil/activity/{train,test}.jsonl and distil/problem/{train,test}.jsonl.
 """
@@ -9,19 +9,19 @@ import json
 
 import pandas as pd
 
-from pipeline.clean import clean_entries
+from pipeline.data.clean import clean_entries
 from pipeline.config import PrepareConfig
-from pipeline.context import add_model_inputs
-from pipeline.distil_export import export_task
-from pipeline.labels import (
+from pipeline.data.context import add_model_inputs
+from pipeline.data.distil_export import export_task
+from pipeline.data.labels import (
     activity_labels,
     choose_activity_labels,
     label_list,
     low_test_support,
     problem_labels,
 )
-from pipeline.load import explode_activities, read_reports
-from pipeline.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks
+from pipeline.data.load import explode_activities, read_reports
+from pipeline.data.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks
 
 CSV_COLUMNS = ["comment", "input", "label", "problem", "wellbore", "date"]
 
