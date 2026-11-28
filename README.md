@@ -91,7 +91,9 @@ HTTPS with [mkcert](https://github.com/FiloSottile/mkcert) certificates in `cert
 code: scan it with a phone on the same network to pair. Ctrl+C stops everything.
 `make gguf TASK=activity SLM=<id>` turns a trained distil model into a quantised GGUF file.
 
-**Tested on** an Apple M5 Pro laptop with 24 GB RAM.
+**Tested on** an Apple M5 Pro laptop with 24 GB RAM, and an iPhone 17 in Safari: the problem
+model downloads once (610 MB), then loads from the phone in about 1 s and classifies an entry in
+under 1 s, in airplane mode.
 
 ## Data
 
