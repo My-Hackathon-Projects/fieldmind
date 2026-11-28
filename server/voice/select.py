@@ -63,7 +63,8 @@ class FallbackTTS:
 def voice_backends(settings: Settings,
                    catalog: Path = VOICE_CATALOG) -> tuple[SpeechToText, TextToSpeech]:
     """Build the backends without loading a model or opening a connection."""
-    stt = WhisperSTT.from_settings(settings.whisper_model, settings.whisper_compute)
+    stt = WhisperSTT.from_settings(settings.whisper_model, settings.whisper_compute,
+                                   settings.max_audio_s)
     tts = PhononTTS(settings.voice, catalog, settings.model_timeout_s)
     if backend_name(settings) == LOCAL:
         if settings.voice_backend == GRADIUM:
@@ -71,5 +72,5 @@ def voice_backends(settings: Settings,
                         extra={"voice_backend": LOCAL})
         return stt, tts
     cloud = GradiumClient(settings.gradium_api_key, catalog_voice_id(settings.voice, catalog),
-                          settings.voice_cloud_timeout_s)
+                          settings.voice_cloud_timeout_s, settings.max_audio_s)
     return FallbackSTT(cloud, stt), FallbackTTS(cloud, tts)

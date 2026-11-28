@@ -57,16 +57,17 @@ def hotword_prompt() -> str:
 
 
 class WhisperSTT:
-    def __init__(self, load: Callable[[], Whisper], prompt: str) -> None:
+    def __init__(self, load: Callable[[], Whisper], prompt: str, max_audio_s: float) -> None:
         self._load = load
         self._prompt = prompt
+        self._max_audio_s = max_audio_s
         self._model: Whisper | None = None
         self._lock = threading.Lock()
 
     @classmethod
-    def from_settings(cls, model: str, compute_type: str) -> "WhisperSTT":
+    def from_settings(cls, model: str, compute_type: str, max_audio_s: float) -> "WhisperSTT":
         return cls(lambda: WhisperModel(model, device=WHISPER_DEVICE, compute_type=compute_type),
-                   hotword_prompt())
+                   hotword_prompt(), max_audio_s)
 
     def _whisper(self) -> Whisper:
         with self._lock:
@@ -79,7 +80,7 @@ class WhisperSTT:
 
     def transcribe(self, audio: bytes, suffix: str) -> Transcript:
         check_suffix(suffix)
-        samples = decode(audio, suffix)
+        samples = decode(audio, suffix, self._max_audio_s)
         model = self._whisper()
         start = time.perf_counter()
         try:

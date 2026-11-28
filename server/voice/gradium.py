@@ -16,7 +16,6 @@ from server.voice.base import (
     LANGUAGE,
     SAMPLE_RATE,
     WAV_MEDIA_TYPE,
-    WAV_SUFFIX,
     Transcript,
     VoiceError,
     check_suffix,
@@ -39,13 +38,14 @@ REDACTED = "[redacted]"
 class GradiumClient:
     """Speech to text and text to speech; every failure is a VoiceError without the key."""
 
-    def __init__(self, api_key: str, voice_id: str, timeout_s: float,
+    def __init__(self, api_key: str, voice_id: str, timeout_s: float, max_audio_s: float,
                  transport: httpx.BaseTransport | None = None) -> None:
         if not api_key:
             raise ValueError("Gradium needs an API key")
         self._key = api_key
         self._voice_id = voice_id
         self._timeout_s = timeout_s
+        self._max_audio_s = max_audio_s
         self._client = httpx.Client(base_url=API_URL, headers={KEY_HEADER: api_key},
                                     timeout=timeout_s, transport=transport)
 
@@ -75,12 +75,10 @@ class GradiumClient:
                 f"Gradium text to speech returned {len(audio)} bytes that are not WAV")
         return audio
 
-    @staticmethod
-    def _wav(audio: bytes, suffix: str) -> bytes:
+    def _wav(self, audio: bytes, suffix: str) -> bytes:
         # The STT endpoint takes WAV, raw PCM or Ogg Opus, so phone WebM and MP4 are decoded.
-        if suffix == WAV_SUFFIX:
-            return audio
-        return wav_bytes(decode(audio, suffix), SAMPLE_RATE)
+        # A WAV upload is decoded too, so its length is checked before it is sent.
+        return wav_bytes(decode(audio, suffix, self._max_audio_s), SAMPLE_RATE)
 
     def _send(self, operation: str, request: httpx.Request) -> httpx.Response:
         try:

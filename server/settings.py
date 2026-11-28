@@ -70,6 +70,9 @@ class Settings:
     rate_limit_window_s: float
     body_read_s: float
     max_audio_bytes: int = 5 * MEBIBYTE
+    # The phone stops recording at 60 s (MAX_RECORDING_MS in web/js/recorder.js); a small upload
+    # can decode to hours of samples, so decoding stops past this length.
+    max_audio_s: float = 120.0
     # The largest valid request the app sends, an entry and two earlier entries of 2,000
     # characters at up to 4 UTF-8 bytes each, is under 25 KB.
     max_json_bytes: int = 64 * KIBIBYTE

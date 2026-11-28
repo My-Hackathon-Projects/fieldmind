@@ -24,6 +24,7 @@ from server.voice.local import VOICE_CATALOG, PhononTTS, WhisperSTT, hotword_pro
 
 SENTENCE = "Pulled out of hole to the casing shoe and circulated bottoms up."
 TIMEOUT_S = 10.0
+MAX_AUDIO_S = 3.0
 
 
 class Segment:
@@ -61,7 +62,7 @@ def test_the_prompt_expands_drilling_abbreviations() -> None:
 
 def test_transcription_joins_segments_of_the_decoded_recording_with_voice_detection() -> None:
     model = FakeWhisper()
-    stt = WhisperSTT(lambda: model, "Drilling report: POOH.")
+    stt = WhisperSTT(lambda: model, "Drilling report: POOH.", MAX_AUDIO_S)
 
     transcript = stt.transcribe(recording(), ".wav")
 
@@ -71,7 +72,7 @@ def test_transcription_joins_segments_of_the_decoded_recording_with_voice_detect
 
 
 def test_a_recording_without_speech_is_rejected_for_the_user() -> None:
-    stt = WhisperSTT(lambda: FakeWhisper(segments=[]), "prompt")
+    stt = WhisperSTT(lambda: FakeWhisper(segments=[]), "prompt", MAX_AUDIO_S)
     with pytest.raises(UnusableRecording, match="no speech was heard"):
         stt.transcribe(recording(), ".wav")
 
@@ -84,14 +85,26 @@ def test_audio_that_cannot_be_decoded_is_rejected_before_the_model_loads() -> No
         return loads[-1]
 
     with pytest.raises(UnusableRecording, match="could not decode 4 bytes of .webm") as raised:
-        WhisperSTT(load, "prompt").transcribe(b"junk", ".webm")
+        WhisperSTT(load, "prompt", MAX_AUDIO_S).transcribe(b"junk", ".webm")
     assert tempfile.gettempdir() not in str(raised.value)
     assert raised.value.reason == UNDECODABLE
     assert loads == []
 
 
+def test_a_recording_past_the_limit_is_refused_before_the_model_loads() -> None:
+    loads: list[FakeWhisper] = []
+
+    def load() -> FakeWhisper:
+        loads.append(FakeWhisper())
+        return loads[-1]
+
+    with pytest.raises(UnusableRecording, match="longer than 3 seconds"):
+        WhisperSTT(load, "prompt", MAX_AUDIO_S).transcribe(recording(MAX_AUDIO_S + 1), ".wav")
+    assert loads == []
+
+
 def test_a_transcription_failure_is_a_voice_error() -> None:
-    stt = WhisperSTT(lambda: FakeWhisper(RuntimeError("decoder failed")), "prompt")
+    stt = WhisperSTT(lambda: FakeWhisper(RuntimeError("decoder failed")), "prompt", MAX_AUDIO_S)
     with pytest.raises(VoiceError, match="decoder failed"):
         stt.transcribe(recording(), ".wav")
 
@@ -103,7 +116,7 @@ def test_the_model_loads_once() -> None:
         loads.append(FakeWhisper())
         return loads[-1]
 
-    stt = WhisperSTT(load, "prompt")
+    stt = WhisperSTT(load, "prompt", MAX_AUDIO_S)
     stt.transcribe(recording(), ".wav")
     stt.transcribe(recording(), ".wav")
     assert len(loads) == 1
@@ -112,7 +125,7 @@ def test_the_model_loads_once() -> None:
 def test_an_unknown_audio_suffix_is_rejected_before_the_model_runs() -> None:
     model = FakeWhisper()
     with pytest.raises(VoiceError, match="unsupported audio"):
-        WhisperSTT(lambda: model, "prompt").transcribe(b"a", "/../escape")
+        WhisperSTT(lambda: model, "prompt", MAX_AUDIO_S).transcribe(b"a", "/../escape")
     assert model.calls == []
 
 
@@ -158,7 +171,7 @@ def test_a_whisper_model_that_cannot_load_is_a_voice_error() -> None:
     def missing() -> FakeWhisper:
         raise RuntimeError("model.bin not found in the offline cache")
 
-    stt = WhisperSTT(missing, "prompt")
+    stt = WhisperSTT(missing, "prompt", MAX_AUDIO_S)
     with pytest.raises(VoiceError, match="speech-to-text model could not load.*offline cache"):
         stt.transcribe(recording(), ".wav")
 
@@ -202,7 +215,8 @@ def test_phonon_speaks_shorthand_as_words(monkeypatch: pytest.MonkeyPatch) -> No
                     reason="needs the voice models and HF_HUB_OFFLINE=1 (source tools/offline.sh)")
 def test_phonon_speaks_and_whisper_hears_a_drilling_sentence() -> None:
     settings = load_settings({})
-    stt = WhisperSTT.from_settings(settings.whisper_model, settings.whisper_compute)
+    stt = WhisperSTT.from_settings(settings.whisper_model, settings.whisper_compute,
+                                   settings.max_audio_s)
     tts = PhononTTS(settings.voice, VOICE_CATALOG, settings.model_timeout_s)
 
     transcript = stt.transcribe(tts.speak(SENTENCE), ".wav")

@@ -8,20 +8,23 @@ import httpx
 import numpy as np
 import pytest
 
-from server.voice.base import VoiceError
+from server.voice.base import SAMPLE_RATE, UnusableRecording, VoiceError, wav_bytes
 from server.voice.gradium import GradiumClient
 
 KEY = "not-a-real-key"
 VOICE_ID = "voice-everly"
 TIMEOUT_S = 2.0
+MAX_AUDIO_S = 3.0
 WAV = b"RIFF\x24\x00\x00\x00WAVEfmt "
 OPUS_RATE = 48000
 TONE_HZ = 440
 TONE_LEVEL = 8000
+RECORDING = wav_bytes(np.zeros(SAMPLE_RATE, np.float32), SAMPLE_RATE)
 
 
 def client(handler: Callable[[httpx.Request], httpx.Response]) -> GradiumClient:
-    return GradiumClient(KEY, VOICE_ID, TIMEOUT_S, transport=httpx.MockTransport(handler))
+    return GradiumClient(KEY, VOICE_ID, TIMEOUT_S, MAX_AUDIO_S,
+                         transport=httpx.MockTransport(handler))
 
 
 def ndjson(*messages: dict[str, object]) -> str:
@@ -38,7 +41,7 @@ def test_transcription_posts_wav_with_the_key_header_and_joins_text() -> None:
                       {"type": "text", "text": "to the shoe.", "start_s": 1.1})
         return httpx.Response(200, text=body)
 
-    transcript = client(handler).transcribe(WAV, ".wav")
+    transcript = client(handler).transcribe(RECORDING, ".wav")
 
     assert transcript.text == "Pulled out of hole to the shoe."
     request = seen[0]
@@ -46,7 +49,7 @@ def test_transcription_posts_wav_with_the_key_header_and_joins_text() -> None:
     assert request.headers["x-api-key"] == KEY
     assert request.headers["content-type"] == "audio/wav"
     assert json.loads(request.url.params["json_config"]) == {"language": "en"}
-    assert request.content == WAV
+    assert request.content == RECORDING
 
 
 def test_speech_requests_wav_for_the_configured_voice() -> None:
@@ -83,7 +86,7 @@ def test_a_rejected_key_is_reported_without_the_key() -> None:
 def test_a_server_error_body_is_redacted() -> None:
     body = f"error from server 1008: API key {KEY} is revoked or expired"
     with pytest.raises(VoiceError, match="HTTP 500") as raised:
-        client(lambda request: httpx.Response(500, text=body)).transcribe(WAV, ".wav")
+        client(lambda request: httpx.Response(500, text=body)).transcribe(RECORDING, ".wav")
     assert KEY not in str(raised.value)
     assert "revoked or expired" in str(raised.value)
 
@@ -101,13 +104,13 @@ def test_a_network_failure_is_a_voice_error() -> None:
         raise httpx.ConnectError("no route to host", request=request)
 
     with pytest.raises(VoiceError, match="not reachable"):
-        client(handler).transcribe(WAV, ".wav")
+        client(handler).transcribe(RECORDING, ".wav")
 
 
 def test_an_error_message_in_the_stream_is_a_voice_error() -> None:
     body = ndjson({"type": "error", "message": "worker crashed"})
     with pytest.raises(VoiceError, match="worker crashed"):
-        client(lambda request: httpx.Response(200, text=body)).transcribe(WAV, ".wav")
+        client(lambda request: httpx.Response(200, text=body)).transcribe(RECORDING, ".wav")
 
 
 def test_a_reply_that_is_not_wav_is_a_voice_error() -> None:
@@ -118,7 +121,7 @@ def test_a_reply_that_is_not_wav_is_a_voice_error() -> None:
 
 def test_an_empty_key_is_refused() -> None:
     with pytest.raises(ValueError, match="API key"):
-        GradiumClient("", VOICE_ID, TIMEOUT_S)
+        GradiumClient("", VOICE_ID, TIMEOUT_S, MAX_AUDIO_S)
 
 
 def webm_tone() -> bytes:
@@ -144,3 +147,16 @@ def test_phone_webm_is_sent_as_wav() -> None:
     with wave.open(io.BytesIO(seen[0].content)) as sent:
         assert sent.getnchannels() == 1
         assert sent.getnframes() > 0
+
+
+def test_a_recording_past_the_limit_is_refused_before_it_is_sent() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, text=ndjson({"type": "text", "text": "tone"}))
+
+    long = wav_bytes(np.zeros(int((MAX_AUDIO_S + 1) * SAMPLE_RATE), np.float32), SAMPLE_RATE)
+    with pytest.raises(UnusableRecording, match="longer than 3 seconds"):
+        client(handler).transcribe(long, ".wav")
+    assert seen == []

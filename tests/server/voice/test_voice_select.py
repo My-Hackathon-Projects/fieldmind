@@ -3,11 +3,12 @@ import logging
 from pathlib import Path
 
 import httpx
+import numpy as np
 import pytest
 
 from server.settings import load_settings
 from server.voice import select
-from server.voice.base import Transcript, VoiceError
+from server.voice.base import SAMPLE_RATE, Transcript, VoiceError, wav_bytes
 from server.voice.gradium import GradiumClient
 from server.voice.local import PhononTTS, WhisperSTT
 from server.voice.select import (
@@ -20,6 +21,8 @@ from server.voice.select import (
 
 KEY = "not-a-real-key"
 TIMEOUT_S = 2.0
+MAX_AUDIO_S = 3.0
+RECORDING = wav_bytes(np.zeros(SAMPLE_RATE, np.float32), SAMPLE_RATE)
 LOCAL_WAV = b"RIFFlocal"
 GRADIUM = {"FM_VOICE_BACKEND": "gradium", "GRADIUM_API_KEY": KEY}
 
@@ -45,7 +48,7 @@ def cloud(response: httpx.Response | Exception) -> GradiumClient:
             raise response
         return response
 
-    return GradiumClient(KEY, "voice-everly", TIMEOUT_S,
+    return GradiumClient(KEY, "voice-everly", TIMEOUT_S, MAX_AUDIO_S,
                          transport=httpx.MockTransport(handler))
 
 
@@ -82,12 +85,13 @@ def test_gradium_with_a_key_wraps_the_cloud_with_a_local_fallback(tmp_path: Path
     assert isinstance(tts, FallbackTTS)
 
 
-def test_the_cloud_client_uses_the_short_cloud_timeout(
+def test_the_cloud_client_uses_the_short_cloud_timeout_and_the_audio_limit(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    timeouts: list[float] = []
+    limits: list[tuple[float, float]] = []
 
-    def record(api_key: str, voice_id: str, timeout_s: float) -> GradiumClient:
-        timeouts.append(timeout_s)
+    def record(api_key: str, voice_id: str, timeout_s: float,
+               max_audio_s: float) -> GradiumClient:
+        limits.append((timeout_s, max_audio_s))
         return cloud(httpx.Response(200))
 
     monkeypatch.setattr(select, "GradiumClient", record)
@@ -95,7 +99,7 @@ def test_the_cloud_client_uses_the_short_cloud_timeout(
 
     voice_backends(settings, catalog(tmp_path))
 
-    assert timeouts == [3.5]
+    assert limits == [(3.5, settings.max_audio_s)]
     assert settings.model_timeout_s != 3.5
 
 
@@ -104,7 +108,7 @@ def test_a_cloud_timeout_falls_back_to_local_and_logs_the_reason(
     caplog.set_level(logging.DEBUG)
     stt = FallbackSTT(cloud(httpx.ReadTimeout("read timed out")), LocalVoice())
 
-    assert stt.transcribe(b"RIFF", ".wav").text == "local transcript"
+    assert stt.transcribe(RECORDING, ".wav").text == "local transcript"
 
     assert "timed out" in caplog.text
     assert KEY not in caplog.text
