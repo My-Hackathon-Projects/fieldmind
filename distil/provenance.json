@@ -1,0 +1,302 @@
+{
+  "about": "Identifiers and sha256 digests only, no secrets. Paths are relative to the repository root; models/ and distil/runs/ are git-ignored and stay local.",
+  "builder": "python -m pipeline.requirements.provenance build",
+  "rebuild_command": "python -m pipeline.requirements.provenance build --rebuild-dir <empty folder>",
+  "base_model": {
+    "hub_name": "Qwen/Qwen3-0.6B",
+    "gguf": {
+      "path": "models/Qwen3-0.6B-Q8_0.gguf",
+      "sha256": "361cc68159042c36ebff7715dc5a2e4612153e88f3e9c9c234820849d6dc9e1d",
+      "bytes": 804753632
+    }
+  },
+  "models": [
+    {
+      "task": "activity",
+      "slm_id": "0fa3da26-cde7-4a80-8df4-ba90bb5d6b80",
+      "ids_name": "MIX_activity_real_all_syn_500",
+      "base_model": "Qwen/Qwen3-0.6B",
+      "lora": {
+        "r": 64,
+        "target_modules": [
+          "q_proj",
+          "v_proj"
+        ]
+      },
+      "lineage": {
+        "parent": "DM5",
+        "what": "sweep, Qwen3-0.6B, all real plus 500 synthetic; shipped (GGUF 20:14)",
+        "cost_usd": "not recorded",
+        "status": "done, 0.6375 / 0.662",
+        "parent_id": "not recorded"
+      },
+      "configs": [
+        {
+          "path": "distil/activity/config.yaml",
+          "sha256": "233c9250a7ed93ee9a69bbb3543c66257b305d5b8e07e68b907ac1ae1dad8c05",
+          "bytes": 2625
+        },
+        {
+          "path": "distil/activity/job_description.json",
+          "sha256": "b8f660623779219e2bcfc06ac316f8cd5bdda2bb913a8001093ceb22f3319ee4",
+          "bytes": 4232
+        },
+        {
+          "path": "models/activity/config.yaml",
+          "sha256": "ba0d6f449648bd216d5b76c08a5383bd996cddad059ef85f072f7ab99e8da27c",
+          "bytes": 2635
+        },
+        {
+          "path": "distil/runs/activity/mix-sweep/config.yaml",
+          "sha256": "233c9250a7ed93ee9a69bbb3543c66257b305d5b8e07e68b907ac1ae1dad8c05",
+          "bytes": 2625
+        }
+      ],
+      "chain": [
+        {
+          "step": "download",
+          "command": "distil slm download --destination models/activity 0fa3da26-cde7-4a80-8df4-ba90bb5d6b80",
+          "path": "models/activity/model.tar",
+          "sha256": "bae1f83d0bbb7206f617742872d2a7e69ddb02c0ea83010d4ce103ded38f3696",
+          "bytes": 48189440
+        },
+        {
+          "step": "extract",
+          "command": "tar -xf models/activity/model.tar -C models/activity",
+          "path": "models/activity/model-adapter/adapter_model.safetensors",
+          "sha256": "8a8c4521a03cf65038ad0f58e0ceab27f630bfcef042527bbbb21bbc76a0c5ac",
+          "bytes": 36715216
+        },
+        {
+          "step": "extract",
+          "command": "tar -xf models/activity/model.tar -C models/activity",
+          "path": "models/activity/model-adapter/adapter_config.json",
+          "sha256": "88915e1bffd0492d7514018e8c746af1a385262b3a54fb24e8273c1228384f49",
+          "bytes": 1117
+        },
+        {
+          "step": "merge",
+          "command": "python -m pipeline.inference.merge_lora models/activity models/activity/merged",
+          "path": "models/activity/merged/model.safetensors",
+          "sha256": "ed72a2f9f1c4a7e6777fc4f55b55efb06fa072be3b26752a121bb6d65284ae03",
+          "bytes": 1192135096
+        },
+        {
+          "step": "convert",
+          "command": "tools/.venv-convert/bin/python tools/llama.cpp-src/convert_hf_to_gguf.py models/activity/merged --outfile models/fm-activity-f16.gguf --outtype f16",
+          "path": "models/fm-activity-f16.gguf",
+          "sha256": "ec8d09538ed0bec000630171dd6d5075b5cc5af8933fa85937a19a44139808fd",
+          "bytes": 1198182240
+        },
+        {
+          "step": "quantise",
+          "command": "llama-quantize models/fm-activity-f16.gguf models/fm-activity-q8_0.gguf Q8_0",
+          "path": "models/fm-activity-q8_0.gguf",
+          "sha256": "bb362a1634046cfbc28e9ca79f0b3d7a69692007ea720a309844159097054ad8",
+          "bytes": 639446880
+        }
+      ],
+      "adapter_matches_tar": true,
+      "differs_from_base": {
+        "tensors": 310,
+        "differing": 56,
+        "differing_by_kind": {
+          "attn_q.weight": 28,
+          "attn_v.weight": 28
+        },
+        "only_in_shipped": [],
+        "only_in_other": [
+          "output.weight"
+        ],
+        "differing_metadata": [
+          "general.base_model.0.name",
+          "general.base_model.0.organization",
+          "general.base_model.0.repo_url",
+          "general.base_model.count",
+          "general.license",
+          "general.license.link",
+          "general.name",
+          "general.size_label",
+          "general.tags",
+          "tokenizer.ggml.add_eos_token",
+          "tokenizer.ggml.clean_spaces",
+          "tokenizer.ggml.normalizer.nfc"
+        ]
+      }
+    },
+    {
+      "task": "problem",
+      "slm_id": "2142df14-dfe8-44c9-baca-3550ce79518b",
+      "ids_name": "PRB_SLM_ALL_Q06",
+      "base_model": "Qwen/Qwen3-0.6B",
+      "lora": {
+        "r": 64,
+        "target_modules": [
+          "q_proj",
+          "v_proj"
+        ]
+      },
+      "lineage": {
+        "parent": "D3",
+        "what": "iteration 2, Qwen3-0.6B, all real; shipped (GGUF 19:49)",
+        "cost_usd": "1.35 (as M1)",
+        "status": "done, 0.390 (0.615, 0.286), 0.875",
+        "parent_id": "ea6bde64-0f86-429d-9689-da7e9e9bbd36"
+      },
+      "configs": [
+        {
+          "path": "distil/problem/config.yaml",
+          "sha256": "7c692f20e2e38958591098ce4e32a5a5580425bdd2b14dc1871f36a00a3e5c3d",
+          "bytes": 2041
+        },
+        {
+          "path": "distil/problem/job_description.json",
+          "sha256": "1892b239d154835975a49df6d7b48045a4271de4b7fa341f2c08030eacf290dc",
+          "bytes": 2320
+        },
+        {
+          "path": "models/problem/config.yaml",
+          "sha256": "461fd63b38378b2ed932a76338c341a1d7fdd6a1da0df764945e37a2e4608a4d",
+          "bytes": 2294
+        },
+        {
+          "path": "distil/runs/problem/model-training/realall-Qwen3-0.6B/input/config.yaml",
+          "sha256": "7c692f20e2e38958591098ce4e32a5a5580425bdd2b14dc1871f36a00a3e5c3d",
+          "bytes": 2041
+        },
+        {
+          "path": "distil/runs/problem/model-training/realall-Qwen3-0.6B/input/job_description.json",
+          "sha256": "1892b239d154835975a49df6d7b48045a4271de4b7fa341f2c08030eacf290dc",
+          "bytes": 2320
+        }
+      ],
+      "chain": [
+        {
+          "step": "download",
+          "command": "distil slm download --destination models/problem 2142df14-dfe8-44c9-baca-3550ce79518b",
+          "path": "models/problem/model.tar",
+          "sha256": "5344a7e916cd9e138828b268c4c42262fb4c660fdf97e7af32595fc8929007d5",
+          "bytes": 48189440
+        },
+        {
+          "step": "extract",
+          "command": "tar -xf models/problem/model.tar -C models/problem",
+          "path": "models/problem/model-adapter/adapter_model.safetensors",
+          "sha256": "92716dc738e3b35347ac450d41c87523974420740769de37186584e9af181cf6",
+          "bytes": 36715216
+        },
+        {
+          "step": "extract",
+          "command": "tar -xf models/problem/model.tar -C models/problem",
+          "path": "models/problem/model-adapter/adapter_config.json",
+          "sha256": "88915e1bffd0492d7514018e8c746af1a385262b3a54fb24e8273c1228384f49",
+          "bytes": 1117
+        },
+        {
+          "step": "merge",
+          "command": "python -m pipeline.inference.merge_lora models/problem models/problem/merged",
+          "path": "models/problem/merged/model.safetensors",
+          "sha256": "b1e47f6a54bb0eb06748e8dc6750ba872d9a6d319bda804b8566f87a30a61d8a",
+          "bytes": 1192135096
+        },
+        {
+          "step": "convert",
+          "command": "tools/.venv-convert/bin/python tools/llama.cpp-src/convert_hf_to_gguf.py models/problem/merged --outfile models/fm-problem-f16.gguf --outtype f16",
+          "path": "models/fm-problem-f16.gguf",
+          "sha256": "5ce5e700fbea502af0c3c9659b775bae7ec860bb74e2491314133255d58e395f",
+          "bytes": 1198182240
+        },
+        {
+          "step": "quantise",
+          "command": "llama-quantize models/fm-problem-f16.gguf models/fm-problem-q8_0.gguf Q8_0",
+          "path": "models/fm-problem-q8_0.gguf",
+          "sha256": "994f65799f742eea7227bcb3faee1c14bc9d0c978715c6ca10dd4543189efd39",
+          "bytes": 639446880
+        }
+      ],
+      "adapter_matches_tar": true,
+      "differs_from_base": {
+        "tensors": 310,
+        "differing": 56,
+        "differing_by_kind": {
+          "attn_q.weight": 28,
+          "attn_v.weight": 28
+        },
+        "only_in_shipped": [],
+        "only_in_other": [
+          "output.weight"
+        ],
+        "differing_metadata": [
+          "general.base_model.0.name",
+          "general.base_model.0.organization",
+          "general.base_model.0.repo_url",
+          "general.base_model.count",
+          "general.license",
+          "general.license.link",
+          "general.name",
+          "general.size_label",
+          "general.tags",
+          "tokenizer.ggml.add_eos_token",
+          "tokenizer.ggml.clean_spaces",
+          "tokenizer.ggml.normalizer.nfc"
+        ]
+      }
+    }
+  ],
+  "rebuild": {
+    "date": "2026-11-28",
+    "llama.cpp-src": "171527522610996f5f0acf12334e185156ca8f44",
+    "results": [
+      {
+        "task": "activity",
+        "steps": [
+          {
+            "step": "merge",
+            "sha256": "ed72a2f9f1c4a7e6777fc4f55b55efb06fa072be3b26752a121bb6d65284ae03",
+            "shipped_sha256": "ed72a2f9f1c4a7e6777fc4f55b55efb06fa072be3b26752a121bb6d65284ae03",
+            "identical": true
+          },
+          {
+            "step": "convert",
+            "sha256": "ec8d09538ed0bec000630171dd6d5075b5cc5af8933fa85937a19a44139808fd",
+            "shipped_sha256": "ec8d09538ed0bec000630171dd6d5075b5cc5af8933fa85937a19a44139808fd",
+            "identical": true
+          },
+          {
+            "step": "quantise",
+            "sha256": "bb362a1634046cfbc28e9ca79f0b3d7a69692007ea720a309844159097054ad8",
+            "shipped_sha256": "bb362a1634046cfbc28e9ca79f0b3d7a69692007ea720a309844159097054ad8",
+            "identical": true
+          }
+        ],
+        "llama-quantize": "version: 1.1.0 (build 12774, commit 171527522)",
+        "outcome": "byte-identical"
+      },
+      {
+        "task": "problem",
+        "steps": [
+          {
+            "step": "merge",
+            "sha256": "b1e47f6a54bb0eb06748e8dc6750ba872d9a6d319bda804b8566f87a30a61d8a",
+            "shipped_sha256": "b1e47f6a54bb0eb06748e8dc6750ba872d9a6d319bda804b8566f87a30a61d8a",
+            "identical": true
+          },
+          {
+            "step": "convert",
+            "sha256": "5ce5e700fbea502af0c3c9659b775bae7ec860bb74e2491314133255d58e395f",
+            "shipped_sha256": "5ce5e700fbea502af0c3c9659b775bae7ec860bb74e2491314133255d58e395f",
+            "identical": true
+          },
+          {
+            "step": "quantise",
+            "sha256": "994f65799f742eea7227bcb3faee1c14bc9d0c978715c6ca10dd4543189efd39",
+            "shipped_sha256": "994f65799f742eea7227bcb3faee1c14bc9d0c978715c6ca10dd4543189efd39",
+            "identical": true
+          }
+        ],
+        "llama-quantize": "version: 1.1.0 (build 12774, commit 171527522)",
+        "outcome": "byte-identical"
+      }
+    ]
+  }
+}
