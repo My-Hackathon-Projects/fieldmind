@@ -17,6 +17,7 @@ from server.llm import (
     LlmClient,
     ModelError,
     ModelUnavailable,
+    tidy_answer,
 )
 from server.prompts import ANSWER_PROMPT, GlossaryTerm, Prompts, Source
 from server.settings import Settings, load_settings
@@ -108,7 +109,9 @@ def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
 
 
 def test_grouped_citations_are_split_into_one_bracket_each() -> None:
-    result = call(lambda request: reply("Leaks [1, 2,3] and wear [2]."), "answer", "q", [])
+    sources = [Source(Entry(f"d#{n}", "NO 15/9-F-11", "2013-04-03", 1.0, "Leak", "other", True,
+                            "equipment failure")) for n in range(1, 4)]
+    result = call(lambda request: reply("Leaks [1, 2,3] and wear [2]."), "answer", "q", sources)
     assert result.text == "Leaks [1][2][3] and wear [2]."
 
 
@@ -180,3 +183,22 @@ def test_a_closed_port_fails_fast_with_unavailable() -> None:
 
     with pytest.raises(ModelUnavailable, match="problem model server is not reachable"):
         asyncio.run(go())
+
+
+@pytest.mark.parametrize(("raw", "sources", "clean"), [
+    ("Lost returns [1][2]. Pumped LCM [n].", 2, "Lost returns [1][2]. Pumped LCM."),
+    ("Lost returns [3].", 2, "Lost returns."),
+    ("Lost returns [1, 2].", 2, "Lost returns [1][2]."),
+])
+def test_only_citations_of_returned_sources_are_kept(raw: str, sources: int, clean: str) -> None:
+    assert tidy_answer(raw, sources) == clean
+
+
+@pytest.mark.parametrize(("raw", "clean"), [
+    ("Lost returns [1]. Next, made", "Lost returns [1]."),
+    ("Lost returns [1]. Next, pumped LCM [1].", "Lost returns [1]. Next, pumped LCM [1]."),
+    ("The entries do not cover this.", "The entries do not cover this."),
+])
+def test_an_answer_cut_off_mid_sentence_ends_at_its_last_full_sentence(raw: str,
+                                                                        clean: str) -> None:
+    assert tidy_answer(raw, 1) == clean

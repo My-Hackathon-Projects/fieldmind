@@ -25,8 +25,8 @@ DEFAULT_HOST = "127.0.0.1"
 KEY_FILE = "key.pem"
 CERT_FILE = "cert.pem"
 SIGNAL_EXIT_BASE = 128
-ANSWER_DOWNLOAD = ('hf download ggml-org/gemma-3-4b-it-GGUF --include "*Q4_K_M*"'
-                   " --local-dir models/")
+ANSWER_DOWNLOAD = ("hf download unsloth/Qwen3-4B-Instruct-2507-GGUF"
+                   " Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/")
 BASE_DOWNLOAD = 'hf download ggml-org/Qwen3-0.6B-GGUF --include "*Q8_0*" --local-dir models/'
 
 log = logging.getLogger(__name__)

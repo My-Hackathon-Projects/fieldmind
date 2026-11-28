@@ -20,7 +20,7 @@ flowchart LR
     subgraph L["Laptop, no internet"]
         API["FastAPI"] --> STT["faster-whisper<br/>speech to text"]
         API --> C["2 distil-trained classifiers<br/>activity + problem"]
-        API --> G["Gemma 3 4B<br/>cited answers"]
+        API --> G["Qwen3-4B-Instruct<br/>cited answers"]
         API --> TTS["Gradium Phonon<br/>text to speech"]
         API <--> DB[("ClickHouse chDB<br/>reports + labels")]
     end

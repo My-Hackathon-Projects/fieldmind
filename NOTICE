@@ -16,8 +16,8 @@ MODELS
 
 Qwen3-0.6B (Qwen team, Alibaba Cloud)                 Apache License 2.0
   Base model of the fine-tuned classifiers and of the benchmark baseline.
-Gemma 3 4B and 1B instruct (Google)                   Gemma Terms of Use
-  Answer model, run as GGUF files from ggml-org.
+Qwen3-4B-Instruct-2507 (Qwen team, Alibaba Cloud)  Apache License 2.0
+  Answer model, run as a GGUF file converted by unsloth.
 Gradium Phonon 31m English (gradium/phonon-31m-en)    Apache License 2.0
   Text to speech. The multilingual 40m model (CC BY-NC) is not used.
 Whisper small.en and base.en (OpenAI), CTranslate2 conversions by Systran    MIT License

@@ -28,6 +28,11 @@ ERROR_EXCERPT_CHARS = 200
 MS_PER_S = 1000.0
 # The answer model groups citations as [1, 2]; the app links each [n] to its source.
 GROUPED_CITATION = re.compile(r"\[(\d+(?:\s*,\s*\d+)+)\]")
+# The model sometimes copies the prompt's [n] placeholder or cites a number it was not given.
+CITATION = re.compile(r"\s*\[([^\]]*)\]")
+# A sentence ends at . ! or ? followed by a space or the end, so 7.1 m3 is not an end.
+SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+COMPLETE_ENDINGS = (".", "!", "?", "]")
 
 
 class ModelError(RuntimeError):
@@ -56,6 +61,19 @@ class Answer:
 def _split_citations(text: str) -> str:
     return GROUPED_CITATION.sub(
         lambda match: "".join(f"[{n.strip()}]" for n in match.group(1).split(",")), text)
+
+
+def tidy_answer(text: str, sources: int) -> str:
+    """Keep only citations of sources 1..sources, and drop a sentence cut off by the token limit."""
+    def keep(match: re.Match[str]) -> str:
+        number = match.group(1).strip()
+        return match.group(0) if number.isdecimal() and 1 <= int(number) <= sources else ""
+
+    tidied = CITATION.sub(keep, _split_citations(text)).strip()
+    if tidied.endswith(COMPLETE_ENDINGS):
+        return tidied
+    ends = [match.end() for match in SENTENCE_END.finditer(tidied)]
+    return tidied[:ends[-1]] if ends else tidied
 
 
 class LlmClient:
@@ -92,7 +110,7 @@ class LlmClient:
         user = answer_input(question, entries, self._prompts.glossary)
         body = chat_body(ANSWER_PROMPT, user, ANSWER_TEMPERATURE, ANSWER_MAX_TOKENS)
         text, ms = await self._chat(ANSWER, body, self._settings.answer_timeout_s)
-        return Answer(text=_split_citations(text), ms=ms)
+        return Answer(text=tidy_answer(text, len(entries)), ms=ms)
 
     async def health(self) -> dict[str, bool]:
         names = list(self._urls)

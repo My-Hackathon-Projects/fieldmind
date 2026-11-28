@@ -178,7 +178,7 @@ There is **no published baseline for activity-code classification on Volve**, so
 | Component | Model / tool | Runs | Licence / notes |
 | --- | --- | --- | --- |
 | **Log-entry classifier** (core) | Students trained with **distil labs** (classification task): **Qwen3-0.6B**, the best activity model (accuracy 0.64, macro-F1 0.60), and **Qwen3.5-0.8B**, the best problem model so far (accuracy 0.885, F1 0.44). Qwen3-1.7B and Qwen3.5-2B are being tested; nothing above 2B, because the classifier must fit a phone. Teacher and judge: GLM-5.3 (`zai.glm-5.3-low-thinking`). Training data: iteration 1 used real crew labels capped per label (6,338 activity, 5,341 problem rows); iteration 2 trains on all 19,490 real labelled training entries; a data-mix sweep is measuring the best ratio. | Laptop, offline, Q8_0 GGUF (about 600 MB for 0.6B) served by llama-server, about 121 to 131 ms median per entry. iPhone 17 via llama.cpp (P0) | distil supports students from 135M to 8B and 5 task types ([model list](https://deepwiki.com/distil-labs/distil-cli-skill/3.3-model-selection), [task types](https://deepwiki.com/distil-labs/distil-cli-skill/4-task-types)). distil reports 3 to 4B students matching 70 to 120B teachers on 9 of 10 benchmarks ([paper](https://ceur-ws.org/Vol-4200/keynote2.pdf)) |
-| **Answer writer** ("what happened and what worked?") | **Gemma 3 4B**, stock, given the retrieved report text only | Laptop, offline, via llama.cpp | Picked because it scored 71.3% on FormationEval versus 57.6% for Llama 3.2 3B. Stretch: distil open-book QA fine-tune |
+| **Answer writer** ("what happened and what worked?") | **Qwen3-4B-Instruct-2507**, stock, given the retrieved report text only | Laptop, offline, via llama.cpp | Replaced Gemma 3 4B: we measured it against Gemma 3 4B on 8 fixed questions with the same prompt: 3 against 11 unsupported claims, every date and number found in its sources, 2.4 s median per answer |
 | **Speech to text** (spoken questions) | **whisper.cpp** (small.en, or large-v3-turbo on a strong laptop). Alternative: [Kyutai STT 1B](https://huggingface.co/kyutai/stt-1b-en_fr) (English/French, 0.5 s delay, CC-BY 4.0) | Laptop, offline | Gradium's own speech-to-text is cloud-only, so we do not use it |
 | **Text to speech** (answers read aloud) | **Gradium Phonon**, `phonon:40m-en` or `phonon:31m-en` | Laptop, offline | Open weights, **Apache 2.0**, 31M parameters, 64.5 MB (q8), ~100 voices ([model card](https://huggingface.co/gradium/phonon-31m-en)). Runs with `pip install ptts` or Ollama (`ollama run phonon`, Apple Silicon) ([Ollama](https://ollama.com/library/phonon:31m-en)). German, French, Spanish and Portuguese variants exist |
 | **Report database and search** | **ClickHouse chDB** (ClickHouse embedded in Python) | Laptop, offline, in-process | Holds reports, entries, labels and depths. SQL filters by well, depth, section and label; optional local embeddings for similarity |
@@ -239,14 +239,14 @@ There is **no published baseline for activity-code classification on Volve**, so
 6. Use Tavily to collect public IADC code definitions and drilling glossaries. Write one plain description per class (distil needs `classes_description`).
 7. Pick seed entries from **training** wells only (40 per activity label, 100 per problem class).
 8. Create accounts: distil labs ($200 free credits), ClickHouse, Aikido, Tavily.
-9. On the laptop (Apple M5 Pro, 24 GB RAM), install and time llama.cpp (Qwen3-0.6B, Gemma 3 4B), whisper.cpp, Phonon and chDB. Targets: classifier under 1 second per entry; answer under 10 seconds.
+9. On the laptop (Apple M5 Pro, 24 GB RAM), install and time llama.cpp (Qwen3-0.6B, Qwen3-4B-Instruct-2507), whisper.cpp, Phonon and chDB. Targets: classifier under 1 second per entry; answer under 10 seconds.
 
 ### Saturday 28 Nov
 
 10. **10:45 to 11:30:** launch distil training run 1 (Qwen3-0.6B and Qwen3.5-0.8B).
 11. **11:30 to 15:00, Person B:** load everything into chDB; search screen with filters for well, depth, section, label and problem.
 12. **11:30 to 15:00, Person A:** score the base models, the teacher and the frontier models on the test set; finish the eval script (macro-F1, problem F1, per-class table, speed).
-13. **15:00 to 18:00, Person B:** the "ask" box (chDB retrieval, then Gemma 3 4B answer with citations); Phonon read-out; whisper for spoken questions.
+13. **15:00 to 18:00, Person B:** the "ask" box (chDB retrieval, then Qwen3-4B-Instruct-2507 answer with citations); Phonon read-out; whisper for spoken questions.
 14. **When the model is ready (~afternoon):** download the GGUF, run the eval, start run 2 on every real training entry.
 15. **18:00 to 23:00:** label every entry with the model; problem-time dashboard; hidden-problem list; "paste a new log line" box.
 

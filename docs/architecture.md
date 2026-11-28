@@ -53,7 +53,7 @@ This mirrors how rigs really work: an edge server on the rig's own network, with
 ### Why not everything on the phone (verified constraints)
 
 1. **ClickHouse chDB has no iOS or Android build.** It ships for macOS and Linux on x86_64 and ARM64 only. If ClickHouse is one of our 4 partner technologies, it must run on the laptop.
-2. **The answer model (Gemma 3 4B, 2.49 GB at Q4_K_M) plus Whisper** is too heavy to run next to the classifier on a phone, and too risky to build natively in 2 days.
+2. **The answer model (Qwen3-4B-Instruct-2507, 2.50 GB at Q4_K_M) plus Whisper** is too heavy to run next to the classifier on a phone, and too risky to build natively in 2 days.
 3. **distil labs officially supports only vLLM for local serving** (GPU). We merge the adapter and convert it to GGUF (section 8). That same GGUF file is what llama.cpp needs on iOS.
 4. **A 2-person team has about 30 hours.** A native iOS plus Android app is not realistic. A PWA is.
 
@@ -80,7 +80,7 @@ flowchart LR
             STT["faster-whisper<br/>speech to text"]
             C1["llama-server :8081<br/>activity classifier<br/>(distil-trained Qwen3-0.6B)"]
             C2["llama-server :8082<br/>problem classifier<br/>(distil-trained Qwen3.5-0.8B)"]
-            G["llama-server :8083<br/>Gemma 3 4B answers"]
+            G["llama-server :8083<br/>Qwen3-4B-Instruct-2507 answers"]
             TTS["Gradium Phonon<br/>text to speech"]
             DB[("ClickHouse chDB<br/>reports + labels")]
         end
@@ -158,7 +158,7 @@ sequenceDiagram
     participant S as faster-whisper
     participant I as TF-IDF index (in memory)
     participant D as chDB
-    participant G as Gemma 3 4B
+    participant G as Qwen3-4B-Instruct-2507
     participant T as Phonon
     U->>W: "When did we have lost circulation, and what fixed it?"
     W->>A: POST /api/stt → text
@@ -197,7 +197,7 @@ flowchart LR
 | Item | Minimum | Recommended | Why |
 | --- | --- | --- | --- |
 | Laptop OS | macOS 12+ or Linux (x86_64 or ARM64) | Apple Silicon Mac | chDB does not support Windows. On Windows, use WSL2 (Ubuntu) and accept the extra network step. |
-| Laptop | Apple M5 Pro, 24 GB RAM (our laptop) | n/a | Two Q8_0 classifiers (about 600 MB for the 0.6B), Gemma 3 4B Q4_K_M (2.49 GB), Whisper small (about 0.5 GB), plus Python |
+| Laptop | Apple M5 Pro, 24 GB RAM (our laptop) | n/a | Two Q8_0 classifiers (about 600 MB for the 0.6B), Qwen3-4B-Instruct-2507 Q4_K_M (2.50 GB), Whisper small (about 0.5 GB), plus Python |
 | Free disk | 15 GB | 25 GB | Models, Python packages, llama.cpp build, HF cache for the merge step |
 | Phones | Any iPhone (iOS 16+) or Android with Chrome for the PWA | iPhone 17, which also runs the classifier (issue #36) | Test both early |
 | Router | Any Wi-Fi router or travel router (e.g. a GL.iNet), **no WAN cable** | Same | A network with no internet that both devices join |
@@ -299,7 +299,7 @@ The ignore list is in `.gitignore` and the environment variable names are in `.e
 
 ### 5.4 Glossary: `pipeline/data/glossary.py` (build time, Tavily partner)
 
-Daily reports are full of abbreviations (POOH, RIH, TIH, BHA, MU, LOT, FIT, WOW, BOP). The glossary is used in three places: the label definitions in `job_description.json`, the Whisper vocabulary hint, and the answer prompt so Gemma can expand them. Tavily finds the public definitions; a human checks them; the checked JSON is committed. **Tavily never runs at run time.**
+Daily reports are full of abbreviations (POOH, RIH, TIH, BHA, MU, LOT, FIT, WOW, BOP). The glossary is used in three places: the label definitions in `job_description.json`, the Whisper vocabulary hint, and the answer prompt so the answer model can expand them. Tavily finds the public definitions; a human checks them; the checked JSON is committed. **Tavily never runs at run time.**
 
 `make glossary` runs `pipeline/data/glossary.py`, which searches every term in `server/glossary.json` and writes the evidence to `data/glossary_raw.json` for checking the definitions.
 
@@ -417,7 +417,7 @@ hf download ggml-org/Qwen3-0.6B-GGUF --include "*Q8_0*" --local-dir models/
 source .env
 llama-server -m models/fm-activity-q8_0.gguf --host 127.0.0.1 --port 8081 -c 2048 --jinja --api-key "$FM_LLM_KEY"
 llama-server -m models/fm-problem-q8_0.gguf  --host 127.0.0.1 --port 8082 -c 2048 --jinja --api-key "$FM_LLM_KEY"
-llama-server -m models/gemma-3-4b-it-Q4_K_M.gguf --host 127.0.0.1 --port 8083 -c 8192 --jinja --api-key "$FM_LLM_KEY"
+llama-server -m models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf --host 127.0.0.1 --port 8083 -c 8192 --jinja --api-key "$FM_LLM_KEY"
 # eval only:
 llama-server -m models/Qwen3-0.6B-Q8_0.gguf --host 127.0.0.1 --port 8084 -c 2048 --jinja --api-key "$FM_LLM_KEY"
 ```
@@ -448,13 +448,13 @@ Our GGUF must answer like distil's own evaluation. `distil slm download-predicti
 
 | Job | Model | Licence | Size | Install |
 | --- | --- | --- | --- | --- |
-| Answer writer | Gemma 3 4B instruct, `ggml-org/gemma-3-4b-it-GGUF`, Q4_K_M | Gemma terms of use | 2.49 GB | `hf download ggml-org/gemma-3-4b-it-GGUF --include "*Q4_K_M*" --local-dir models/` |
+| Answer writer | Qwen3-4B-Instruct-2507, `unsloth/Qwen3-4B-Instruct-2507-GGUF`, Q4_K_M | Apache 2.0 | 2.50 GB | `hf download unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/` |
 | Speech to text | faster-whisper `small.en` (CPU, int8) | MIT | ~0.5 GB | `pip install faster-whisper` (bundles FFmpeg through PyAV, so no system FFmpeg)|
 | Text to speech | **Gradium Phonon** `gradium/phonon-31m-en`, q8 | Apache 2.0 | 64.5 MB | `pip install ptts` |
 
 **Why these:**
 
-- **Gemma 3 4B** answers only from retrieved entries, so it needs reading skill, not drilling knowledge. It scored 71.3% on FormationEval versus 57.6% for Llama 3.2 3B. If it is too slow on your laptop (measure: answer in under about 6 s), switch to Gemma 3 1B.
+- **Qwen3-4B-Instruct-2507** answers only from retrieved entries, so it needs reading skill, not drilling knowledge. It replaced Qwen3-4B-Instruct-2507 because we measured it against Qwen3-4B-Instruct-2507 on 8 fixed questions with the same prompt: 3 against 11 unsupported claims, every date and number found in its sources, 2.4 s median per answer.
 - **faster-whisper** runs well on CPU with int8 and decodes the phone's WebM/Opus (Chrome) and MP4/AAC (Safari) uploads directly. Use `base.en` on a slow laptop. Gradium's own speech-to-text is a cloud API, so it is not used.
 - **Phonon 31m-en** is the English, Apache-licensed Phonon model (the 40m multilingual one is CC BY-NC). It starts speaking in ~28 ms and has ~100 voices.
 
@@ -551,7 +551,7 @@ Pinned with hashes in `requirements.txt`, compiled from `requirements.in` by `ma
 | GET | `/api/health` | none | status of each local model server | no token needed, no data |
 | POST | `/api/stt` | multipart `audio` (≤ 5 MB) | `{text}` | faster-whisper |
 | POST | `/api/classify` | `{text, wellbore?, md_m?, save?}` | `{label, problem, similar:[...], ms}` | both distil models in parallel |
-| POST | `/api/ask` | `{question, wellbore?}` | `{answer, sources:[...], ms}` | retrieval + Gemma |
+| POST | `/api/ask` | `{question, wellbore?}` | `{answer, sources:[...], ms}` | retrieval + answer model |
 | POST | `/api/tts` | `{text}` (≤ 600 chars) | `audio/wav` | Phonon |
 | GET | `/api/stats` | none | problem hours by wellbore and label | chDB |
 | GET | `/api/wellbores` | none | allow-list | chDB |
@@ -635,7 +635,7 @@ async def answer(question: str, entries: list[dict], glossary: str) -> str:
                        [{"role": "system", "content": ANSWER_SYSTEM.format(glossary=glossary)},
                         {"role": "user", "content": f"Entries:\n{context}\n\nQuestion: {question}"}],
                        max_tokens=220, temperature=0.2,
-                       chat_template_kwargs={})   # Gemma has no thinking switch
+                       chat_template_kwargs={})   # the instruct model has no thinking mode
 ```
 
 ### 11.5 `server/speech.py`
@@ -1161,7 +1161,7 @@ If a judge asks "why is Tavily not used at run time?": "Because the whole point 
 ### 16.1 Setup (no product code)
 
 - [ ] All accounts (3.4). `distil signup`. Ask about hackathon credits.
-- [ ] Install Python 3.11+, llama.cpp, mkcert. Download Gemma, base Qwen3-0.6B GGUF, Whisper `small.en`, Phonon (section 9).
+- [ ] Install Python 3.11+, llama.cpp, mkcert. Download Qwen3-4B-Instruct-2507, base Qwen3-0.6B GGUF, Whisper `small.en`, Phonon (section 9).
 - [ ] Router + fixed IP + mkcert on both phones. Test the mic on a 5-line test page over HTTPS. (test early)
 - [ ] Post the Discord questions (17.2).
 
@@ -1173,7 +1173,7 @@ If a judge asks "why is Tavily not used at run time?": "Because the whole point 
 | Sat 2 to 3 h | `make baselines` → decide the headline | Tavily glossary → hand-check → `glossary.json` |
 | Sat 3 to 4 h | Job descriptions + configs → `distil dataset create` → teacher evaluation for both tasks | `05_load_chdb.py`; `/api/stats`, `/api/wellbores`; Dashboard tab |
 | Sat 4 to 5 h | Start both `slm create-from-dataset` | `/api/stt` + Log tab push-to-talk on the phone |
-| Sat 5 to 10 h | While training: score the baselines and frontier models on the same 400 rows | `/api/ask` with Gemma + retrieval; `/api/tts` with Phonon; Ask tab |
+| Sat 5 to 10 h | While training: score the baselines and frontier models on the same 400 rows | `/api/ask` with the answer model + retrieval; `/api/tts` with Phonon; Ask tab |
 | Sat 10 to 12 h | `make gguf` → parity check | Connect Aikido, first scan, fix findings |
 | Sat evening | Full eval on all contestants; chart | `/api/classify` end to end with the real models; PWA install on both phones |
 | Sun 0 to 3 h | Hidden-problems hand check (50 entries); README results; classifier on the iPhone 17 | Full offline rehearsal ×3; latency fixes; final Aikido scan + screenshot |
@@ -1198,7 +1198,7 @@ If distil training fails or is slow, keep going with the base model in the app a
 | --- | --- |
 | Phone cannot connect or the mic is blocked | Open `https://localhost:8443` on the laptop (localhost is a secure context) |
 | Speech-to-text mishears | The transcript is editable; type the entry |
-| Gemma too slow | `gemma-3-1b-it` GGUF, or show retrieved entries without a generated answer |
+| Answer model too slow | Show the retrieved entries without a generated answer |
 | Phonon fails | Play the answer through the laptop's `say` command (macOS) and say so honestly; keep a pre-recorded Phonon WAV of the demo answer |
 | GGUF parity is low | Serve with vLLM on any GPU machine on the same router, or show distil's own metrics for the score and keep the GGUF for speed |
 | Live demo dies | The 2-minute video is the backup; play it |
@@ -1218,7 +1218,7 @@ If distil training fails or is slow, keep going with the base model in the app a
 | Our GGUF route differs from distil's vLLM route | Low to medium | Parity check (8.5) |
 | Problem class very rare | Medium | Report precision and recall; pick the training mix with the data-mix sweep |
 | Phone certificate trouble | Medium | Test early; laptop fallback |
-| Laptop too slow for Gemma 4B + Whisper | Medium | Gemma 1B, Whisper `base.en`, keep answers short |
+| Laptop too slow for the answer model + Whisper | Medium | Whisper `base.en`, keep answers short |
 | Licence question from judges | Low | NOTICE file, no data in repo, non-commercial demo, credit Equinor on a slide |
 
 ### 17.2 Ask on Discord
@@ -1251,7 +1251,7 @@ If distil training fails or is slow, keep going with the base model in the app a
 
 **Runtime**
 - llama.cpp: [GitHub](https://github.com/ggml-org/llama.cpp) (llama-server, convert_hf_to_gguf.py, llama-quantize, grammars, iOS/Android examples)
-- Models: [ggml-org/Qwen3-0.6B-GGUF](https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF) · [ggml-org/gemma-3-4b-it-GGUF](https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF) · [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
+- Models: [ggml-org/Qwen3-0.6B-GGUF](https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF) · [unsloth/Qwen3-4B-Instruct-2507-GGUF](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF) · [Qwen/Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B)
 - PEFT: [merge_and_unload](https://huggingface.co/docs/peft/main/en/developer_guides/lora#merge-lora-weights-into-the-base-model)
 - faster-whisper: [GitHub](https://github.com/SYSTRAN/faster-whisper)
 - Gradium: [Phonon release](https://gradium.ai/blog/gradium-releases-phonon) · [phonon-31m-en model card](https://huggingface.co/gradium/phonon-31m-en) · [Phonon on Ollama](https://ollama.com/library/phonon:31m-en)
