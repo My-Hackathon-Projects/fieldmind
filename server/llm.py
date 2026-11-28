@@ -21,8 +21,8 @@ from server.settings import Settings
 ANSWER = "answer"
 HEALTH_PATH = "/health"
 HEALTH_TIMEOUT_S = 2.0
-ANSWER_TEMPERATURE = 0.2
-# Two to four sentences with citations fit well inside this budget.
+ANSWER_TEMPERATURE = 0.0
+# Six cited sentences of under 20 words fit well inside this budget.
 ANSWER_MAX_TOKENS = 320
 ERROR_EXCERPT_CHARS = 200
 MS_PER_S = 1000.0

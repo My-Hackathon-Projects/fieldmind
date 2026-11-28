@@ -8,6 +8,7 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Protocol
 
@@ -26,17 +27,20 @@ FOLLOWING_INDENT = "    "
 
 ANSWER_PROMPT = (
     "You answer a drilling engineer's question about entries from offshore daily drilling "
-    "reports (Equinor Volve field, North Sea). Each numbered entry gives its wellbore, date, "
+    "reports (Equinor Volve field, North Sea). Each numbered entry gives its date, wellbore, "
     "hours, activity, whether the crew logged a problem and of which type, and its text. Lines "
-    f"starting with \"{FOLLOWING_MARK}\" under an entry are what the same report logged next; "
-    "cite them by the number of the entry they sit under. Use only the numbered entries in the "
-    "message and add no facts from anywhere else. State only what the entries say. Say that "
-    "something fixed a problem only when an entry's text says the problem stopped. Answer in 2 "
-    "to 4 sentences. After each sentence, cite by number in square brackets, for example [1] or "
-    "[2][3], only the entries that support that sentence. If no entry describes the event the "
-    "question asks about, say so plainly instead of guessing, and do not present routine work as "
-    "that event. When you explain an abbreviation, use its definition from the glossary in the "
-    "message."
+    f"starting with \"{FOLLOWING_MARK}\" under an entry are what the same report logged next. "
+    "Use only these entries. If no entry describes what the question asks about, answer only "
+    "\"The entries do not cover this.\" Otherwise pick the three entries that best answer the "
+    "question and, in entry order, write for each \"On <date> on <wellbore>, <what happened> "
+    "[n].\" and, only if it has then: lines, \"Next, <what they say was done> [n].\" where n is "
+    "the entry's number. Write at most six sentences, each ending with its [n], in your own "
+    "words and under 20 words, with no heading, list or introduction. Copy dates and numbers "
+    "exactly as written; never add up, convert or estimate them. Say a problem was fixed, freed "
+    "or restored only when a then: line shows full returns or says so; a then: line still "
+    "marked as a problem means it went on. If the question asks what fixed a problem and no "
+    "line shows it stopped, end with \"No entry shows that the problem stopped.\" When you "
+    "explain an abbreviation, use its definition from the glossary in the message."
 )
 
 
@@ -115,20 +119,32 @@ def mentioned(glossary: Sequence[GlossaryTerm], text: str) -> list[GlossaryTerm]
             if any(_pattern(name).search(text) for name in (term.term, *term.aliases))]
 
 
-def _describe(entry: EntryFields) -> str:
+def written_date(iso_date: str) -> str:
+    """A YYYY-MM-DD date as the answer should say it, for example 25 December 1992."""
+    day = date.fromisoformat(iso_date)
+    return f"{day.day} {day:%B} {day.year}"
+
+
+def _flag(entry: EntryFields) -> str:
     if not entry.problem:
-        flag = f"no {PROBLEM}"
-    elif entry.problem_type:
-        flag = f"{PROBLEM} ({entry.problem_type})"
-    else:
-        flag = PROBLEM
-    return (f"{entry.wellbore}, {entry.date}, {entry.hours:g} h, {entry.activity}, {flag}: "
-            f"{entry.text}")
+        return f"no {PROBLEM}"
+    if entry.problem_type:
+        return f"{PROBLEM} ({entry.problem_type})"
+    return PROBLEM
+
+
+def _describe(entry: EntryFields) -> str:
+    return (f"{written_date(entry.date)}, {entry.wellbore}, {entry.hours:g} h, {entry.activity}, "
+            f"{_flag(entry)}: {entry.text}")
+
+
+def _following(entry: EntryFields) -> str:
+    """A later entry of the same report, so of the same date and wellbore as its source."""
+    return f"{FOLLOWING_INDENT}{FOLLOWING_MARK} {entry.hours:g} h, {_flag(entry)}: {entry.text}"
 
 
 def _source_lines(n: int, source: Source) -> list[str]:
-    return [f"[{n}] {_describe(source.entry)}",
-            *(f"{FOLLOWING_INDENT}{FOLLOWING_MARK} {_describe(e)}" for e in source.following)]
+    return [f"[{n}] {_describe(source.entry)}", *(_following(e) for e in source.following)]
 
 
 def _glossary_line(term: GlossaryTerm) -> str:

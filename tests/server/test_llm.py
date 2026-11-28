@@ -103,7 +103,8 @@ def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
     assert sent["temperature"] == ANSWER_TEMPERATURE
     assert sent["messages"][0] == {"role": "system", "content": ANSWER_PROMPT}
     user = sent["messages"][1]["content"]
-    assert "[1] NO 15/9-F-11" in user and "- POOH (also POH): pull out of hole" in user
+    assert "[1] 3 April 2013, NO 15/9-F-11" in user
+    assert "- POOH (also POH): pull out of hole" in user
 
 
 def test_grouped_citations_are_split_into_one_bracket_each() -> None:

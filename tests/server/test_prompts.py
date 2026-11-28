@@ -12,6 +12,7 @@ from server.prompts import (
     answer_input,
     load_prompts,
     mentioned,
+    written_date,
 )
 
 GLOSSARY = (
@@ -75,15 +76,22 @@ def test_terms_match_whole_words_and_aliases_in_any_case() -> None:
     assert mentioned(GLOSSARY, "Got STUCK, low ROP") == [GLOSSARY[1], GLOSSARY[2]]
 
 
-def test_answer_prompt_asks_for_short_answers_cited_only_where_the_entries_say_so() -> None:
-    assert "2 to 4 sentences" in ANSWER_PROMPT
-    assert "[1]" in ANSWER_PROMPT
-    assert "only the numbered entries" in ANSWER_PROMPT
-    assert "State only what the entries say" in ANSWER_PROMPT
-    assert "only the entries that support that sentence" in ANSWER_PROMPT
-    assert "If no entry describes the event the question asks about" in ANSWER_PROMPT
+def test_answer_prompt_fixes_the_format_and_when_a_fix_may_be_named() -> None:
+    assert '"The entries do not cover this."' in ANSWER_PROMPT
+    assert '"On <date> on <wellbore>, <what happened> [n]."' in ANSWER_PROMPT
+    assert '"Next, <what they say was done> [n]."' in ANSWER_PROMPT
+    assert "at most six sentences, each ending with its [n]" in ANSWER_PROMPT
+    assert "Copy dates and numbers exactly as written" in ANSWER_PROMPT
+    assert "only when a then: line shows full returns or says so" in ANSWER_PROMPT
+    assert '"No entry shows that the problem stopped."' in ANSWER_PROMPT
     assert '"then:"' in ANSWER_PROMPT
     assert "glossary" in ANSWER_PROMPT
+
+
+@pytest.mark.parametrize(("iso", "written"), [("1992-12-25", "25 December 1992"),
+                                               ("2013-04-03", "3 April 2013")])
+def test_dates_are_written_out_for_the_model_to_copy(iso: str, written: str) -> None:
+    assert written_date(iso) == written
 
 
 def test_answer_input_numbers_entries_and_defines_the_terms_used() -> None:
@@ -91,8 +99,8 @@ def test_answer_input_numbers_entries_and_defines_the_terms_used() -> None:
                                          Source(entry("Stuck at 2010 m", True))], GLOSSARY)
     assert text == (
         "Entries:\n"
-        "[1] NO 15/9-F-11, 2013-04-03, 2.5 h, drilling_trip, no problem: POOH to shoe\n"
-        "[2] NO 15/9-F-11, 2013-04-03, 2.5 h, drilling_trip, problem: Stuck at 2010 m\n"
+        "[1] 3 April 2013, NO 15/9-F-11, 2.5 h, drilling_trip, no problem: POOH to shoe\n"
+        "[2] 3 April 2013, NO 15/9-F-11, 2.5 h, drilling_trip, problem: Stuck at 2010 m\n"
         "\n"
         "Glossary:\n"
         "- POOH (also POH): pull out of hole\n"
@@ -101,21 +109,18 @@ def test_answer_input_numbers_entries_and_defines_the_terms_used() -> None:
         "Question: Why so slow?")
 
 
-def test_answer_input_shows_the_problem_type_and_what_followed_under_the_source() -> None:
+def test_answer_input_gives_what_followed_without_repeating_the_date_and_wellbore() -> None:
     lost = Source(entry("No returns at 3035 m", True, "circulation loss"),
-                  (entry("Pumped LCM pill, regained circulation"), entry("POH to 2927 m")))
+                  (entry("Pumped LCM pill, regained circulation"),
+                   entry("Losses again", True, "circulation loss")))
     text = answer_input("What fixed it?", [lost, Source(entry("Drilled ahead"))], GLOSSARY)
     assert text == (
         "Entries:\n"
-        "[1] NO 15/9-F-11, 2013-04-03, 2.5 h, drilling_trip, problem (circulation loss): "
+        "[1] 3 April 2013, NO 15/9-F-11, 2.5 h, drilling_trip, problem (circulation loss): "
         "No returns at 3035 m\n"
-        "    then: NO 15/9-F-11, 2013-04-03, 2.5 h, drilling_trip, no problem: "
-        "Pumped LCM pill, regained circulation\n"
-        "    then: NO 15/9-F-11, 2013-04-03, 2.5 h, drilling_trip, no problem: POH to 2927 m\n"
-        "[2] NO 15/9-F-11, 2013-04-03, 2.5 h, drilling_trip, no problem: Drilled ahead\n"
-        "\n"
-        "Glossary:\n"
-        "- POOH (also POH): pull out of hole\n"
+        "    then: 2.5 h, no problem: Pumped LCM pill, regained circulation\n"
+        "    then: 2.5 h, problem (circulation loss): Losses again\n"
+        "[2] 3 April 2013, NO 15/9-F-11, 2.5 h, drilling_trip, no problem: Drilled ahead\n"
         "\n"
         "Question: What fixed it?")
 
