@@ -55,6 +55,7 @@ class SafetyTerms:
 class ProblemRules:
     threshold: float
     terms: SafetyTerms
+    terms_source: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -112,11 +113,15 @@ def read_json(path: Path) -> dict[str, Any]:
     return data
 
 
-def load_terms(path: Path = SAFETY_TERMS_FILE) -> SafetyTerms:
+def _parsed(data: dict[str, Any], path: Path) -> SafetyTerms:
     try:
-        return parse_terms(read_json(path))
+        return parse_terms(data)
     except (KeyError, TypeError) as error:
         raise ValueError(f"{path} is missing {error}") from error
+
+
+def load_terms(path: Path = SAFETY_TERMS_FILE) -> SafetyTerms:
+    return _parsed(read_json(path), path)
 
 
 def load_threshold(path: Path = THRESHOLD_FILE) -> float:
@@ -127,7 +132,9 @@ def load_threshold(path: Path = THRESHOLD_FILE) -> float:
 
 
 def load_rules() -> ProblemRules:
-    return ProblemRules(load_threshold(), load_terms())
+    """The threshold and the terms, with the term file as written for the phone to parse."""
+    source = read_json(SAFETY_TERMS_FILE)
+    return ProblemRules(load_threshold(), _parsed(source, SAFETY_TERMS_FILE), source)
 
 
 def _starts(clause: Sequence[str], phrase: Phrase) -> list[int]:

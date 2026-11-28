@@ -16,8 +16,10 @@ from pipeline.inference.chat import (
     CHAT_PATH,
     REPLY_EXCERPT_CHARS,
     chat_body,
+    label_probability,
     reply_text,
     request_body,
+    scored_request_body,
 )
 from server.prompts import ACTIVITY, ANSWER_PROMPT, NOT_COVERED, Prompts, Source, answer_input
 from server.settings import Settings
@@ -90,9 +92,16 @@ class LlmClient:
         return await self._classify(ACTIVITY, self._prompts.activity_system,
                                     self._prompts.activity_labels, text, earlier)
 
-    async def classify_problem(self, text: str, earlier: Sequence[str]) -> str:
-        return await self._classify(PROBLEM, self._prompts.problem_system,
-                                    self._prompts.problem_labels, text, earlier)
+    async def problem_probability(self, text: str, earlier: Sequence[str]) -> float:
+        """P(problem) from the problem model's first token, with the label grammar on."""
+        labels = self._prompts.problem_labels
+        body = scored_request_body(self._prompts.problem_system,
+                                   model_input(text, list(earlier)), labels)
+        payload = await self._post(PROBLEM, body, self._settings.model_timeout_s)
+        try:
+            return label_probability(payload, PROBLEM, labels)
+        except ValueError as error:
+            raise ModelError(PROBLEM, f"sent no label probabilities: {error}") from error
 
     async def answer(self, question: str, entries: Sequence[Source]) -> str:
         user = answer_input(question, entries, self._prompts.glossary)
@@ -114,6 +123,13 @@ class LlmClient:
         return label
 
     async def _chat(self, server: str, body: dict[str, Any], timeout_s: float) -> str:
+        payload = await self._post(server, body, timeout_s)
+        try:
+            return reply_text(payload)
+        except ValueError as error:
+            raise ModelError(server, f"sent an unreadable reply: {error}") from error
+
+    async def _post(self, server: str, body: dict[str, Any], timeout_s: float) -> Any:
         try:
             response = await self._http.post(f"{self._urls[server]}{CHAT_PATH}", json=body,
                                              timeout=timeout_s)
@@ -126,7 +142,7 @@ class LlmClient:
             excerpt = response.text[:REPLY_EXCERPT_CHARS]
             raise ModelError(server, f"returned HTTP {response.status_code}: {excerpt}")
         try:
-            return reply_text(response.json())
+            return response.json()
         except ValueError as error:
             raise ModelError(server, f"sent an unreadable reply: {error}") from error
 

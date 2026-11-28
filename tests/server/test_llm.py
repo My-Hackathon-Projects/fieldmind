@@ -1,5 +1,6 @@
 import asyncio
 import json
+import math
 import socket
 from collections.abc import Callable
 from typing import Any
@@ -32,6 +33,13 @@ def reply(content: str) -> httpx.Response:
     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
 
+def scored(content: str, p_problem: float) -> httpx.Response:
+    top = [{"token": "problem", "logprob": math.log(p_problem)},
+           {"token": "ok", "logprob": math.log(1 - p_problem)}]
+    return httpx.Response(200, json={"choices": [{
+        "message": {"content": content}, "logprobs": {"content": [{"top_logprobs": top}]}}]})
+
+
 def recording(content: str, seen: list[httpx.Request]) -> Handler:
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
@@ -53,13 +61,19 @@ def body(request: httpx.Request) -> dict[str, Any]:
 
 def test_problem_request_uses_the_grammar_prompt_and_model_input() -> None:
     seen: list[httpx.Request] = []
-    result = call(recording("problem", seen), "classify_problem", "Stuck at 2010 m", ["RIH"])
-    assert result == "problem"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return scored("ok", 0.3)
+
+    result = call(handler, "problem_probability", "Stuck at 2010 m", ["RIH"])
+    assert result == pytest.approx(0.3)
     request = seen[0]
     assert str(request.url) == "http://127.0.0.1:9102/v1/chat/completions"
     assert request.headers["Authorization"] == "Bearer test-key"
     sent = body(request)
     assert sent["grammar"] == grammar(["problem", "ok"])
+    assert sent["logprobs"] is True
     assert sent["chat_template_kwargs"] == {"enable_thinking": False}
     assert sent["temperature"] == 0
     assert sent["messages"] == [
@@ -102,8 +116,13 @@ def test_grouped_citations_are_split_into_one_bracket_each() -> None:
 
 
 def test_a_label_outside_the_list_raises() -> None:
-    with pytest.raises(ModelError, match="problem model server returned 'maybe'"):
-        call(lambda request: reply("maybe"), "classify_problem", "RIH", [])
+    with pytest.raises(ModelError, match="activity model server returned 'maybe'"):
+        call(lambda request: reply("maybe"), "classify_activity", "RIH", [])
+
+
+def test_a_problem_reply_without_probabilities_raises() -> None:
+    with pytest.raises(ModelError, match="problem model server sent no label probabilities"):
+        call(lambda request: reply("ok"), "problem_probability", "RIH", [])
 
 
 @pytest.mark.parametrize("error", [httpx.ConnectError("refused"), httpx.ReadTimeout("slow")])
@@ -123,7 +142,7 @@ def test_a_loading_server_is_unavailable() -> None:
 
 def test_a_server_error_raises_with_its_status_and_body() -> None:
     with pytest.raises(ModelError, match="problem model server returned HTTP 500: boom") as info:
-        call(lambda request: httpx.Response(500, text="boom"), "classify_problem", "RIH", [])
+        call(lambda request: httpx.Response(500, text="boom"), "problem_probability", "RIH", [])
     assert not isinstance(info.value, ModelUnavailable)
 
 
@@ -137,9 +156,9 @@ def test_requests_use_the_timeouts_from_settings() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         timeouts.append(request.extensions["timeout"]["read"])
-        return reply("ok" if request.url.port == 9102 else "answer")
+        return scored("ok", 0.1) if request.url.port == 9102 else reply("answer")
 
-    call(handler, "classify_problem", "RIH", [])
+    call(handler, "problem_probability", "RIH", [])
     call(handler, "answer", "q", [])
     assert timeouts == [SETTINGS.model_timeout_s, SETTINGS.answer_timeout_s]
 
@@ -165,7 +184,7 @@ def test_a_closed_port_fails_fast_with_unavailable() -> None:
 
     async def go() -> None:
         async with LlmClient(settings, PROMPTS) as client:
-            await client.classify_problem("RIH", [])
+            await client.problem_probability("RIH", [])
 
     with pytest.raises(ModelUnavailable, match="problem model server is not reachable"):
         asyncio.run(go())

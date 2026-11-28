@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from server.app import create_app
 from server.llm import ModelError, ModelUnavailable
 from server.prompts import Source, load_prompts
+from server.safety import MODEL_REASON, SAFETY_REASON, SAFETY_TERMS_FILE, load_threshold
 from server.settings import Settings, load_settings
 from server.store import Entry
 from server.voice.base import Transcript, UnusableRecording, VoiceError
@@ -79,8 +80,9 @@ class FakeRetriever:
 
 class FakeLlm:
     def __init__(self, error: Exception | None = None,
-                 health: dict[str, bool] | None = None) -> None:
+                 health: dict[str, bool] | None = None, p_problem: float = 0.9) -> None:
         self.error = error
+        self.p_problem = p_problem
         self.servers = health or {"activity": True, "problem": True, "answer": True}
         self.sources: list[Source] = []
         self.calls = 0
@@ -94,9 +96,9 @@ class FakeLlm:
         self._check()
         return "drilling_trip"
 
-    async def classify_problem(self, text: str, earlier: Sequence[str]) -> str:
+    async def problem_probability(self, text: str, earlier: Sequence[str]) -> float:
         self._check()
-        return "problem"
+        return self.p_problem
 
     async def answer(self, question: str, entries: Sequence[Source]) -> str:
         self._check()
@@ -213,6 +215,33 @@ def test_classify_returns_labels_and_similar_entries_and_logs_the_entry(api: Api
     assert (logged.wellbore, logged.text, logged.activity, logged.problem) == (
         WELLBORES[0], CLASSIFY["text"], "drilling_trip", True)
     assert logged.id.startswith("field-") and logged.id.endswith("#1")
+
+
+def test_classify_says_why_an_entry_is_a_problem_with_the_model_confidence(api: Api) -> None:
+    body = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY).json()
+
+    assert body["problem_confidence"] == pytest.approx(0.9)
+    assert body["problem_reasons"] == [MODEL_REASON, SAFETY_REASON]
+    assert body["safety_terms"] == ["lost circulation"]
+
+
+def test_a_safety_term_flags_and_logs_an_entry_the_model_calls_ok() -> None:
+    api = Api(FakeLlm(p_problem=0.01))
+
+    body = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY).json()
+
+    assert (body["problem"], body["problem_reasons"]) == (True, [SAFETY_REASON])
+    assert api.store.inserted[0].problem is True
+
+
+def test_an_entry_below_the_threshold_without_safety_terms_is_ok() -> None:
+    api = Api(FakeLlm(p_problem=load_threshold() / 2))
+    routine = {**CLASSIFY, "text": "Drilled 12 1/4in hole to 1200 m"}
+
+    body = api.client.post("/api/classify", headers=AUTH, json=routine).json()
+
+    assert (body["problem"], body["problem_reasons"], body["safety_terms"]) == (False, [], [])
+    assert api.store.inserted[0].problem is False
 
 
 def test_classify_without_a_wellbore_searches_everything_and_logs_nothing(api: Api) -> None:
@@ -525,6 +554,7 @@ def test_ondevice_names_the_model_files_with_the_prompts_and_labels_the_laptop_u
 
     assert body["problem"]["url"].startswith("/models/problem.gguf?v=")
     assert body["activity"]["url"].startswith("/models/activity.gguf?v=")
+    alert = body.pop("alert")
     assert {task: {k: v for k, v in model.items() if k != "url"}
             for task, model in body.items()} == {
         "problem": {"system": prompts.problem_system, "labels": ["problem", "ok"]},
@@ -532,6 +562,8 @@ def test_ondevice_names_the_model_files_with_the_prompts_and_labels_the_laptop_u
                      "labels": ["drilling_drill", "drilling_trip", "other"]}}
     for model in body.values():
         assert model_api.client.get(model["url"]).status_code == 200
+    assert alert == {"threshold": load_threshold(),
+                     "safety_terms": json.loads(SAFETY_TERMS_FILE.read_text())}
 
 
 def test_a_replaced_model_file_gets_a_new_url(model_api: Api, tmp_path: Path) -> None:

@@ -4,7 +4,7 @@ import asyncio
 import time
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Any, Protocol
@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from pipeline.data.labels import PROBLEM
 from server.auth import require_token
 from server.prompts import ACTIVITY, Source, load_prompts
+from server.safety import ProblemRules, decide, load_rules
 from server.schemas import (
     AskRequest,
     AskResponse,
@@ -23,6 +24,7 @@ from server.schemas import (
     ClassifyResponse,
     EntryOut,
     HealthResponse,
+    OnDeviceAlert,
     OnDeviceModel,
     OnDeviceResponse,
     SourceOut,
@@ -73,7 +75,7 @@ class EntrySearch(Protocol):
 
 class Models(Protocol):
     async def classify_activity(self, text: str, earlier: Sequence[str]) -> str: ...
-    async def classify_problem(self, text: str, earlier: Sequence[str]) -> str: ...
+    async def problem_probability(self, text: str, earlier: Sequence[str]) -> float: ...
     async def answer(self, question: str, entries: Sequence[Source]) -> str: ...
     async def health(self) -> dict[str, bool]: ...
 
@@ -86,6 +88,7 @@ class Services:
     llm: Models
     stt: SpeechToText
     tts: TextToSpeech
+    rules: ProblemRules = field(default_factory=load_rules)
 
 
 def get_services(request: Request) -> Services:
@@ -172,24 +175,29 @@ def protected(token: str) -> APIRouter:
                                   labels=list(prompts.problem_labels)),
             activity=OnDeviceModel(url=model_url(ACTIVITY, settings.activity_model),
                                    system=prompts.activity_system,
-                                   labels=list(prompts.activity_labels)))
+                                   labels=list(prompts.activity_labels)),
+            alert=OnDeviceAlert(threshold=services.rules.threshold,
+                                safety_terms=services.rules.terms_source))
 
     @router.post("/classify")
     async def classify(body: ClassifyRequest, services: ServicesDep) -> ClassifyResponse:
         start = time.perf_counter()
         wellbore = _wellbore(services.store, body.wellbore)
-        activity, problem, similar = await asyncio.gather(
+        activity, probability, similar = await asyncio.gather(
             services.llm.classify_activity(body.text, body.earlier),
-            services.llm.classify_problem(body.text, body.earlier),
+            services.llm.problem_probability(body.text, body.earlier),
             run_in_threadpool(services.retriever.similar, body.text, SIMILAR_ENTRIES, wellbore))
-        is_problem = problem == PROBLEM
+        decision = decide(probability, body.text, services.rules)
         if wellbore is not None:
             entry_id = f"{FIELD_DOC_PREFIX}{uuid.uuid4().hex}{ID_SEPARATOR}{FIELD_ROW}"
             await run_in_threadpool(_record, services, Entry(
                 id=entry_id, wellbore=wellbore, date=date.today().isoformat(),
-                hours=FIELD_HOURS, text=body.text, activity=activity, problem=is_problem,
-                problem_type=FIELD_PROBLEM_TYPE))
-        return ClassifyResponse(activity=activity, problem=is_problem, ms=elapsed_ms(start),
+                hours=FIELD_HOURS, text=body.text, activity=activity,
+                problem=decision.problem, problem_type=FIELD_PROBLEM_TYPE))
+        return ClassifyResponse(activity=activity, problem=decision.problem,
+                                problem_confidence=decision.confidence,
+                                problem_reasons=decision.reasons, safety_terms=decision.terms,
+                                ms=elapsed_ms(start),
                                 similar=[EntryOut.of(entry) for entry, _ in similar])
 
     @router.post("/ask")

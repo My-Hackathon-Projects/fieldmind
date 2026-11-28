@@ -1,7 +1,7 @@
 """Request and response bodies of the HTTP API, with the input limits from settings."""
 
 from dataclasses import asdict
-from typing import Annotated, Self
+from typing import Annotated, Any, Self
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -56,6 +56,9 @@ class SourceOut(EntryOut):
 class ClassifyResponse(BaseModel):
     activity: str
     problem: bool
+    problem_confidence: float
+    problem_reasons: list[str]
+    safety_terms: list[str]
     ms: float
     similar: list[EntryOut]
 
@@ -98,6 +101,12 @@ class OnDeviceModel(BaseModel):
     labels: list[str]
 
 
+class OnDeviceAlert(BaseModel):
+    threshold: float
+    safety_terms: dict[str, Any]
+
+
 class OnDeviceResponse(BaseModel):
     problem: OnDeviceModel
     activity: OnDeviceModel
+    alert: OnDeviceAlert

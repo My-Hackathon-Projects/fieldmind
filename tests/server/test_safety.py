@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -7,9 +8,10 @@ import pytest
 from server.safety import (
     MODEL_REASON,
     SAFETY_REASON,
-    ProblemRules,
+    SAFETY_TERMS_FILE,
     clauses,
     decide,
+    load_rules,
     load_terms,
     load_threshold,
     matched_terms,
@@ -20,7 +22,7 @@ CASES: list[dict[str, Any]] = json.loads(
     (Path(__file__).parent / "safety_cases.json").read_text())
 TERMS = load_terms()
 THRESHOLD = 0.2
-RULES = ProblemRules(THRESHOLD, TERMS)
+RULES = replace(load_rules(), threshold=THRESHOLD)
 SMALL: dict[str, Any] = {
     "negation": {"before": ["no"], "after": ["static"], "window": 2},
     "ignored": ["kick drill"],
@@ -89,8 +91,11 @@ def test_a_threshold_outside_zero_to_one_is_rejected(tmp_path: Path, threshold: 
         load_threshold(path)
 
 
-def test_the_shipped_threshold_is_a_probability() -> None:
-    assert 0 < load_threshold() <= 1
+def test_the_shipped_rules_carry_the_term_file_as_written_for_the_phone() -> None:
+    rules = load_rules()
+    assert 0 < rules.threshold <= 1
+    assert rules.terms == TERMS
+    assert rules.terms_source == json.loads(SAFETY_TERMS_FILE.read_text())
 
 
 def test_the_model_alone_flags_at_or_above_the_threshold() -> None:
