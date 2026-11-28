@@ -79,7 +79,7 @@ flowchart LR
             API["FastAPI server<br/>HTTPS :8443<br/>pairing token"]
             STT["faster-whisper<br/>speech to text"]
             C1["llama-server :8081<br/>activity classifier<br/>(distil-trained Qwen3-0.6B)"]
-            C2["llama-server :8082<br/>problem classifier<br/>(distil-trained Qwen3.5-0.8B)"]
+            C2["llama-server :8082<br/>problem classifier<br/>(distil-trained Qwen3-0.6B)"]
             G["llama-server :8083<br/>Qwen3-4B-Instruct-2507 answers"]
             TTS["Gradium Phonon<br/>text to speech"]
             DB[("ClickHouse chDB<br/>reports + labels")]
@@ -182,7 +182,7 @@ flowchart LR
     TEST["Held-out test set<br/>(whole wells: F-11 slot and F-10,<br/>3,038 entries, never seen in training)"] --> K["Keyword rules"]
     TEST --> TF["TF-IDF + logistic regression"]
     TEST --> B["Base students<br/>same prompt, same grammar"]
-    TEST --> F["FieldMind<br/>Qwen3-0.6B (activity)<br/>Qwen3.5-0.8B (problem)"]
+    TEST --> F["FieldMind<br/>Qwen3-0.6B (activity)<br/>Qwen3-0.6B (problem)"]
     TEST --> T["Teacher GLM-5.3 and frontier models<br/>GPT-6.1 Terra, Kimi K3.1 Pro,<br/>Claude Sonnet 5.5 (zero-shot)"]
     K & TF & B & F & T --> M["distil metrics on a locked 400-row sample<br/>+ pipeline/evaluation/local_eval.py<br/>accuracy, macro-F1, problem F1, laptop latency"]
     M --> CHART["training-log.md + evaluation.md"]
@@ -350,7 +350,7 @@ The settings are in `distil/activity/config.yaml` and `distil/problem/config.yam
 | Setting | Why |
 | --- | --- |
 | Teacher and judge `zai.glm-5.3-low-thinking` | Writes and validates the synthetic rows and judges answers. Proprietary and other frontier models (GPT-6.1 Terra, Kimi K3.1 Pro, Claude Sonnet 5.5) were scored zero-shot on the same 400 rows for comparison. |
-| Students Qwen3-0.6B and Qwen3.5-0.8B | Qwen3-0.6B is the best activity model (accuracy 0.64, macro-F1 0.60). Qwen3.5-0.8B is the best problem model so far (accuracy 0.885, F1 0.44). Qwen3-1.7B and Qwen3.5-2B are being tested. Nothing above 2B, because the classifier must fit a phone. |
+| Students Qwen3-0.6B and Qwen3.5-0.8B | Qwen3-0.6B ships for both classifiers (on the laptop: activity accuracy 0.655, macro-F1 0.627; problem F1 0.39 at precision 0.59). Qwen3.5-0.8B, Qwen3-1.7B and Qwen3.5-2B were trained for comparison; no size won beyond the noise. Nothing above 2B, because the classifier must fit a phone. |
 | Mutators | Steer what each synthetic row is about (labels, context, problem cases). The values and weights are explained in `docs/evaluation.md`. |
 | `train_generation_target: 1500` | About 1,500 synthetic rows per task. |
 
@@ -550,7 +550,7 @@ Pinned with hashes in `requirements.txt`, compiled from `requirements.in` by `ma
 | --- | --- | --- | --- | --- |
 | GET | `/api/health` | none | status of each local model server | no token needed, no data |
 | POST | `/api/stt` | multipart `audio` (≤ 5 MB) | `{text}` | faster-whisper |
-| POST | `/api/classify` | `{text, wellbore?, md_m?, save?}` | `{label, problem, similar:[...], ms}` | both distil models in parallel |
+| POST | `/api/classify` | `{text, wellbore?, md_m?, save?}` | `{label, problem, problem_confidence, problem_reasons, safety_terms, similar:[...], ms}` | both distil models in parallel; problem is P(problem) of at least 0.25 or a safety term |
 | POST | `/api/ask` | `{question, wellbore?}` | `{answer, sources:[...], ms}` | retrieval + answer model |
 | POST | `/api/tts` | `{text}` (≤ 600 chars) | `audio/wav` | Phonon |
 | GET | `/api/stats` | none | problem hours by wellbore and label | chDB |
@@ -570,7 +570,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TOKEN = os.environ.get("FM_TOKEN") or secrets.token_urlsafe(24)
+TOKEN_BYTES = 32
+TOKEN = os.environ.get("FM_TOKEN") or secrets.token_urlsafe(TOKEN_BYTES)
 LLM_KEY = os.environ.get("FM_LLM_KEY", "")
 ACTIVITY_URL = "http://127.0.0.1:8081/v1/chat/completions"
 PROBLEM_URL = "http://127.0.0.1:8082/v1/chat/completions"
@@ -586,9 +587,11 @@ MAX_AUDIO_BYTES = 5 * 1024 * 1024
 ### 11.4 `server/llm.py`
 
 ```python
+import math
+
 import httpx
 
-from . import prompts, settings
+from . import prompts, safety, settings
 
 _client = httpx.AsyncClient(timeout=60, headers={"Authorization": f"Bearer {settings.LLM_KEY}"})
 
@@ -612,11 +615,33 @@ async def classify_activity(text: str) -> str:
                        max_tokens=12, grammar=_grammar(settings.LABELS))
 
 
-async def classify_problem(text: str) -> str:
-    return await _chat(settings.PROBLEM_URL,
-                       [{"role": "system", "content": prompts.PROBLEM_SYSTEM},
-                        {"role": "user", "content": text}],
-                       max_tokens=4, grammar=_grammar(["problem", "ok"]))
+async def problem_probability(text: str) -> float:
+    """P(problem) from the problem model's first token, with the label grammar on."""
+    body = {"messages": [{"role": "system", "content": prompts.PROBLEM_SYSTEM},
+                         {"role": "user", "content": text}],
+            "temperature": prompts.TEMPERATURE, "max_tokens": 1,
+            "chat_template_kwargs": {"enable_thinking": prompts.THINKING},
+            "grammar": _grammar(["problem", "ok"]), "logprobs": True, "top_logprobs": 20}
+    r = await _client.post(settings.PROBLEM_URL, json=body)
+    r.raise_for_status()
+    top = r.json()["choices"][0]["logprobs"]["content"][0]["top_logprobs"]
+    mass = {"problem": 0.0, "ok": 0.0}
+    for item in top:   # a token counts towards the label it starts
+        for label in mass:
+            if item["token"] and label.startswith(item["token"]):
+                mass[label] += math.exp(item["logprob"])
+                break
+    return mass["problem"] / sum(mass.values())
+
+
+def problem_decision(probability: float, text: str) -> dict:
+    """Problem if P(problem) >= the threshold in server/problem_threshold.json (0.25),
+    or if the entry names a safety term from server/safety_terms.json (server/safety.py)."""
+    terms = safety.matched_terms(text)
+    reasons = (["crew-convention model"] if probability >= safety.THRESHOLD else []) + (
+        ["safety term"] if terms else [])
+    return {"problem": bool(reasons), "confidence": probability, "reasons": reasons,
+            "terms": terms}
 
 
 ANSWER_SYSTEM = (
@@ -808,14 +833,18 @@ async def stt(audio: UploadFile = File(...)):
 @app.post("/api/classify", dependencies=[Depends(auth)])
 async def classify(body: ClassifyIn):
     t0 = time.perf_counter()
-    label, problem = await asyncio.gather(llm.classify_activity(body.text),
-                                          llm.classify_problem(body.text))
+    label, probability = await asyncio.gather(llm.classify_activity(body.text),
+                                              llm.problem_probability(body.text))
+    decision = llm.problem_decision(probability, body.text)
+    problem = decision["problem"]
     ms = round((time.perf_counter() - t0) * 1000)
-    similar = store.similar(body.text, k=3, problems_only=(problem == "problem"))
+    similar = store.similar(body.text, k=3)
     if body.save and body.wellbore in store.WELLBORES:
         store.insert({"id": time.time_ns(), "wellbore": body.wellbore, "md_m": body.md_m,
                       "label": label, "problem": problem, "comment": body.text})
-    return {"label": label, "problem": problem, "similar": similar, "ms": ms}
+    return {"label": label, "problem": problem, "problem_confidence": probability,
+            "problem_reasons": decision["reasons"], "safety_terms": decision["terms"],
+            "similar": similar, "ms": ms}
 
 
 @app.post("/api/ask", dependencies=[Depends(auth)])
@@ -848,7 +877,7 @@ app.mount("/", StaticFiles(directory=str(settings.ROOT / "web"), html=True), nam
 
 
 def pairing_banner(host_ip: str, port: int = 8443):
-    url = f"https://{host_ip}:{port}/#t={settings.TOKEN}"
+    url = f"https://{host_ip}:{port}/#token={settings.TOKEN}"
     qr = qrcode.QRCode()
     qr.add_data(url)
     qr.print_ascii(invert=True)
@@ -865,7 +894,7 @@ async def _banner():
 
 `make run` starts uvicorn on port 8443 with the certificates in `certs/` and one worker. Set `FM_HOST_IP` to the laptop's fixed IP for the pairing banner.
 
-A QR code appears in the terminal. Scan it with the phone camera: it opens the app with the pairing token in the URL fragment (`#t=...`). The fragment is never sent over the network; the page saves it and removes it from the address bar. Only paired devices can call the API, and the token changes on every restart unless `FM_TOKEN` is set.
+A QR code appears in the terminal. Scan it with the phone camera: it opens the app with the pairing token in the URL fragment (`#token=...`). The fragment is never sent over the network; the page saves it and removes it from the address bar. Only paired devices can call the API, and the token changes on every restart unless `FM_TOKEN` is set.
 
 `--workers 1` matters: chDB and the models are loaded once in one process.
 
@@ -1068,7 +1097,7 @@ On the phone: open the paired URL → Share → **Add to Home Screen**. It now o
 | 1 | Majority class and keyword rules | `pipeline/evaluation/baselines.py` |
 | 2 | TF-IDF + logistic regression, trained on all real training entries | `pipeline/evaluation/baselines.py` |
 | 3 | Base students, same system prompt | `distil slm metrics` |
-| 4 | **FieldMind** (Qwen3-0.6B activity, Qwen3.5-0.8B problem), Q8_0 GGUF on the laptop | `distil slm metrics` and `pipeline/evaluation/local_eval.py` |
+| 4 | **FieldMind** (Qwen3-0.6B activity, Qwen3-0.6B problem), Q8_0 GGUF on the laptop | `distil slm metrics` and `pipeline/evaluation/local_eval.py` |
 | 5 | Teacher GLM-5.3 and frontier models (GPT-6.1 Terra, Kimi K3.1 Pro, Claude Sonnet 5.5), zero-shot | distil teacher evaluation |
 
 distil scores a locked 400-row sample per task, and every contestant is reported on those same 400 rows in `docs/training-log.md`.
@@ -1185,7 +1214,7 @@ If distil training fails or is slow, keep going with the base model in the app a
 ### 16.3 Demo runbook (live and in the video)
 
 1. Laptop: show `ping 1.1.1.1` failing. Phone: show airplane mode on, Wi-Fi joined to the router. The laptop part takes about 2 minutes.
-2. **Log tab.** Hold the mic and say: "Pulled out of hole, overpull 25 tonnes at 2,840 metres, worked pipe free, circulated bottoms up." → transcript → `drilling_trip` + red **problem** badge in well under a second → three similar past problem entries from other wells.
+2. **Log tab.** Hold the mic and say: "Pulled out of hole, overpull 25 tonnes at 2,840 metres, worked pipe free, circulated bottoms up." → transcript → activity label (`drilling_drill`) + red **Problem** badge with the reason "safety term (overpull, worked pipe free)" in well under a second → three similar past entries (not filtered to problems). Tested entries and questions: `docs/demo.md`.
 3. **Ask tab.** Say: "When did we have lost circulation before, and what fixed it?" → a 3-sentence answer citing real dates and wellbores → it is **spoken** by Phonon.
 4. **Dashboard tab.** Hours lost to problems per wellbore, from chDB.
 5. Show the chart: FieldMind vs base vs TF-IDF vs keywords vs the GLM-5.3 teacher and frontier models, on wells it never saw, plus laptop latency.
