@@ -4,6 +4,8 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from pipeline.evaluation.local_runs import UNTUNED
+
 RERUN_PREFIX = "rerun_"
 
 
@@ -22,7 +24,8 @@ def _signed(value: float, interval: Sequence[float]) -> str:
 
 
 def methods_table(task: str, scores: dict[str, Any]) -> str:
-    shown = {k: v for k, v in scores.items() if not k.startswith(RERUN_PREFIX)}
+    shown = {k: v for k, v in scores.items()
+             if not k.startswith(RERUN_PREFIX) or k.removeprefix(RERUN_PREFIX) in UNTUNED}
     if task == "activity":
         return _table(["Method", "Accuracy [95% CI]", "Macro-F1 [95% CI]", "Invalid"],
                       [[s["name"], _ci(s["accuracy"], s["ci"]["accuracy"]),

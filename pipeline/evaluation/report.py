@@ -176,7 +176,7 @@ def calibration(entries: pd.DataFrame, test_frame: pd.DataFrame, local: Path,
 
 
 def held_out_sets(test: pd.DataFrame, computed: dict[str, dict[str, list[str]]],
-                   local: Path) -> dict[str, ScoredSet]:
+                  local: Path) -> dict[str, ScoredSet]:
     """Every test-well entry, for the methods that have a prediction for each of them."""
     activity = read_predictions(local_file(local, TEST_WELLS_RUN))
     if activity.gold != list(test["label"]):
