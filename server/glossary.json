@@ -1,0 +1,17 @@
+{
+  "POOH": "pull out of hole: remove the drill string or a tool string from the wellbore",
+  "RIH": "run in hole: lower the drill string, casing or tools into the wellbore",
+  "TIH": "trip in hole: run the drill string back into the wellbore",
+  "BHA": "bottom hole assembly: the lowest part of the drill string, from the bit up to the drill pipe",
+  "MU": "make up: screw together and tighten pipe connections, or assemble a tool",
+  "LD": "lay down: take pipe or tools out of the string and lay them on the pipe deck",
+  "LOT": "leak-off test: pressure test below the casing shoe to find where the formation starts taking fluid",
+  "FIT": "formation integrity test: pressure test below the casing shoe to a set limit, short of leak-off",
+  "WOW": "waiting on weather: work stopped because the weather is unsafe",
+  "BOP": "blowout preventer: valves on the wellhead that seal the well to control pressure",
+  "overpull": "pull above the string's normal hook load, needed when pipe drags or sticks",
+  "lost circulation": "drilling fluid flowing into the formation instead of returning to surface",
+  "kick": "an unplanned flow of formation fluid into the wellbore, because well pressure fell below formation pressure",
+  "stuck pipe": "the drill string can no longer rotate or move up or down",
+  "bottoms up": "circulating until fluid from the bottom of the hole reaches surface"
+}
