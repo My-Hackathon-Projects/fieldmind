@@ -3,7 +3,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from pipeline.requirements import offline
-from pipeline.requirements.model import Context, Status
+from pipeline.requirements.model import Context, Entry, Requirement, Status
+from pipeline.requirements.report import evaluate, markdown
 
 MakeContext = Callable[..., Context]
 RUN = offline.OfflineRun(
@@ -75,3 +76,17 @@ def test_a_malformed_result_file_fails(tmp_path: Path, make_ctx: MakeContext) ->
 
     assert result.status is Status.FAIL
     assert "not an offline run result" in result.how
+
+
+def test_a_result_outside_the_repository_is_shown_by_file_name(tmp_path: Path,
+                                                              make_ctx: MakeContext) -> None:
+    outside = tmp_path / "machine-local" / "scratch" / "e2e-offline.json"
+    offline.write_run(RUN, outside)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    entries = [Entry(Requirement("OFF-1", "claim", "offline"), offline.runs_offline)]
+
+    document = markdown(evaluate(entries, make_ctx(repo, e2e_result=outside)))
+
+    assert "`e2e-offline.json`" in document
+    assert "machine-local" not in document and str(tmp_path) not in document

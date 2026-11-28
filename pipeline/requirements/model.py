@@ -102,5 +102,6 @@ def skip_missing(missing: Sequence[str]) -> Result:
 
 
 def shown(ctx: Context, path: Path) -> str:
-    """A path as evidence: relative to the repository when it is inside it."""
-    return str(path.relative_to(ctx.root)) if path.is_relative_to(ctx.root) else str(path)
+    """A path as evidence: relative to the repository, or only its file name when it is outside,
+    so the generated table never names a folder on one machine."""
+    return str(path.relative_to(ctx.root)) if path.is_relative_to(ctx.root) else path.name
