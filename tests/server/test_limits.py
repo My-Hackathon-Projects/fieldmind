@@ -78,9 +78,9 @@ class FakeLlm:
         self.calls += 1
         return "drilling_drill"
 
-    async def classify_problem(self, text: str, earlier: Sequence[str]) -> str:
+    async def problem_probability(self, text: str, earlier: Sequence[str]) -> float:
         self.calls += 1
-        return "problem"
+        return 1.0
 
     async def answer(self, question: str, entries: Sequence[Source]) -> str:
         self.calls += 1
