@@ -12,7 +12,11 @@ def message_row(text: str, answer: str) -> dict[str, Any]:
                          {"role": "assistant", "content": answer}]}
 
 
-def balanced_sample(df: pd.DataFrame, target: str, per_label: int, seed: int) -> pd.DataFrame:
+def balanced_sample(df: pd.DataFrame, target: str, per_label: int | None,
+                    seed: int) -> pd.DataFrame:
+    """Up to per_label rows of each label; None keeps every row, shuffled."""
+    if per_label is None:
+        return df.sample(frac=1, random_state=seed).reset_index(drop=True)
     parts = [group.sample(min(len(group), per_label), random_state=seed)
              for _, group in df.groupby(target, sort=True)]
     return pd.concat(parts).reset_index(drop=True)
@@ -27,7 +31,7 @@ def write_jsonl(df: pd.DataFrame, target: str, path: Path) -> int:
 
 
 def export_task(train: pd.DataFrame, test: pd.DataFrame, target: str, out_dir: Path,
-                seeds_per_label: int, real_rows_per_label: int, test_rows: int,
+                seeds_per_label: int, real_rows_per_label: int | None, test_rows: int,
                 seed: int) -> dict[str, int]:
     """Seeds for synthetic generation, real labelled rows for training, and the locked test."""
     seeds = balanced_sample(train, target, seeds_per_label, seed)

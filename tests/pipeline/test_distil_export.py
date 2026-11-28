@@ -22,6 +22,11 @@ def test_balanced_sample_caps_each_label() -> None:
     assert sample["problem"].value_counts().to_dict() == {"ok": 10, "problem": 3}
 
 
+def test_no_cap_keeps_every_row_in_its_natural_mix() -> None:
+    sample = balanced_sample(frame(50, 3, "t"), "problem", per_label=None, seed=7)
+    assert sample["problem"].value_counts().to_dict() == {"ok": 50, "problem": 3}
+
+
 def test_export_writes_valid_jsonl_with_disjoint_train_and_test(tmp_path: Path) -> None:
     counts = export_task(frame(30, 30, "train"), frame(20, 20, "test"), "problem", tmp_path,
                          seeds_per_label=5, real_rows_per_label=25, test_rows=12, seed=7)
