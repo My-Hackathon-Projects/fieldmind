@@ -23,6 +23,11 @@ Gradium Phonon 31m English (gradium/phonon-31m-en)    Apache License 2.0
 Whisper small.en and base.en (OpenAI), CTranslate2 conversions by Systran    MIT License
   Speech to text through faster-whisper.
 
+SOFTWARE VENDORED IN THIS REPOSITORY (web/vendor/wllama, run in the browser)
+
+wllama 4.0.0 (ngxson)         MIT License     web/vendor/wllama/LICENCE
+llama.cpp (ggml-org), compiled into wllama.wasm    MIT License    web/vendor/wllama/LICENSE-llama.cpp
+
 SOFTWARE USED AT RUN TIME (installed, not vendored)
 
 llama.cpp (ggml-org)          MIT License
