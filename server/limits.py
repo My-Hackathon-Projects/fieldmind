@@ -60,7 +60,10 @@ class RequestLimits:
     def __init__(self, app: ASGIApp, settings: Settings) -> None:
         self.app = app
         self.token = settings.token.encode()
-        self.rate = RequestRate(settings.rate_limit_requests, settings.rate_limit_window_s)
+        # Requests without the token have their own budget, so a flood of them from an address
+        # cannot use up the budget of the paired phone at that address.
+        self.authorized = RequestRate(settings.rate_limit_requests, settings.rate_limit_window_s)
+        self.anonymous = RequestRate(settings.rate_limit_requests, settings.rate_limit_window_s)
         self.slow = SlowRequests(settings.max_slow_requests)
         self.body_read_s = settings.body_read_s
         self.json_capped = RequestBodyLimitMiddleware(app, settings.max_json_bytes)
@@ -73,12 +76,14 @@ class RequestLimits:
             await self.app(scope, receive, send)
             return
         client = scope["client"][0] if scope.get("client") else NO_CLIENT
-        wait_s = self.rate.wait_s(client)
+        public = (scope["method"], path) in PUBLIC
+        authorized = not public and token_matches(
+            Headers(scope=scope).get("authorization", ""), self.token)
+        wait_s = (self.authorized if authorized else self.anonymous).wait_s(client)
         if wait_s:
             await _too_many("too many requests from this address", wait_s)(scope, receive, send)
             return
-        authorization = Headers(scope=scope).get("authorization", "")
-        if (scope["method"], path) not in PUBLIC and not token_matches(authorization, self.token):
+        if not (public or authorized):
             await _refusal(status.HTTP_401_UNAUTHORIZED, UNAUTHORIZED_DETAIL,
                            CHALLENGE)(scope, receive, send)
             return

@@ -328,17 +328,29 @@ def test_invalid_json_with_the_token_is_a_422_without_the_document() -> None:
 def test_requests_past_the_rate_limit_get_429_with_retry_after() -> None:
     limited = replace(SETTINGS, rate_limit_requests=3, rate_limit_window_s=3600.0)
     api = Api(limited)
-    wrong = {"Authorization": "Bearer wrong-token"}
 
-    statuses = [api.client.get("/api/wellbores", headers=headers).status_code
-                for headers in (wrong, wrong, AUTH, AUTH)]
-    refused = api.client.get("/api/health")
+    statuses = [api.client.get("/api/wellbores", headers=AUTH).status_code for _ in range(4)]
+    refused = api.client.get("/api/wellbores", headers=AUTH)
 
-    assert statuses == [401, 401, 200, 429]
-    assert refused.status_code == 429
+    assert statuses == [200, 200, 200, 429]
     assert refused.headers["retry-after"] == "1200"
     assert TestClient(api.app, client=OTHER_CLIENT).get(
         "/api/wellbores", headers=AUTH).status_code == 200
+
+
+def test_a_flood_without_the_token_does_not_use_up_the_paired_budget() -> None:
+    limited = replace(SETTINGS, rate_limit_requests=3, rate_limit_window_s=3600.0)
+    api = Api(limited)
+    wrong = {"Authorization": "Bearer wrong-token"}
+
+    flood = [api.client.get("/api/wellbores", headers=headers).status_code
+             for headers in (wrong, {}, wrong, wrong)]
+    health = api.client.get("/api/health")
+    paired = api.client.get("/api/wellbores", headers=AUTH)
+
+    assert flood == [401, 401, 401, 429]
+    assert health.status_code == 429
+    assert paired.status_code == 200
 
 
 def test_only_two_slow_requests_per_client_run_at_once() -> None:
