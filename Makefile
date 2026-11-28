@@ -13,7 +13,7 @@ OFFLINE_ENV = HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HOME=$(CURDIR)/.cache/hu
 # FM_HOST_IP may be set in .env, which only the settings module reads.
 PAIRING_IP = $(shell $(PY) -c "from server.settings import settings; print(settings.host_ip)")
 RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
-SERVE_HOST = $(or $(HOST),$(PAIRING_IP),0.0.0.0)
+SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
 .PHONY: install install-build lock raw-data data db baselines glossary gguf run serve serve-eval lint typecheck test scan
