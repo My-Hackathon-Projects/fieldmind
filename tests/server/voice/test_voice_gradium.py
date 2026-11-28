@@ -11,8 +11,8 @@ import pytest
 from server.voice.base import VoiceError
 from server.voice.gradium import GradiumClient
 
-KEY = "gd-test-0123456789abcdef"
-VOICE_ID = "vjFyp2BcCyTlUmYb"
+KEY = "not-a-real-key"
+VOICE_ID = "voice-everly"
 TIMEOUT_S = 2.0
 WAV = b"RIFF\x24\x00\x00\x00WAVEfmt "
 OPUS_RATE = 48000

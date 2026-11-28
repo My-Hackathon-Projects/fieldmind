@@ -18,7 +18,7 @@ from server.voice.select import (
     voice_backends,
 )
 
-KEY = "gd-test-0123456789abcdef"
+KEY = "not-a-real-key"
 TIMEOUT_S = 2.0
 LOCAL_WAV = b"RIFFlocal"
 GRADIUM = {"FM_VOICE_BACKEND": "gradium", "GRADIUM_API_KEY": KEY}
@@ -34,8 +34,8 @@ class LocalVoice:
 
 def catalog(tmp_path: Path) -> Path:
     path = tmp_path / "voices.jsonl"
-    path.write_text(json.dumps({"name": "Everly", "voice_id": "vjFyp2BcCyTlUmYb",
-                                "filename": "voices/vjFyp2BcCyTlUmYb.safetensors"}) + "\n")
+    path.write_text(json.dumps({"name": "Everly", "voice_id": "voice-everly",
+                                "filename": "voices/voice-everly.safetensors"}) + "\n")
     return path
 
 
@@ -45,7 +45,7 @@ def cloud(response: httpx.Response | Exception) -> GradiumClient:
             raise response
         return response
 
-    return GradiumClient(KEY, "vjFyp2BcCyTlUmYb", TIMEOUT_S,
+    return GradiumClient(KEY, "voice-everly", TIMEOUT_S,
                          transport=httpx.MockTransport(handler))
 
 
@@ -106,6 +106,6 @@ def test_a_rejected_key_falls_back_to_local_without_logging_the_key(
 
 
 def test_the_voice_name_resolves_to_its_catalog_id(tmp_path: Path) -> None:
-    assert catalog_voice_id("everly", catalog(tmp_path)) == "vjFyp2BcCyTlUmYb"
+    assert catalog_voice_id("everly", catalog(tmp_path)) == "voice-everly"
     with pytest.raises(VoiceError, match="Nobody"):
         catalog_voice_id("Nobody", catalog(tmp_path))
