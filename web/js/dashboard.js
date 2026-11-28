@@ -1,4 +1,4 @@
-import { getJson } from "./api.js";
+import { UNREACHABLE, getJson } from "./api.js";
 import { showError, showStatus } from "./ui.js";
 
 const HOURS_DECIMALS = 1;
@@ -15,7 +15,8 @@ function tableRow(row) {
   const tr = document.createElement("tr");
   tr.append(
     cell(row.wellbore),
-    cell(row.label),
+    // Spaces let a long label wrap between words on a phone screen.
+    cell(row.label.replaceAll("_", " ")),
     cell(row.hours.toFixed(HOURS_DECIMALS), "num"),
     cell(String(row.entries), "num"),
   );
@@ -34,6 +35,8 @@ export async function loadDashboard() {
     showStatus(message, sorted.length ? "" : "No problem entries recorded yet.");
   } catch (err) {
     table.hidden = true;
-    showError(message, new Error(`Could not load the dashboard: ${err.message}`));
+    showError(message, err.status === UNREACHABLE
+      ? new Error("The dashboard needs the laptop. Connect to its Wi-Fi and open this tab again.")
+      : new Error(`Could not load the dashboard: ${err.message}`));
   }
 }

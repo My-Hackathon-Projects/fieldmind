@@ -1,4 +1,4 @@
-import { postJson, request } from "./api.js";
+import { UNREACHABLE, postJson, request } from "./api.js";
 import { bindDictation } from "./dictation.js";
 import { entryItem, formatMs, showError, showStatus } from "./ui.js";
 
@@ -131,7 +131,9 @@ export function initAsk() {
       showStatus(message, answered);
     } catch (err) {
       const prefix = answered ? `${answered} The spoken answer failed: ` : "";
-      showError(message, new Error(prefix + err.message));
+      const reason = err.status === UNREACHABLE
+        ? "Answers need the laptop. Connect to its Wi-Fi and ask again." : err.message;
+      showError(message, new Error(prefix + reason));
     } finally {
       send.disabled = false;
     }
