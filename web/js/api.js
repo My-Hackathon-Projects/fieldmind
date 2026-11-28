@@ -1,0 +1,97 @@
+const TOKEN_KEY = "fieldmind.token";
+// Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
+const REQUEST_TIMEOUT_MS = 90000;
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+export function takeTokenFromUrl() {
+  const token = new URLSearchParams(location.hash.slice(1)).get("token");
+  if (!token) return;
+  localStorage.setItem(TOKEN_KEY, token);
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+export function isPaired() {
+  return Boolean(localStorage.getItem(TOKEN_KEY));
+}
+
+function describe(detail) {
+  if (Array.isArray(detail)) return detail.map((item) => item.msg ?? String(item)).join("; ");
+  return detail ? String(detail) : "";
+}
+
+function errorMessage(path, status, detail) {
+  switch (status) {
+    case 401:
+      return "Not paired with this laptop, or the pairing changed. Scan the pairing QR code again.";
+    case 404:
+      return `${path} is not available on this server yet.`;
+    case 413:
+      return "The recording is too large. Record a shorter message.";
+    case 422:
+      return `The server rejected the input: ${detail || "invalid request"}.`;
+    case 503:
+      return `${detail || "A model server is not reachable"}. Start it on the laptop and retry.`;
+    default:
+      return `${path} failed with HTTP ${status}${detail ? `: ${detail}` : ""}.`;
+  }
+}
+
+async function readDetail(response) {
+  const type = response.headers.get("content-type") ?? "";
+  if (!type.includes("json")) return response.statusText;
+  const body = await response.json();
+  return describe(body.detail);
+}
+
+export async function request(path, { method = "GET", json, body, as = "json" } = {}) {
+  const headers = {};
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(json);
+  }
+  let response;
+  try {
+    response = await fetch(path, {
+      method, headers, body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (err.name === "TimeoutError") {
+      throw new ApiError(`${path} did not answer in ${REQUEST_TIMEOUT_MS / 1000} s.`, 0);
+    }
+    throw new ApiError(`Cannot reach the laptop (${err.message}). Check the Wi-Fi.`, 0);
+  }
+  if (!response.ok) {
+    throw new ApiError(errorMessage(path, response.status, await readDetail(response)),
+      response.status);
+  }
+  if (as === "blob") return response.blob();
+  try {
+    return await response.json();
+  } catch (err) {
+    throw new ApiError(`${path} sent a response that is not JSON: ${err.message}`, response.status);
+  }
+}
+
+export function getJson(path) {
+  return request(path);
+}
+
+export function postJson(path, json) {
+  return request(path, { method: "POST", json });
+}
+
+export function transcribe(blob) {
+  const form = new FormData();
+  const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+  form.append("audio", blob, `speech.${extension}`);
+  return request("/api/stt", { method: "POST", body: form });
+}
