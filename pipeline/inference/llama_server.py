@@ -1,9 +1,10 @@
-"""Start a local llama-server for one model, wait until it is healthy, and always stop it."""
+"""Start local llama-servers, wait until they are healthy, and always stop them."""
 
 import subprocess
 import time
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -13,6 +14,13 @@ CONTEXT_TOKENS = 4096
 STARTUP_TIMEOUT_S = 120.0
 POLL_INTERVAL_S = 0.5
 STOP_TIMEOUT_S = 30.0
+
+
+@dataclass(frozen=True)
+class ServerSpec:
+    model: Path
+    port: int
+    log: Path
 
 
 def server_command(model: Path, port: int, api_key: str) -> list[str]:
@@ -36,20 +44,46 @@ def wait_healthy(url: str, is_running: Callable[[], bool], timeout_s: float = ST
     raise TimeoutError(f"llama-server at {url} not healthy after {timeout_s:.0f} s") from last_error
 
 
+def start_server(spec: ServerSpec, api_key: str) -> subprocess.Popen[bytes]:
+    with spec.log.open("w") as out:
+        return subprocess.Popen(server_command(spec.model, spec.port, api_key), stdout=out,
+                                stderr=subprocess.STDOUT)
+
+
+def stop_server(process: subprocess.Popen[bytes]) -> None:
+    process.terminate()
+    try:
+        process.wait(timeout=STOP_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=STOP_TIMEOUT_S)
+
+
+def _is_running(process: subprocess.Popen[bytes]) -> Callable[[], bool]:
+    return lambda: process.poll() is None
+
+
+@contextmanager
+def running_servers(specs: Sequence[ServerSpec], api_key: str,
+                    timeout_s: float = STARTUP_TIMEOUT_S,
+                    get: Callable[[str], httpx.Response] = httpx.get) -> Iterator[list[str]]:
+    """Start every server at once and yield their base URLs when all are healthy.
+
+    Every process that started is stopped on exit, even when another failed to start.
+    """
+    with ExitStack() as stack:
+        started: list[tuple[str, subprocess.Popen[bytes]]] = []
+        for spec in specs:
+            process = start_server(spec, api_key)
+            stack.callback(stop_server, process)
+            started.append((f"http://{HOST}:{spec.port}", process))
+        for url, process in started:
+            wait_healthy(url, _is_running(process), timeout_s, get)
+        yield [url for url, _ in started]
+
+
 @contextmanager
 def running_server(model: Path, port: int, api_key: str, log: Path) -> Iterator[str]:
     """Yield the base URL of a healthy server; the process is stopped on exit, even on errors."""
-    url = f"http://{HOST}:{port}"
-    with log.open("w") as out:
-        process = subprocess.Popen(server_command(model, port, api_key), stdout=out,
-                                   stderr=subprocess.STDOUT)
-        try:
-            wait_healthy(url, lambda: process.poll() is None)
-            yield url
-        finally:
-            process.terminate()
-            try:
-                process.wait(timeout=STOP_TIMEOUT_S)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=STOP_TIMEOUT_S)
+    with running_servers([ServerSpec(model, port, log)], api_key) as urls:
+        yield urls[0]
