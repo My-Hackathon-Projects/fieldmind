@@ -1,0 +1,71 @@
+"""Merge a distil labs LoRA adapter into its base model so llama.cpp can convert it to GGUF.
+
+Run: python -m pipeline.merge_lora <model-dir> <out-dir>   (needs make install-build)
+<model-dir> is the extracted `distil slm download` folder holding model-adapter/.
+A base model already in models/hf/<name> is used instead of the Hub, so this works offline.
+"""
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+from pipeline.config import ROOT
+
+LOCAL_MODELS = ROOT / "models" / "hf"
+VISION_LANGUAGE_SUFFIX = "ForConditionalGeneration"
+CHAT_TEMPLATE = "chat_template.jinja"
+
+
+def base_model_name(adapter_dir: Path) -> str:
+    config = json.loads((adapter_dir / "adapter_config.json").read_text())
+    return str(config["base_model_name_or_path"])
+
+
+def resolve_base(name: str, local_models: Path = LOCAL_MODELS) -> str:
+    """A local copy (models/hf/Qwen3-0.6B for Qwen/Qwen3-0.6B) when present, else the Hub name."""
+    local = local_models / name.split("/")[-1]
+    return str(local) if (local / "config.json").exists() else name
+
+
+def is_vision_language(architecture: str) -> bool:
+    """Qwen3.5 checkpoints are vision-language models; their adapters target that class."""
+    return architecture.endswith(VISION_LANGUAGE_SUFFIX)
+
+
+def merge(model_dir: Path, out_dir: Path) -> Path:
+    # Build-only packages (make install-build), imported here so the module loads without them.
+    import torch
+    from peft import PeftModel
+    from transformers import (
+        AutoConfig,
+        AutoModelForCausalLM,
+        AutoModelForImageTextToText,
+        AutoTokenizer,
+    )
+
+    adapter = model_dir / "model-adapter"
+    base = resolve_base(base_model_name(adapter))
+    architecture = AutoConfig.from_pretrained(base).architectures[0]
+    vision = is_vision_language(architecture)
+    loader = AutoModelForImageTextToText if vision else AutoModelForCausalLM
+    model = loader.from_pretrained(base, dtype=torch.bfloat16)
+    merged = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+    merged.save_pretrained(out_dir, safe_serialization=True)
+    tokenizer_source = adapter if (adapter / "tokenizer_config.json").exists() else base
+    AutoTokenizer.from_pretrained(tokenizer_source).save_pretrained(out_dir)
+    if (adapter / CHAT_TEMPLATE).exists():
+        shutil.copy(adapter / CHAT_TEMPLATE, out_dir / CHAT_TEMPLATE)
+    return out_dir
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("model_dir", type=Path)
+    parser.add_argument("out_dir", type=Path)
+    args = parser.parse_args()
+    print("merged model written to", merge(args.model_dir, args.out_dir))
+
+
+if __name__ == "__main__":
+    main()
