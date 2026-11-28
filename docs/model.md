@@ -34,8 +34,10 @@ flowchart TD
 ## 1. Data
 
 **Source and licence.** The Volve daily drilling reports published by Equinor, through the Hugging
-Face dataset `bengsoon/volve_daily_drilling_report` (`make raw-data`), under the Equinor Open Data
-Licence. The data is never committed to the repository.
+Face dataset `bengsoon/volve_daily_drilling_report` (`make raw-data`). Volve data (c) Equinor and
+the Volve licence partners, licensed under the Equinor Open Data Licence; the Hugging Face dataset
+card lists CC BY 4.0, and the data may not be sold (as in NOTICE). The dataset is not committed to
+the repository; this page quotes a few short entries as examples, under that attribution.
 
 **Counts.** 1,759 reports hold 23,447 activity entries, each written by the crew with an activity
 code and a state. Cleaning drops 8 entries shorter than 8 characters. After the split (below), 188
@@ -350,7 +352,8 @@ was read, each with its two earlier entries, and judged: 28 describe a real down
 problem, 18 do not, and 4 are unclear [hidden_problems]. The judgement was made by a language model
 reading the text, not by a drilling engineer, so the count is indicative. Each verdict and its
 one-line reason are in [results/hidden-problems.json](../results/hidden-problems.json). Three of
-the real problems, quoted from the test wells:
+the real problems, quoted from the test wells (Volve data (c) Equinor and the Volve licence
+partners, Equinor Open Data Licence):
 
 - "Flow checked well, 400 l/hr static loss. Simultaneously, checked and greased PRS." (F-10, 2009)
 - "Troubleshoot leak on bleed off manifold", after a failed pressure test (F-11 B, 2016)
