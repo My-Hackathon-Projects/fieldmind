@@ -11,7 +11,7 @@ from typing import Any
 
 from pipeline.requirements.model import Context, Result, Status, shown
 
-E2E_COMMAND = "pytest -m e2e tests/e2e/test_offline.py"
+E2E_COMMAND = "make e2e"
 RESULT_ENV = "FM_E2E_RESULT"
 FEATURES = ("/api/health", "/api/wellbores", "/api/stats", "/api/ondevice",
             "/models/activity.gguf", "/models/problem.gguf", "/api/classify",

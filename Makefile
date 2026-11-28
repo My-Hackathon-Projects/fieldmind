@@ -17,7 +17,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test scan check-requirements
+.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test scan check-requirements e2e
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -90,3 +90,6 @@ scan:
 
 check-requirements:
 	$(PY) -m pipeline.requirements
+
+e2e:
+	$(OFFLINE_ENV) $(PY) -m pytest -q -m e2e tests/e2e $(PYTEST_ARGS)
