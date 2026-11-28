@@ -106,7 +106,8 @@ def main() -> None:
     parser.add_argument("--eval", action="store_true", help="also start the base model")
     parser.add_argument("--host", default=DEFAULT_HOST, help="address the HTTPS API binds to")
     args = parser.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
+    logging.basicConfig(format="%(levelname)s: %(message)s")
+    log.setLevel(logging.INFO)
     # uvicorn re-raises the signal it caught once it has shut down. SIGTERM's default action
     # would end the process before the model servers are stopped; SystemExit unwinds instead.
     for stop_signal in (signal.SIGINT, signal.SIGTERM):
