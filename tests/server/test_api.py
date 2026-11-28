@@ -149,6 +149,7 @@ class Api:
         self.retriever = FakeRetriever()
         self.llm = llm or FakeLlm()
         self.voice = voice or FakeVoice()
+        self.settings = settings
         self.client = TestClient(create_app(settings, self.store, self.retriever, self.llm,
                                             self.voice, self.voice))
 
@@ -625,15 +626,19 @@ def test_ondevice_names_the_model_files_with_the_prompts_and_labels_the_laptop_u
                      "safety_terms": json.loads(SAFETY_TERMS_FILE.read_text())}
 
 
-def test_a_replaced_model_file_gets_a_new_url(model_api: Api, tmp_path: Path) -> None:
-    # The phone caches a model by its URL, so new weights must not reuse the old one.
+def test_a_replaced_model_file_gets_a_new_url_served_after_a_restart(
+        model_api: Api, tmp_path: Path) -> None:
+    # The phone caches a model by its URL, so new weights must not reuse the old one. The laptop's
+    # model servers load the file once at start, so the phone gets it only after a restart too.
     before = model_api.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
     (tmp_path / "fm-problem-q8_0.gguf").write_bytes(GGUF["problem"] + b" retrained")
 
     after = model_api.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
+    restarted = Api(settings=model_api.settings)
 
     assert after != before
-    assert model_api.client.get(after).content == GGUF["problem"] + b" retrained"
+    assert model_api.client.get(after).status_code == 503
+    assert restarted.client.get(after).content == GGUF["problem"] + b" retrained"
 
 
 def test_a_model_file_outside_the_models_folder_is_refused_at_start(tmp_path: Path) -> None:
