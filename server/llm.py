@@ -19,7 +19,7 @@ from pipeline.inference.chat import (
     reply_text,
     request_body,
 )
-from server.prompts import ACTIVITY, ANSWER_PROMPT, Prompts, Source, answer_input
+from server.prompts import ACTIVITY, ANSWER_PROMPT, NOT_COVERED, Prompts, Source, answer_input
 from server.settings import Settings
 
 ANSWER = "answer"
@@ -60,6 +60,9 @@ def tidy_answer(text: str, sources: int) -> str:
         return match.group(0) if number.isdecimal() and 1 <= int(number) <= sources else ""
 
     tidied = CITATION.sub(keep, _split_citations(text)).strip()
+    # The model sometimes declines after it has answered; an answer and a decline contradict.
+    if NOT_COVERED in tidied and tidied != NOT_COVERED:
+        tidied = tidied.replace(NOT_COVERED, "").strip()
     if tidied.endswith(COMPLETE_ENDINGS):
         return tidied
     ends = [match.end() for match in SENTENCE_END.finditer(tidied)]

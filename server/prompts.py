@@ -25,13 +25,15 @@ NO_ENTRIES = "none"
 FOLLOWING_MARK = "then:"
 FOLLOWING_INDENT = "    "
 
+NOT_COVERED = "The entries do not cover this."
+
 ANSWER_PROMPT = (
     "You answer a drilling engineer's question about entries from offshore daily drilling "
     "reports (Equinor Volve field, North Sea). Each numbered entry gives its date, wellbore, "
     "hours, activity, whether the crew logged a problem and of which type, and its text. Lines "
     f"starting with \"{FOLLOWING_MARK}\" under an entry are what the same report logged next. "
     "Use only these entries. If no entry describes what the question asks about, answer only "
-    "\"The entries do not cover this.\" Otherwise pick the three entries that best answer the "
+    f"\"{NOT_COVERED}\" Otherwise pick the three entries that best answer the "
     "question and, in entry order, write for each \"On <date> on <wellbore>, <what happened> "
     "[n].\" and, only if it has then: lines, \"Next, <what they say was done> [n].\" where n is "
     "the entry's number. Write at most six sentences, each ending with its [n], in your own "

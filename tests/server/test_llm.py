@@ -16,7 +16,7 @@ from server.llm import (
     ModelUnavailable,
     tidy_answer,
 )
-from server.prompts import ANSWER_PROMPT, GlossaryTerm, Prompts, Source
+from server.prompts import ANSWER_PROMPT, NOT_COVERED, GlossaryTerm, Prompts, Source
 from server.settings import Settings, load_settings
 from server.store import Entry
 
@@ -188,3 +188,12 @@ def test_only_citations_of_returned_sources_are_kept(raw: str, sources: int, cle
 def test_an_answer_cut_off_mid_sentence_ends_at_its_last_full_sentence(raw: str,
                                                                         clean: str) -> None:
     assert tidy_answer(raw, 1) == clean
+
+
+def test_the_decline_sentence_is_dropped_when_the_answer_says_something() -> None:
+    raw = f"On 25 December 1992, returns were partial [1]. {NOT_COVERED}"
+    assert tidy_answer(raw, 1) == "On 25 December 1992, returns were partial [1]."
+
+
+def test_a_decline_on_its_own_is_kept() -> None:
+    assert tidy_answer(NOT_COVERED, 0) == NOT_COVERED
