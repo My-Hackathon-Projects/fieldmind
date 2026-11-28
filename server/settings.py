@@ -9,10 +9,12 @@ Variables (all optional):
   FM_DATA_DIR       folder with activities.parquet and the chDB store
   FM_WHISPER_MODEL  faster-whisper model name; FM_VOICE  Phonon voice name
   FM_VOICE_BACKEND  local (default, offline) or gradium (cloud, needs GRADIUM_API_KEY)
+  FM_VOICE_CLOUD_TIMEOUT_S  seconds before a Gradium call gives up and the local backend answers
 Model downloads use HF_HOME; set HF_HUB_OFFLINE=1 at run time (tools/offline.sh) so nothing is
 fetched from the network.
 """
 
+import math
 import os
 import secrets
 from collections.abc import Mapping
@@ -52,6 +54,7 @@ class Settings:
     voice: str
     voice_backend: str
     gradium_api_key: str
+    voice_cloud_timeout_s: float
     max_audio_bytes: int = 5 * MEBIBYTE
     max_entry_chars: int = 2000
     max_question_chars: int = 500
@@ -65,6 +68,17 @@ def _port(env: Mapping[str, str], name: str, default: int) -> int:
     if not value.isdigit():
         raise ValueError(f"{name} must be a port number, got {value!r}")
     return int(value)
+
+
+def _seconds(env: Mapping[str, str], name: str, default: float) -> float:
+    value = env.get(name, str(default))
+    try:
+        seconds = float(value)
+    except ValueError as err:
+        raise ValueError(f"{name} must be a number of seconds, got {value!r}") from err
+    if not (math.isfinite(seconds) and seconds > 0):
+        raise ValueError(f"{name} must be a positive number of seconds, got {value!r}")
+    return seconds
 
 
 def load_settings(env: Mapping[str, str]) -> Settings:
@@ -100,6 +114,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         voice=env.get("FM_VOICE", "Everly"),
         voice_backend=voice_backend,
         gradium_api_key=env.get("GRADIUM_API_KEY", ""),
+        voice_cloud_timeout_s=_seconds(env, "FM_VOICE_CLOUD_TIMEOUT_S", 8.0),
     )
 
 

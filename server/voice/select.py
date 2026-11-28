@@ -71,5 +71,5 @@ def voice_backends(settings: Settings,
                         extra={"voice_backend": LOCAL})
         return stt, tts
     cloud = GradiumClient(settings.gradium_api_key, catalog_voice_id(settings.voice, catalog),
-                          settings.model_timeout_s)
+                          settings.voice_cloud_timeout_s)
     return FallbackSTT(cloud, stt), FallbackTTS(cloud, tts)

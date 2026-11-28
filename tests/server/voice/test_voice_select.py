@@ -82,6 +82,23 @@ def test_gradium_with_a_key_wraps_the_cloud_with_a_local_fallback(tmp_path: Path
     assert isinstance(tts, FallbackTTS)
 
 
+def test_the_cloud_client_uses_the_short_cloud_timeout(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    timeouts: list[float] = []
+
+    def record(api_key: str, voice_id: str, timeout_s: float) -> GradiumClient:
+        timeouts.append(timeout_s)
+        return cloud(httpx.Response(200))
+
+    monkeypatch.setattr(select, "GradiumClient", record)
+    settings = load_settings({**GRADIUM, "FM_VOICE_CLOUD_TIMEOUT_S": "3.5"})
+
+    voice_backends(settings, catalog(tmp_path))
+
+    assert timeouts == [3.5]
+    assert settings.model_timeout_s != 3.5
+
+
 def test_a_cloud_timeout_falls_back_to_local_and_logs_the_reason(
         caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
