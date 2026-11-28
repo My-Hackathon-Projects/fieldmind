@@ -61,7 +61,7 @@ precision and accuracy (0.885). The full comparison, costs and the data-mix swee
 | --- | --- |
 | Data pipeline, held-out wells, baselines, CI | Done |
 | distil-trained classifiers, GGUF build, laptop evaluation | Done, final model sizes under test ([M3](../../milestone/3)) |
-| Offline app: speech in, classify, ask, speech out, dashboard | Next ([M4](../../milestone/4)) |
+| Offline app: speech in, classify, ask, speech out, dashboard | Working on the laptop, phone test next ([M4](../../milestone/4)) |
 | Classifier on the phone | Next ([#36](../../issues/36)) |
 | Benchmark write-up and demo | Planned ([M5](../../milestone/5)) |
 
@@ -75,17 +75,18 @@ make install
 make lint typecheck test
 ```
 
-`make install-build` adds the data and training tools. Then build the datasets and baselines (only
-the download needs internet), and run the app over HTTPS with [mkcert](https://github.com/FiloSottile/mkcert)
-certificates in `certs/`:
+`make install-build` adds the data and training tools. Then build the datasets, the baselines and
+the chDB store (only the download needs internet), and start everything with one command:
 
 ```bash
-make raw-data data baselines
-make run
+make raw-data data baselines db
+make serve
 ```
 
-Then open `https://localhost:8443`. `make gguf TASK=activity SLM=<id>` turns a trained distil model
-into a quantised GGUF file.
+`make serve` starts the three model servers, waits until they are ready and serves the app over
+HTTPS with [mkcert](https://github.com/FiloSottile/mkcert) certificates in `certs/`. It prints a QR
+code: scan it with a phone on the same network to pair. Ctrl+C stops everything.
+`make gguf TASK=activity SLM=<id>` turns a trained distil model into a quantised GGUF file.
 
 **Tested on** an Apple M5 Pro laptop with 24 GB RAM.
 
