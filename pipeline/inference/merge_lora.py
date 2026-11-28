@@ -27,6 +27,10 @@ CHAT_TEMPLATE = "chat_template.jinja"
 TOKENIZER_CONFIG = "tokenizer_config.json"
 BASE_RECORD = "base_model.json"
 OUT_FOLDER_MODE = 0o700
+# A local base copy may hold these besides its pinned files: no loader reads them.
+INERT_BASE_FILES = frozenset({"LICENSE", "README.md", ".gitattributes"})
+# Written by the Hub download into the folder it fills.
+DOWNLOAD_RECORDS = ".cache"
 # Hub commits, so a base cannot change under the adapter after it was trained.
 PINNED_BASES = {
     "Qwen/Qwen3-0.6B": "c1899de289a04d12100db370d81485cdf75e47ca",
@@ -93,11 +97,18 @@ def sha256(path: Path) -> str:
 
 def check_local_copy(name: str, folder: Path,
                      local_files: Mapping[str, Mapping[str, str]]) -> None:
-    """Refuse a local copy unless every pinned file of the base has its pinned digest."""
+    """Refuse a local copy unless every pinned file of the base has its pinned digest and it
+    holds nothing else a loader might read: only the inert files and the download records."""
     pinned = local_files.get(name)
     if not pinned:
         raise ValueError(f"{folder} has no pinned digests for {name}; remove it so {name} loads "
                          f"from the Hub at commit {PINNED_BASES[name]}")
+    unpinned = sorted(entry.name for entry in folder.iterdir()
+                      if entry.name not in pinned and entry.name not in INERT_BASE_FILES
+                      and not (entry.name == DOWNLOAD_RECORDS and entry.is_dir()))
+    if unpinned:
+        raise ValueError(f"{folder} holds files that are not pinned for {name}: "
+                         f"{', '.join(unpinned)}; remove them")
     for file_name, expected in pinned.items():
         actual = sha256(folder / file_name)
         if actual != expected:

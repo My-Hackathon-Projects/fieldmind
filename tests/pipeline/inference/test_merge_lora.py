@@ -65,6 +65,35 @@ def test_a_local_copy_missing_a_pinned_file_is_refused(tmp_path: Path) -> None:
         resolve_base("Qwen/Qwen3-0.6B", tmp_path, pinned)
 
 
+@pytest.mark.parametrize("extra", ["added_tokens.json", "model.safetensors.index.json",
+                                   "special_tokens_map.json", "tokenizer.model",
+                                   "model-00001-of-00002.safetensors"])
+def test_a_local_copy_with_an_unpinned_file_is_refused(tmp_path: Path, extra: str) -> None:
+    (local_copy(tmp_path) / extra).write_text("{}")
+    with pytest.raises(ValueError, match=f"files that are not pinned for Qwen/Qwen3-0.6B: {extra}"):
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
+
+
+def test_a_local_copy_with_an_unpinned_folder_is_refused(tmp_path: Path) -> None:
+    (local_copy(tmp_path) / "original").mkdir()
+    with pytest.raises(ValueError, match="not pinned for Qwen/Qwen3-0.6B: original"):
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
+
+
+def test_a_local_copy_may_hold_its_licence_readme_and_download_records(tmp_path: Path) -> None:
+    local = local_copy(tmp_path)
+    for inert in ("LICENSE", "README.md", ".gitattributes"):
+        (local / inert).write_text("text")
+    (local / ".cache" / "huggingface").mkdir(parents=True)
+    assert resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES).source == str(local.resolve())
+
+
+def test_a_file_named_like_the_download_records_folder_is_refused(tmp_path: Path) -> None:
+    (local_copy(tmp_path) / ".cache").write_text("{}")
+    with pytest.raises(ValueError, match="not pinned for Qwen/Qwen3-0.6B: .cache"):
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
+
+
 def test_a_local_copy_of_a_base_without_pinned_digests_is_refused(tmp_path: Path) -> None:
     local_copy(tmp_path)
     with pytest.raises(ValueError, match="no pinned digests"):
