@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from pipeline.data.labels import PROBLEM
 from server.auth import require_token
 from server.prompts import ACTIVITY, Source, load_prompts
+from server.question import Question, parse_question
 from server.safety import ProblemRules, decide, load_rules
 from server.schemas import (
     AskRequest,
@@ -70,6 +71,8 @@ class EntryStore(Protocol):
 class EntrySearch(Protocol):
     def similar(self, text: str, k: int,
                 wellbore: str | None = None) -> list[tuple[Entry, float]]: ...
+    def ask(self, question: Question, k: int,
+            wellbore: str | None = None) -> list[tuple[Entry, float]]: ...
     def add(self, entry: Entry) -> None: ...
 
 
@@ -204,8 +207,8 @@ def protected(token: str) -> APIRouter:
     async def ask(body: AskRequest, services: ServicesDep) -> AskResponse:
         start = time.perf_counter()
         wellbore = _wellbore(services.store, body.wellbore)
-        hits = await run_in_threadpool(services.retriever.similar, body.question, ASK_SOURCES,
-                                       wellbore)
+        question = parse_question(body.question, services.store.wellbores())
+        hits = await run_in_threadpool(services.retriever.ask, question, ASK_SOURCES, wellbore)
         # Numbered oldest first, so the model tells events in the order they happened.
         entries = sorted((entry for entry, _ in hits),
                          key=lambda entry: (entry.date, split_id(entry.id)))

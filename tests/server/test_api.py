@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from server.app import create_app
 from server.llm import ModelError, ModelUnavailable
 from server.prompts import Source, load_prompts
+from server.question import Question
 from server.safety import MODEL_REASON, SAFETY_REASON, SAFETY_TERMS_FILE, load_threshold
 from server.settings import Settings, load_settings
 from server.store import Entry
@@ -68,10 +69,16 @@ class FakeRetriever:
     def __init__(self) -> None:
         self.added: list[Entry] = []
         self.searches: list[tuple[str, int, str | None]] = []
+        self.asked: list[tuple[Question, int, str | None]] = []
 
     def similar(self, text: str, k: int,
                 wellbore: str | None = None) -> list[tuple[Entry, float]]:
         self.searches.append((text, k, wellbore))
+        return [(entry, 1.0 / n) for n, entry in enumerate(ENTRIES[:k], start=1)]
+
+    def ask(self, question: Question, k: int,
+            wellbore: str | None = None) -> list[tuple[Entry, float]]:
+        self.asked.append((question, k, wellbore))
         return [(entry, 1.0 / n) for n, entry in enumerate(ENTRIES[:k], start=1)]
 
     def add(self, entry: Entry) -> None:
@@ -267,7 +274,7 @@ def test_ask_numbers_the_sources_in_the_order_the_model_saw_them(api: Api) -> No
     assert body["sources"] == [{**entry_json(entry), "n": n}
                                for n, entry in enumerate(ENTRIES[:5], start=1)]
     assert [source.entry for source in api.llm.sources] == ENTRIES[:5]
-    assert api.retriever.searches == [(ASK["question"], 5, None)]
+    assert [(q.question, k, w) for q, k, w in api.retriever.asked] == [(ASK["question"], 5, None)]
 
 
 def test_ask_shows_the_model_what_followed_each_problem_source_under_its_number(api: Api) -> None:
@@ -284,7 +291,19 @@ def test_ask_shows_the_model_what_followed_each_problem_source_under_its_number(
 def test_ask_filters_by_a_known_wellbore(api: Api) -> None:
     api.client.post("/api/ask", headers=AUTH, json={**ASK, "wellbore": WELLBORES[1]})
 
-    assert api.retriever.searches == [(ASK["question"], 5, WELLBORES[1])]
+    assert [(q.question, k, w) for q, k, w in api.retriever.asked] == [
+        (ASK["question"], 5, WELLBORES[1])]
+
+
+def test_ask_reads_a_wellbore_and_year_named_in_the_question(api: Api) -> None:
+    question = f"When did we lose circulation on {WELLBORES[1]} in 2002?"
+    api.client.post("/api/ask", headers=AUTH, json={**ASK, "question": question})
+
+    [(parsed, _, wellbore)] = api.retriever.asked
+    assert parsed.wellbores == (WELLBORES[1],)
+    assert parsed.dates == ("2002-01-01", "2002-12-31")
+    assert "circulation loss" in parsed.problem_types
+    assert wellbore is None
 
 
 @pytest.mark.parametrize(("path", "body"), [
@@ -306,6 +325,7 @@ def test_invalid_input_is_rejected_before_any_model_runs(api: Api, path: str,
     assert resp.status_code == 422
     assert api.llm.calls == 0
     assert api.retriever.searches == []
+    assert api.retriever.asked == []
     assert api.store.inserted == []
 
 
@@ -464,8 +484,7 @@ def test_ask_numbers_the_sources_oldest_first(api: Api, monkeypatch: pytest.Monk
     dated = [replace(ENTRIES[0], id=f"D_{day}#{n}", date=day)
              for day, n in [("2003-07-09", 2), ("1997-11-16", 12), ("1997-11-15", 10),
                             ("1997-11-15", 3)]]
-    monkeypatch.setattr(api.retriever, "similar",
-                        lambda *_args: [(entry, 1.0) for entry in dated])
+    monkeypatch.setattr(api.retriever, "ask", lambda *_args: [(entry, 1.0) for entry in dated])
 
     body = api.client.post("/api/ask", headers=AUTH, json=ASK).json()
 
