@@ -49,7 +49,7 @@ gguf:
 	llama-quantize models/fm-$(TASK)-f16.gguf models/fm-$(TASK)-q8_0.gguf Q8_0
 
 run:
-	$(PY) -m uvicorn server.main:app --host $(HOST) --port $(PORT) \
+	$(PY) -m uvicorn server.app:app --host $(HOST) --port $(PORT) \
 		--ssl-keyfile $(CERTS)/key.pem --ssl-certfile $(CERTS)/cert.pem --workers 1
 
 lint:

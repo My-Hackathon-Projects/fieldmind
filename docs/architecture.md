@@ -253,7 +253,7 @@ fieldmind/
 ├── Makefile                   # make data | baselines | glossary | gguf | run | lint | typecheck | test | scan
 ├── pipeline/                  # data/ (prep, glossary, distil export), evaluation/ (baselines, local eval), inference/ (merge, llama-server)
 ├── distil/activity/, distil/problem/   # config.yaml, job_description.json, train.jsonl, test.jsonl
-├── server/main.py             # FastAPI app: security headers, /api/health, static files
+├── server/                    # app.py (routes), settings.py, security.py (headers)
 ├── web/                       # the PWA (index.html, mic-test.js so far)
 ├── tests/
 ├── docs/                      # idea.md, architecture.md, training-log.md, evaluation.md
@@ -539,7 +539,7 @@ FROM fm.activity WHERE wellbore = '{wb}' AND problem = 'problem' ORDER BY date;
 
 ## 11. Step 7: the backend API
 
-The modules below are the plan; only `server/main.py` (security headers, `/api/health`, static files) exists so far.
+The modules below are the plan; `server/app.py`, `server/settings.py` and `server/security.py` exist so far.
 
 ### 11.1 Runtime dependencies
 

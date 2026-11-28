@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from server.main import app
+from server.app import app
 
 client = TestClient(app)
 
