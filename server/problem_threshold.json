@@ -1,0 +1,4 @@
+{
+  "threshold": 0.25,
+  "about": "Alert when the problem model's P(problem) is at least this value. Chosen on the validation well slots NO 15/9-F-5, F-7, F-9 and F-14 (training wells, so in-sample for the shipped model) as the highest event recall of the model alone with at most 0.5 false-alarm events per report-day; ties go to the higher threshold. Command: python -m pipeline.evaluation.problem_alerts table. Read by server/safety.py and, through /api/ondevice, by web/js/ondevice.js."
+}

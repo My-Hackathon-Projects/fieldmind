@@ -1,0 +1,59 @@
+{
+  "about": "Safety terms that flag an entry as a problem whatever the crews' convention. Phrases are matched as whole words after lower-casing; a phrase is ignored when a 'before' word stands up to 'window' words ahead of it or an 'after' word up to 'window' words behind it in the same clause (clauses end at . , ; ! ? or a new line). Ignored phrases (drills and other senses of a word) are blanked before matching. A term with 'unless' words does not count in an entry that has any of them (deliberate overpull to set or test a tool, a pack-off tool). Overpull counts only with a tonnage of at least min_tonnes in the same clause. Read by server/safety.py and, through /api/ondevice, by web/js/ondevice.js.",
+  "negation": {
+    "before": ["no", "not", "nil", "without", "zero", "never", "negative", "non"],
+    "after": ["static", "none", "nil", "negative"],
+    "window": 4
+  },
+  "ignored": [
+    "kick drill", "kick drills", "bop drill", "bop drills", "trip drill", "trip drills",
+    "pit drill", "pit drills", "well control drill", "well control drills", "h2s drill",
+    "fire drill", "stripping drill", "choke drill", "drill kick", "kick off", "kicked off",
+    "kicking off", "kick off point", "kick joint", "kick sub", "kick tolerance", "kick sheet", "kick valve",
+    "well control equipment", "well control panel", "loss free", "loss of wob", "pressure loss", "power loss", "loss of power", "signal loss",
+    "loss of signal", "loss of communication", "weight loss"
+  ],
+  "terms": [
+    {"name": "kick", "category": "well control", "phrases": ["kick", "kicks"]},
+    {"name": "influx", "category": "well control", "phrases": ["influx"]},
+    {"name": "gain", "category": "well control",
+     "phrases": ["gain", "gains", "gained", "pit gain"]},
+    {"name": "flow check positive", "category": "well control",
+     "phrases": ["flow check positive", "flowcheck positive", "positive flow check",
+                 "positive flowcheck"]},
+    {"name": "shut in", "category": "well control",
+     "phrases": ["shut in well", "shut in the well", "shut well in", "shut the well in",
+                 "shut in annular"]},
+    {"name": "well control", "category": "well control",
+     "phrases": ["well control", "sidpp", "sicp", "drillers method", "driller s method"]},
+    {"name": "stuck pipe", "category": "stuck pipe",
+     "phrases": ["stuck", "differential sticking", "differentially stuck"]},
+    {"name": "pack off", "category": "stuck pipe",
+     "phrases": ["pack off", "packoff", "packed off", "packing off", "packs off"],
+     "unless": ["spear", "assy", "assembly", "hopper"]},
+    {"name": "worked pipe free", "category": "stuck pipe",
+     "phrases": ["worked pipe free", "worked string free", "worked free",
+                 "worked the pipe free", "worked the string free", "worked stuck pipe free",
+                 "unable to free", "attempted to free", "free pipe", "free the pipe",
+                 "free string", "free the string"]},
+    {"name": "jarred", "category": "stuck pipe",
+     "phrases": ["jarred", "jarring", "jar down", "jar up", "attempted to jar"]},
+    {"name": "lost circulation", "category": "losses",
+     "phrases": ["lost circulation", "loss of circulation", "circulation loss",
+                 "lost returns", "loss of returns", "no returns", "partial returns",
+                 "reduced returns", "total losses", "partial losses"]},
+    {"name": "losses", "category": "losses",
+     "phrases": ["losses", "loss", "losing", "mud loss", "lost mud"]},
+    {"name": "LCM", "category": "losses", "phrases": ["lcm", "lcm pill"]}
+  ],
+  "overpull": {
+    "name": "overpull",
+    "category": "overpull",
+    "phrases": ["overpull", "overpulled", "over pull", "over pulled", "op", "o p"],
+    "unless": ["confirm", "confirmed", "test", "tested", "engage", "engaged", "spear", "applied",
+               "applying", "tension", "set", "setting", "release", "released", "seal", "hanger",
+               "wellhead", "riser", "cut", "cutting", "landed"],
+    "units": ["t", "te", "mt", "ton", "tons", "tonne", "tonnes"],
+    "min_tonnes": 20
+  }
+}
