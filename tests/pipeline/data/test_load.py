@@ -5,6 +5,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
+from pipeline.data import load
 from pipeline.data.load import (
     ENTRY_COLUMNS,
     MAX_ACTIVITIES_PER_REPORT,
@@ -15,7 +16,8 @@ from pipeline.data.load import (
 )
 
 BUDGET = ParquetBudget(files=4, total_bytes=10**7, rows=1000, uncompressed_bytes=10**7,
-                       column_bytes=10**7, string_chars=1000, decoded_chars=10**9)
+                       column_bytes=10**7, string_chars=1000, decoded_chars=10**9,
+                       text_chars=10**7)
 # Repetitive enough to compress to a few kilobytes, as a decompression bomb would.
 BOMB_CHARS = 2 * 1024 * 1024
 
@@ -154,3 +156,33 @@ def test_text_that_could_decode_past_the_budget_is_refused_before_reading(
                                          r"characters \(.* values of up to 1000\), over the "
                                          "limit of 1000000 characters"):
         read_reports(tmp_path, replace(BUDGET, decoded_chars=10**6))
+
+
+def write_full_reports_bomb(raw: Path, reports: pd.DataFrame) -> Path:
+    """Every report at the activity limit, each activity repeating one string at the length cap:
+    within every footer limit, yet the text decodes to reports x activities x string_chars."""
+    shared = {**reports["activity"].iloc[0][0], "comments": "y" * BUDGET.string_chars}
+    path = raw / "bomb.parquet"
+    column = list(reports["activity"])
+    column[:] = [[shared] * MAX_ACTIVITIES_PER_REPORT for _ in column]
+    reports.assign(activity=column).to_parquet(path, index=False, compression="zstd")
+    return path
+
+
+def test_text_that_decodes_past_the_budget_is_refused_before_it_is_expanded(
+        tmp_path: Path, reports: pd.DataFrame, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = write_full_reports_bomb(tmp_path, reports)
+    decoded = len(reports) * MAX_ACTIVITIES_PER_REPORT * BUDGET.string_chars
+    monkeypatch.setattr(pq, "read_table", refuse_reading)
+    monkeypatch.setattr(load, "expand_text", refuse_reading)
+    with pytest.raises(ValueError, match=f"{path} brings the text read to .* characters, over "
+                                         f"the limit of {decoded // 2} characters"):
+        read_reports(tmp_path, replace(BUDGET, text_chars=decoded // 2))
+
+
+def test_text_within_the_budget_is_read_as_plain_strings(tmp_path: Path,
+                                                         reports: pd.DataFrame) -> None:
+    write_full_reports_bomb(tmp_path, reports)
+    read = read_reports(tmp_path, replace(BUDGET, text_chars=10**8))
+    assert read["nameWell"].tolist() == reports["nameWell"].tolist()
+    assert read["activity"].iloc[0][0]["comments"] == "y" * BUDGET.string_chars

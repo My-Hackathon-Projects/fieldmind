@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from typing import Any
 
 import pandas as pd
@@ -15,9 +16,23 @@ class StructType(DataType):
 class Scalar:
     def as_py(self) -> Any: ...
 
+class Array:
+    type: Any
+    dictionary: Array
+    indices: Array
+
 class ChunkedArray:
     type: Any
+    chunks: list[Array]
+
+class Schema:
+    def field(self, name: str) -> Field: ...
 
 class Table:
+    column_names: list[str]
     def column(self, name: str) -> ChunkedArray: ...
+    def cast(self, target_schema: Schema) -> Table: ...
     def to_pandas(self) -> pd.DataFrame: ...
+
+def schema(fields: Sequence[Field]) -> Schema: ...
+def concat_tables(tables: Sequence[Table]) -> Table: ...
