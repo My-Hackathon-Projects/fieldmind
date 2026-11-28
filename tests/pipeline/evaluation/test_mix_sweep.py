@@ -10,6 +10,7 @@ from pipeline.evaluation.mix_sweep import (
     build,
     build_mix,
     generated_rows,
+    refuse_leaks,
     report_table,
     take,
     write_rows,
@@ -32,12 +33,26 @@ def test_generated_rows_are_the_ones_not_in_the_real_set() -> None:
     model_input("pooh  from 3255 M to\t1756 m.", ["Pumped slug."]),
     model_input("POOH from 3255 m to 1756 m.", ["Circulated hole clean."]),
     "POOH from 3255 m to 1756 m.",
+    model_input("POOH from 3255 m to 1756 m", ["Pumped slug."]),
+    model_input("POOH, from 3255 m to 1756 m!", ["Pumped slug."]),
+    model_input("POOH from \uff13\uff12\uff15\uff15 m to 1756 m.", ["Pumped slug."]),
+    model_input("POOH\u00a0from 3255\u2009m to 1756 m.", ["Pumped slug."]),
 ])
 def test_generated_rows_that_match_a_test_row_are_dropped(
         user: str, capsys: pytest.CaptureFixture[str]) -> None:
     dataset = [Row(user, "problem"), *SYNTHETIC[:2]]
     assert generated_rows(dataset, REAL, TEST) == SYNTHETIC[:2]
     assert "dropped 1 generated rows" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("user", [
+    model_input("POOH from 3.255 m to 1756 m.", ["Pumped slug."]),
+    model_input("POOH from 3255 m to 1757 m.", ["Pumped slug."]),
+])
+def test_generated_rows_that_differ_from_a_test_row_in_more_than_punctuation_are_kept(
+        user: str) -> None:
+    dataset = [Row(user, "problem")]
+    assert generated_rows(dataset, REAL, TEST) == dataset
 
 
 def write_task(distil: Path, real: list[Row]) -> None:
@@ -51,6 +66,11 @@ def test_a_real_training_row_that_matches_a_test_row_stops_the_build(tmp_path: P
     with pytest.raises(ValueError, match="1 real training rows"):
         build("problem", None, tmp_path / "distil", tmp_path / "mixes")
     assert not (tmp_path / "mixes").exists()
+
+
+def test_a_real_row_that_differs_from_a_test_row_only_in_punctuation_keeps_the_split() -> None:
+    near = Row(model_input("POOH from 3255 m to 1756 m", ["Pumped slug."]), "ok")
+    refuse_leaks([*REAL, near], TEST)
 
 
 def test_the_build_writes_the_real_only_mixes_without_a_generated_set(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ import argparse
 import json
 import random
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,6 +30,9 @@ SEED = 7
 MIX_DIR = ROOT / "data" / "mixes"
 DISTIL_DIR = ROOT / "distil"
 ENTRY_HEADING = "entry to classify:"
+# Unicode general categories Pc, Pd, Pe, Pf, Pi, Po and Ps.
+PUNCTUATION_CATEGORY = "P"
+PUNCTUATION_GAP = " "
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,17 @@ def overlap_key(user: str) -> str:
     return normalize_text(user).lower().rsplit(ENTRY_HEADING, 1)[-1].strip()
 
 
+def rewrite_key(user: str) -> str:
+    """The overlap key also without punctuation or Unicode compatibility forms, so a generated
+    row that rewrote a test entry's punctuation or digits is still caught. Punctuation becomes a
+    space, so 3.5 and 35 stay apart. Real rows keep overlap_key: the split was made with it and
+    the shipped models were trained on that split."""
+    entry = overlap_key(unicodedata.normalize("NFKC", user))
+    return normalize_text("".join(
+        PUNCTUATION_GAP if unicodedata.category(char).startswith(PUNCTUATION_CATEGORY) else char
+        for char in entry))
+
+
 def refuse_leaks(real: list[Row], test: list[Row]) -> None:
     held_out = {overlap_key(r.user) for r in test}
     leaked = sum(overlap_key(r.user) in held_out for r in real)
@@ -67,9 +82,9 @@ def refuse_leaks(real: list[Row], test: list[Row]) -> None:
 
 def generated_rows(dataset_rows: list[Row], real: list[Row], test: list[Row]) -> list[Row]:
     real_users = {r.user for r in real}
-    held_out = {overlap_key(r.user) for r in test}
+    held_out = {rewrite_key(r.user) for r in test}
     new = [r for r in dataset_rows if r.user not in real_users]
-    kept = [r for r in new if overlap_key(r.user) not in held_out]
+    kept = [r for r in new if rewrite_key(r.user) not in held_out]
     if len(kept) < len(new):
         print(f"warning: dropped {len(new) - len(kept)} generated rows that match test rows",
               file=sys.stderr)
