@@ -3,10 +3,12 @@
 FieldMind runs two small classifiers: one gives an entry of a daily drilling report its activity
 code (16 labels), the other says whether the entry belongs to a problem (problem or ok). Both are
 Qwen3-0.6B students trained with distil labs. This page explains each step from the raw data to the
-phone, why it was done, and what it scored. Every number below comes from one command,
-`make evaluate` (`python -m pipeline.evaluation.report`), which recomputes it from the raw
-prediction files and writes [results/metrics.json](../results/metrics.json); its section name is
-given in brackets, for example [lift]. Changes that would need a retrain or a decision are in
+phone, why it was done, and what it scored. Every measured number below comes from one command,
+`make evaluate` (`python -m pipeline.evaluation.report`), which recomputes it from the raw data
+and prediction files and writes [results/metrics.json](../results/metrics.json); its section name
+is given in brackets, for example [lift]. Settings (seeds, thresholds, row caps) come from the code
+and configs named next to them, and the few figures from elsewhere name their source (the distil
+labs run logs, the recorded spend in training-log.md, the verification report). Changes that would need a retrain or a decision are in
 [changes-required.md](changes-required.md).
 
 ```mermaid
@@ -39,9 +41,9 @@ Licence. The data is never committed to the repository.
 code and a state. Cleaning drops 8 entries shorter than 8 characters. After the split (below), 188
 training entries whose comment repeats a test-well comment (ignoring case) are removed, and 723
 repeated comments inside a split (659 training, 64 test). 22,528 entries remain: 19,490 in training
-wells and 3,038 in test wells, from 1,718 reports [data]. These counts were re-run with the
-pipeline's own functions (`pipeline.data` load, clean and split); the 400 scored rows and the
-splits are also counted by `make evaluate` [data].
+wells and 3,038 in test wells, from 1,718 reports [data.preparation]. `make evaluate` re-runs these
+steps in memory with the pipeline's own functions (`pipeline.data` load, clean and split) and
+writes nothing; the splits and the 400 scored rows are counted from the prepared data [data].
 
 **Labels.** The activity label is the crew's code for the 15 most frequent codes in the training
 wells, and `other` for the rest (`pipeline/data/labels.py`), 16 labels in all. The problem label is
@@ -165,7 +167,7 @@ on the laptop with the same prompt and grammar [lift]:
 | Problem | MCC | -0.028 | 0.271 | **0.351** [0.186, 0.488] | **+0.379** [+0.188, +0.569] | 1.6e-56 |
 
 The base model answers `other` for 323 of the 400 activity entries and `problem` for 384 of the
-400 problem entries (problem accuracy 0.165). Training doubles activity accuracy and turns a
+400 problem entries (problem accuracy 0.165) [base_answers]. Training doubles activity accuracy and turns a
 problem detector with no skill (MCC below zero) into one with the skill of the best large model.
 
 For problems the headline metric is the Matthews correlation coefficient (MCC). It is 0 for any
@@ -246,6 +248,7 @@ costs come from `docs/training-log.md` (Spend): four 400-row GLM-5.3 runs cost $
 400-row runs of GPT-6.1 Terra, Kimi K3.1 Pro and Claude Sonnet 5.5 together cost $19.48; they
 include whatever the platform bills around an evaluation. Local models have no marginal cost on a
 laptop the crew already has. Laptop timings: one request at a time, warm, load average 3.4 to 7.9
+[laptop_load_average_1_min]
 on a shared laptop (Gemma 3 4B ran at the highest load), so they are upper bounds.
 
 ![Activity macro-F1 and problem F1 per contestant](figures/contestants.png)
@@ -396,9 +399,7 @@ against F16 0.625, p = 0.14) [quantisation_iteration_2].
 
 **Latency** [latency_ms]. Our Q8_0 runs, one request at a time after one warm-up request,
 default Metal path: activity median 42.7 ms, p95 87.2 ms; problem median 29.5 ms, p95 44.0 ms
-(load average 4.3 to 4.6). A first run of the same files at a load near 3 gave 39.2 / 60.3 ms and
-24.4 / 39.4 ms, matching the 39 and 24 ms in the README; the laptop is shared, so these are upper
-bounds. Phone latency was not measured for this report: the phone
+(load average 4.3 to 4.6). The laptop is shared, so these are upper bounds. Phone latency was not measured for this report: the phone
 now sends one request per label, and its last timing (489 ms for the problem check) predates that
 change.
 
@@ -430,12 +431,13 @@ It checks that:
 Existing overlap is pinned by fingerprint (a hash of the normalised text, so no Volve text is
 committed) in `tests/pipeline/fixtures/known_overlap.json`, so any new overlap fails:
 
-- 19 test-well entries (0.6%) equal a training entry after removing case and punctuation, and 33
-  (1.1%) have a training entry at 0.9 or more cosine similarity over their sets of words and word
-  pairs, all generic rig-floor lines such as "Performed choke drill."; 5 of them are among the 400
-  scored rows, so they can move accuracy by at most 1.25 points;
-- 51 test-well entries also appear, word for word, as an earlier-entry line in 314 training rows
-  (training-well text the duplicate filter removed as an entry but not as context).
+- 19 test-well entries (0.6%) equal an uploaded entry after removing case and punctuation, and 33
+  (1.1%) have one at 0.9 or more cosine similarity over their sets of words and word pairs, all
+  generic rig-floor lines such as "Performed choke drill."; 5 of these 33 are among the 400 scored
+  rows, so they can move accuracy by at most 1.25 points;
+- 58 test-well entries (1.9%) equal, after removing case and punctuation, an earlier-entry line
+  carried by 419 training rows (training-well text the duplicate filter removed as an entry but not
+  as context); 70 (2.3%) have such a line at 0.9 or more similarity [leakage].
 
 Their removal is item 1 of [changes-required.md](changes-required.md). No term or example may
 occur only in test-well text: that check has no exceptions.

@@ -10,6 +10,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -125,3 +126,21 @@ def overlap(test_comments: Sequence[str], text: TrainingText) -> dict[str, dict[
 
     return {"normalised_duplicates": repeated(entries), "near_duplicates": near(text.entries),
             "context_lines": repeated(earlier), "context_near_duplicates": near(text.earlier)}
+
+
+def overlap_counts(found: dict[str, dict[str, str]], test_comments: Sequence[str],
+                   scored: Sequence[int], training_inputs: Sequence[str]) -> dict[str, Any]:
+    """How much of the test set each kind of overlap touches: distinct texts, test entries, the
+    scored rows among them, and for earlier-entry lines the training rows that carry one."""
+    prints = [fingerprint(c) for c in test_comments]
+    earlier = [{fingerprint(line) for line in split_input(text)[0]} for text in training_inputs]
+    result: dict[str, Any] = {}
+    for kind, pairs in found.items():
+        hit = [p in pairs for p in prints]
+        result[kind] = {"distinct_texts": len(pairs), "test_entries": sum(hit),
+                        "test_share": sum(hit) / len(hit) if hit else 0.0,
+                        "scored_rows": sum(hit[i] for i in scored)}
+        if kind.startswith("context"):
+            result[kind]["training_rows_carrying_one"] = sum(bool(lines & pairs.keys())
+                                                             for lines in earlier)
+    return result

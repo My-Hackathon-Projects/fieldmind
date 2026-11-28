@@ -6,9 +6,12 @@ import pytest
 from pipeline.data.context import model_input
 from pipeline.data.distil_export import message_row
 from pipeline.evaluation.leakage import (
+    TrainingText,
     fingerprint,
     near_duplicates,
     normalise,
+    overlap,
+    overlap_counts,
     split_input,
     training_text,
 )
@@ -58,3 +61,17 @@ def test_near_duplicates_find_identical_and_nearly_identical_lines_only() -> Non
     # 12 of 13 words and pairs shared against 11: 11 / sqrt(11 * 13)
     assert found[queries[1]][1] == pytest.approx(11 / (11 * 13) ** 0.5)
     assert near_duplicates([], corpus) == {}
+
+
+def test_overlap_and_its_counts_cover_entries_and_earlier_lines() -> None:
+    text = TrainingText(inputs=set(), entries={"Performed choke drill"},
+                        earlier={"Cleaned rig floor."})
+    test = ["Performed choke drill.", "Cleaned rig floor", "Drilled to 2180 m."]
+    found = overlap(test, text)
+    assert len(found["normalised_duplicates"]) == 1 and len(found["context_lines"]) == 1
+    training = [model_input("RIH.", ["Cleaned rig floor."]), model_input("POOH.", [])]
+    counts = overlap_counts(found, test, scored=[0, 2], training_inputs=training)
+    assert counts["normalised_duplicates"] == {"distinct_texts": 1, "test_entries": 1,
+                                               "test_share": 1 / 3, "scored_rows": 1}
+    assert counts["context_lines"]["training_rows_carrying_one"] == 1
+    assert counts["context_lines"]["scored_rows"] == 0

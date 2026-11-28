@@ -1,6 +1,7 @@
 import pandas as pd
 
-from pipeline.evaluation.data_summary import data_summary
+from pipeline.data.split import remove_leaks
+from pipeline.evaluation.data_summary import data_summary, removal_masks
 
 
 def test_counts_per_split_and_for_the_scored_rows() -> None:
@@ -16,3 +17,14 @@ def test_counts_per_split_and_for_the_scored_rows() -> None:
     assert result["wellbores"]["test"] == ["W2", "W2 A"]
     assert result["problem_share"]["train"] == 0.5
     assert result["activity_labels"]["scored"] == {"x": 1, "y": 1}
+
+
+def test_removal_masks_drop_exactly_what_remove_leaks_drops() -> None:
+    entries = pd.DataFrame({
+        "split": ["train", "train", "train", "train", "test", "test"],
+        "comment": ["RIH.", "rih.", "POOH.", "Pooh.", "Rih.", "Rih."]})
+    leaked, duplicate = removal_masks(entries)
+    assert list(leaked) == [True, True, False, False, False, False]
+    assert list(duplicate) == [False, False, False, True, False, True]
+    kept = entries[~leaked & ~duplicate].reset_index(drop=True)
+    assert kept.equals(remove_leaks(entries))

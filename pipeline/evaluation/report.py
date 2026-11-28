@@ -11,6 +11,7 @@ distil/<task>/test.jsonl; events: all test-well entries.
 
 import argparse
 import json
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
@@ -18,7 +19,7 @@ from typing import Any
 
 import pandas as pd
 
-from pipeline.config import ROOT, TASKS
+from pipeline.config import ROOT, TASKS, PrepareConfig
 from pipeline.data.distil_export import read_rows
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.data.split import TRAIN
@@ -27,7 +28,7 @@ from pipeline.evaluation.ablation import ablation_rows
 from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
 from pipeline.evaluation.calibration import expected_calibration_error, reliability
 from pipeline.evaluation.contestants import contestant_rows
-from pipeline.evaluation.data_summary import data_summary
+from pipeline.evaluation.data_summary import data_summary, preparation_counts
 from pipeline.evaluation.events import event_report
 from pipeline.evaluation.hidden_problems import flagged_ok
 from pipeline.evaluation.hidden_problems import sample as hidden_sample
@@ -38,6 +39,7 @@ from pipeline.evaluation.laptop_runs import (
     probability_agreement,
     quantisation,
 )
+from pipeline.evaluation.leakage import overlap, overlap_counts, training_text, uploads
 from pipeline.evaluation.local_eval import latency_ms
 from pipeline.evaluation.local_runs import (
     DEFAULT_OUT,
@@ -102,12 +104,20 @@ PHONE_LATENCY = ("not measured: needs the phone; the last device timing (489 ms 
                  "check) predates the change to one request per label")
 
 
+def raw_files() -> list[Path]:
+    """The raw report files make raw-data downloads; the folder itself when there are none, so
+    the missing-input message names it."""
+    folder = PrepareConfig().raw_dir
+    return sorted(folder.glob("*.parquet")) or [folder]
+
+
 def inputs(local: Path) -> list[Path]:
     stored = [m.path for task in TASKS for m in methods(task)]
     runs = [local_file(local, spec.name) for spec in local_models(local)]
     probabilities = [local / name for name in PROBABILITY_FILES]
     reference = [VERIFICATION_PROBABILITIES / name for name in PROBABILITY_FILES]
-    data = [ACTIVITIES, LABELS_FILE, *(ROOT / "distil" / t / "test.jsonl" for t in TASKS)]
+    data = [ACTIVITIES, LABELS_FILE, *(ROOT / "distil" / t / "test.jsonl" for t in TASKS),
+            *raw_files(), *uploads()]
     return [*data, *stored, *runs, local_file(local, TEST_WELLS_RUN), local / RUNS_FILE,
             *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS]
 
@@ -218,7 +228,8 @@ def evaluate(local: Path) -> dict[str, Any]:
                  "positions": "places among the test-well entries of data/activities.parquet "
                               "(split == test, file order); rows_sha256 is sha256 of the sorted "
                               "positions joined by commas"},
-        "data": data_summary(entries, test, positions),
+        "data": {**data_summary(entries, test, positions),
+                 "preparation": preparation_counts(PrepareConfig())},
         "bootstrap": {"resamples": RESAMPLES, "seed": SEED, "percentiles": CI_PERCENTILES},
         "lift": {}, "parity": {}, "quantisation": {}, "teacher_errors": {}, "latency_ms": {},
         "phone_latency": PHONE_LATENCY, "methods": {}, "teacher_mean": {}, "comparisons": {},
@@ -281,6 +292,16 @@ def evaluate(local: Path) -> dict[str, Any]:
         name: probability_agreement(local / name, VERIFICATION_PROBABILITIES / name, threshold)
         for name in PROBABILITY_FILES}
     speed = laptop_speed(local, runs)
+    loads = [r[key][0] for r in runs.values()
+             for key in ("load_average_before", "load_average_after")]
+    result["laptop_load_average_1_min"] = {"lowest": min(loads), "highest": max(loads)}
+    result["base_answers"] = {task: dict(Counter(sets[task].predictions[BASE]).most_common())
+                              for task in TASKS}
+    found = overlap(list(test["comment"]), training_text(uploads()))
+    train_inputs = list(entries.loc[entries["split"] == TRAIN, "input"])
+    result["leakage"] = {
+        "uploads": [relative(path) for path in uploads()],
+        **overlap_counts(found, list(test["comment"]), positions, train_inputs)}
     result["contestants"] = [
         {**row, **scored_rows, "test_wells": {**row["test_wells"], **every_row}}
         for row in contestant_rows(sets, held_out_sets(test, computed_all, local), speed)]

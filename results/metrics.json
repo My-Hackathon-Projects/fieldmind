@@ -108,6 +108,23 @@
     "workover_rig_up_down": 1,
     "workover_wire_line": 19
    }
+  },
+  "preparation": {
+   "reports": 1759,
+   "raw_entries": 23447,
+   "cleaned_entries": 23439,
+   "dropped_short": 8,
+   "held_out_slots": [
+    "NO 15/9-F-11",
+    "NO 15/9-F-10"
+   ],
+   "dropped_repeating_a_test_comment": 188,
+   "dropped_repeats_within_split": {
+    "train": 659,
+    "test": 64
+   },
+   "kept_entries": 22528,
+   "kept_reports": 1718
   }
  },
  "bootstrap": {
@@ -4701,6 +4718,76 @@
   "shipped_threshold": 0.25,
   "threshold_reproduced": true
  },
+ "laptop_load_average_1_min": {
+  "lowest": 3.3896,
+  "highest": 7.8633
+ },
+ "base_answers": {
+  "activity": {
+   "other": 323,
+   "drilling_drill": 31,
+   "drilling_trip": 22,
+   "drilling_casing": 17,
+   "drilling_bop_wellhead_equipment": 6,
+   "workover_wire_line": 1
+  },
+  "problem": {
+   "problem": 384,
+   "ok": 16
+  }
+ },
+ "leakage": {
+  "uploads": [
+   "data/mixes/activity/real-1500/train.jsonl",
+   "data/mixes/activity/real-5000/train.jsonl",
+   "data/mixes/activity/real-all-syn-1500/train.jsonl",
+   "data/mixes/activity/real-all-syn-500/train.jsonl",
+   "data/mixes/activity/real-all-syn-all/train.jsonl",
+   "data/mixes/activity/syn-1500/train.jsonl",
+   "data/mixes/activity/syn-all/train.jsonl",
+   "data/mixes/problem/real-1500/train.jsonl",
+   "data/mixes/problem/real-5000/train.jsonl",
+   "data/mixes/problem/real-all-syn-1500/train.jsonl",
+   "data/mixes/problem/real-all-syn-500/train.jsonl",
+   "data/mixes/problem/real-all-syn-all/train.jsonl",
+   "data/mixes/problem/syn-1500/train.jsonl",
+   "data/mixes/problem/syn-all/train.jsonl",
+   "distil/activity/train.jsonl",
+   "distil/activity/train_real.jsonl",
+   "distil/problem/train.jsonl",
+   "distil/problem/train_real.jsonl",
+   "distil/runs/activity/synthetic-data-generation-train/mix-3000/output/train.jsonl",
+   "distil/runs/activity/synthetic-data-generation-train/smoke-1/output/train.jsonl",
+   "distil/runs/problem/synthetic-data-generation-train/mix-3000/output/train.jsonl",
+   "distil/runs/problem/synthetic-data-generation-train/smoke-1/output/train.jsonl"
+  ],
+  "normalised_duplicates": {
+   "distinct_texts": 18,
+   "test_entries": 19,
+   "test_share": 0.0063,
+   "scored_rows": 2
+  },
+  "near_duplicates": {
+   "distinct_texts": 31,
+   "test_entries": 33,
+   "test_share": 0.0109,
+   "scored_rows": 5
+  },
+  "context_lines": {
+   "distinct_texts": 54,
+   "test_entries": 58,
+   "test_share": 0.0191,
+   "scored_rows": 11,
+   "training_rows_carrying_one": 419
+  },
+  "context_near_duplicates": {
+   "distinct_texts": 66,
+   "test_entries": 70,
+   "test_share": 0.023,
+   "scored_rows": 15,
+   "training_rows_carrying_one": 419
+  }
+ },
  "contestants": [
   {
    "key": "keyword",
@@ -5501,6 +5588,29 @@
   "data/labels.json": "1cc0e8d4fb118b7bb3f1928d648a50e6b7ce0d3a0821ac3536b4f11e1b3f83c4",
   "distil/activity/test.jsonl": "ac8f2b81fb45b321c2e427720f9bedb8624cd891bd4d70f80d06755657d9b3e1",
   "distil/problem/test.jsonl": "2b1e8ccc305198153424f525e467a1525e050660c902058d24fe5e130151a283",
+  "data/raw/volve_ddr/data/all-00000-of-00001.parquet": "e4aec121079ad17cd2d3913646dd7d240e3a75d189458ce66ab3bf2af6ed2f56",
+  "data/mixes/activity/real-1500/train.jsonl": "cbd9799514b62b4b32f33007a785153693920dbf3305d464430931763391a51b",
+  "data/mixes/activity/real-5000/train.jsonl": "dc3493714b9cdab764a6567c4ea299e7e8430dd40c3e4e0b8f42f1b169620807",
+  "data/mixes/activity/real-all-syn-1500/train.jsonl": "64c991364fc22f08983ff7e6c291a710bac0297204470b6c7285a52bb3ffd35a",
+  "data/mixes/activity/real-all-syn-500/train.jsonl": "6776e8542e4006309d4204d1c2437f31d0c6226e4131c5c8417027f67435a046",
+  "data/mixes/activity/real-all-syn-all/train.jsonl": "29daac6b85a3e9452c790e71e93ffcdb7604e9dce27c9946ff0600f185723fde",
+  "data/mixes/activity/syn-1500/train.jsonl": "4ebe2ab9eef88a826d14c0ed04e2ba945d691f2ce1820d3fc40543450b128196",
+  "data/mixes/activity/syn-all/train.jsonl": "5ca44ed4c64b442effb9070913b3759ad51d4f0614a5e088d32aa69336b8ffbe",
+  "data/mixes/problem/real-1500/train.jsonl": "f1d27f97617e87842ae49224889e444c4db4bedcbed46c00b53554516e88a97c",
+  "data/mixes/problem/real-5000/train.jsonl": "38ea90eba010ab92d16ed3b8f7706e77f540f6103e61d953cbebc52dc7be0d85",
+  "data/mixes/problem/real-all-syn-1500/train.jsonl": "f593e48b9d0e446cd6493cfd8f95fc1b3494746abf31ffd1b6beb5493769ab7b",
+  "data/mixes/problem/real-all-syn-500/train.jsonl": "022f3bddcecda64dba9bfc4f8f347bdda853ca6483d67f55eae3b984dd81952c",
+  "data/mixes/problem/real-all-syn-all/train.jsonl": "86c6c5cf9a1fd4234d79da33f2e41b55bbc2071e2f68e2da8d098f8fc747a62c",
+  "data/mixes/problem/syn-1500/train.jsonl": "7769827d33d59dfd364e5ce95f1471ae60b577d2f57a6b0cfdcd1d12ef5ed2d6",
+  "data/mixes/problem/syn-all/train.jsonl": "28647faff5e2e229365e4f233970b88f6295f8772c5cd5b59d56767231a2d2ad",
+  "distil/activity/train.jsonl": "b38e064db42ee02447d996739b3fdd4ac4ae211c8d5207c75ce8c95a21932a22",
+  "distil/activity/train_real.jsonl": "11cdd5d209936ba1d8884be6edc3914b56c734d9a60aaad30ee6fa230c13eab8",
+  "distil/problem/train.jsonl": "8152215b47e39f553658a6264c44c0890f42794fbb3a9372e6c8533f466f816a",
+  "distil/problem/train_real.jsonl": "3003ea16abfbeca106b259c0a3ccc93326a2f2e65805b431643d517f161d861d",
+  "distil/runs/activity/synthetic-data-generation-train/mix-3000/output/train.jsonl": "5eb080aca95b19c0d83eaff69508f7783037d87a5b4b497464c7fb5eb0ff4ebc",
+  "distil/runs/activity/synthetic-data-generation-train/smoke-1/output/train.jsonl": "33a7bf2989754ebfc0c5169846eceed913af6a6fe7264cb03cb898525dca63a9",
+  "distil/runs/problem/synthetic-data-generation-train/mix-3000/output/train.jsonl": "7b6fad219f522c7708f901de13e7d05b42b677e5477dcca065af36fea90ac751",
+  "distil/runs/problem/synthetic-data-generation-train/smoke-1/output/train.jsonl": "c3cfd83f18ad6d8abd2f1f080d8d3e268e0ee899961590a580128bad23162a51",
   "logs/verification/work/metrics/base-activity-grammar400.jsonl": "5b12e4a1ddb0fc7620c6f653a175982e0480309e3c0e47a44d3b9fb8465e1edf",
   "distil/runs/activity/teacher-evaluation/glm-5.3-jd-v1-d076d81e/output/predictions.jsonl": "367b2d445eeb100799fd2803777063f8ba6195085839142c98b905f5df7425bc",
   "distil/runs/activity/teacher-evaluation/glm-5.3-jd-v1-80285c70/output/predictions.jsonl": "83ac7b39531a16eb99d8009cd470f6e30403232154e942367e83653ffd6d2555",
