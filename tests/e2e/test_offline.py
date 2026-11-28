@@ -33,7 +33,9 @@ from pipeline.inference.llama_server import (
     wait_healthy,
 )
 from pipeline.requirements.offline import (
+    DIRTY_TREE,
     E2E_COMMAND,
+    HEAD_COMMIT,
     LOOPBACK,
     RESULT_ENV,
     Feature,
@@ -113,6 +115,17 @@ SPOKEN = "Pulled out of hole and circulated bottoms up."
 HEARD_WORD = "hole"
 GGUF_MAGIC = b"GGUF"
 WAV_MAGIC = b"RIFF"
+
+
+def result_path() -> Path:
+    return Path(os.environ.get(RESULT_ENV, str(DEFAULT_RESULT)))
+
+
+def git_state() -> tuple[str, bool]:
+    """The commit under test, and whether the tree has changes the commit does not hold."""
+    head = subprocess.run(HEAD_COMMIT, capture_output=True, text=True, check=True, cwd=ROOT)
+    status = subprocess.run(DIRTY_TREE, capture_output=True, text=True, check=True, cwd=ROOT)
+    return head.stdout.strip(), bool(status.stdout.strip())
 
 
 def missing_inputs() -> list[str]:
@@ -284,9 +297,11 @@ def stack(request: pytest.FixtureRequest, tmp_path: Path,
           ports: dict[str, int]) -> Iterator[tuple[httpx.Client, Path]]:
     if request.config.getoption("markexpr") != E2E_MARKER:
         pytest.skip("starts the whole stack; run it on its own with make e2e")
+    # An earlier passing result must not outlive a run that fails or cannot start.
+    result_path().unlink(missing_ok=True)
     missing = missing_inputs()
     if missing:
-        pytest.skip(f"needs the local models, data and sandbox-exec: missing {missing}")
+        pytest.fail(f"needs the local models, data and sandbox-exec: missing {missing}")
     profile = tmp_path / "offline.sb"
     profile.write_text(PROFILE)
     data_dir = tmp_path / "data"
@@ -323,10 +338,12 @@ def test_every_feature_works_with_outbound_network_denied(
     client, profile = stack
     probes = run_probes(profile, ports["probe"])
     features = Features(client).run_all()
+    commit, dirty = git_state()
     run = OfflineRun(date=datetime.now().astimezone().isoformat(timespec="seconds"),
-                     command=E2E_COMMAND, profile=PROFILE, probes=probes,
+                     commit=commit, dirty=dirty, command=E2E_COMMAND, profile=PROFILE,
+                     probes=probes,
                      features=tuple(features))
-    write_run(run, Path(os.environ.get(RESULT_ENV, str(DEFAULT_RESULT))))
+    write_run(run, result_path())
 
     assert run.sandbox_holds, probes
     assert not run.failed_features, [f for f in features if not f.ok]

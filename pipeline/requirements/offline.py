@@ -17,6 +17,10 @@ FEATURES = ("/api/health", "/api/wellbores", "/api/stats", "/api/ondevice",
             "/models/activity.gguf", "/models/problem.gguf", "/api/classify",
             "/api/classify with wellbore", "/api/ask", "/api/tts", "/api/stt")
 LOOPBACK = "loopback"
+HEAD_COMMIT = ("git", "rev-parse", "HEAD")
+DIRTY_TREE = ("git", "status", "--porcelain")
+UNKNOWN_COMMIT = "unknown"
+SHORT_COMMIT = 12
 
 
 @dataclass(frozen=True)
@@ -37,7 +41,11 @@ class Feature:
 
 @dataclass(frozen=True)
 class OfflineRun:
+    """One run of the suite, at a commit; dirty means the tree had uncommitted changes."""
+
     date: str
+    commit: str
+    dirty: bool
     command: str
     profile: str
     probes: tuple[Probe, ...]
@@ -70,7 +78,9 @@ def read_run(path: Path) -> OfflineRun:
     data: Any = json.loads(path.read_text())
     try:
         return OfflineRun(
-            date=str(data["date"]), command=str(data["command"]), profile=str(data["profile"]),
+            date=str(data["date"]), commit=str(data.get("commit", UNKNOWN_COMMIT)),
+            dirty=bool(data.get("dirty", True)), command=str(data["command"]),
+            profile=str(data["profile"]),
             probes=tuple(Probe(str(p["target"]), bool(p["connected"]), str(p["detail"]))
                          for p in data["probes"]),
             features=tuple(Feature(str(f["name"]), bool(f["ok"]), str(f["detail"]))
@@ -84,9 +94,17 @@ def _recorded(ctx: Context) -> OfflineRun | Result:
         return Result(Status.MANUAL, f"no recorded run; run {E2E_COMMAND} on the laptop with the "
                                      "models present", (E2E_COMMAND,))
     try:
-        return read_run(ctx.e2e_result)
+        run = read_run(ctx.e2e_result)
     except ValueError as err:
         return Result(Status.FAIL, str(err), (shown(ctx, ctx.e2e_result),))
+    head = ctx.run(HEAD_COMMIT).stdout.strip()
+    if run.dirty or run.commit != head:
+        state = " with uncommitted changes" if run.dirty else ""
+        return Result(Status.MANUAL, f"the recorded run of {run.date} was at commit "
+                                     f"{run.commit[:SHORT_COMMIT]}{state}, HEAD is "
+                                     f"{head[:SHORT_COMMIT] or 'unknown'}; re-run {E2E_COMMAND}",
+                      (shown(ctx, ctx.e2e_result), E2E_COMMAND))
+    return run
 
 
 def runs_offline(ctx: Context) -> Result:
