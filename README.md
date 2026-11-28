@@ -54,6 +54,8 @@ The 0.6B student beats every large model on activity. On problems every method l
 0.45, because a crew flags a whole stretch of time, not one sentence; the student has the highest
 precision (0.62, against 0.32 for the teacher). The full comparison, costs and the data-mix sweep
 are in [docs/training-log.md](docs/training-log.md) and [docs/evaluation.md](docs/evaluation.md).
+On the laptop the shipped Q8_0 files agree with distil's own predictions on 90% (activity) and
+98.75% (problem) of the rows; distil samples its answers, the laptop takes the most likely label.
 
 ## Status
 
