@@ -1,13 +1,15 @@
 """Limits every /api/ request passes before the app reads its body: the client's request rate,
-the pairing token, the number of slow requests in flight, and the size of the body."""
+the pairing token, the number of slow requests in flight, the size of the body and the time it
+takes to arrive."""
 
+import asyncio
 import math
 
-from fastapi import status
+from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 from starlette.middleware.body_limit import RequestBodyLimitMiddleware
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from server.auth import CHALLENGE, UNAUTHORIZED_DETAIL, token_matches
 from server.ratelimit import RequestRate, SlowRequests
@@ -22,6 +24,7 @@ SLOW_PATHS = frozenset({"/api/ask", "/api/tts", UPLOAD_PATH})
 # A slow request takes one to seven seconds, so a slot is usually free again within a second.
 BUSY_RETRY_AFTER_S = 1
 NO_CLIENT = ""
+BODY_TIMEOUT_DETAIL = "the request body did not arrive in time"
 
 
 def _refusal(status_code: int, detail: str, headers: dict[str, str]) -> JSONResponse:
@@ -33,12 +36,33 @@ def _too_many(detail: str, wait_s: float) -> JSONResponse:
                     {"Retry-After": str(math.ceil(wait_s))})
 
 
+def _body_deadline(receive: Receive, seconds: float) -> Receive:
+    """receive, failing with 408 when the whole body has not arrived within seconds."""
+    deadline = asyncio.get_running_loop().time() + seconds
+    body_read = False
+
+    async def receive_in_time() -> Message:
+        nonlocal body_read
+        if body_read:
+            return await receive()
+        try:
+            async with asyncio.timeout_at(deadline):
+                message = await receive()
+        except TimeoutError as err:
+            raise HTTPException(status.HTTP_408_REQUEST_TIMEOUT, BODY_TIMEOUT_DETAIL) from err
+        body_read = not message.get("more_body", False)
+        return message
+
+    return receive_in_time
+
+
 class RequestLimits:
     def __init__(self, app: ASGIApp, settings: Settings) -> None:
         self.app = app
         self.token = settings.token.encode()
         self.rate = RequestRate(settings.rate_limit_requests, settings.rate_limit_window_s)
         self.slow = SlowRequests(settings.max_slow_requests)
+        self.body_read_s = settings.body_read_s
         self.json_capped = RequestBodyLimitMiddleware(app, settings.max_json_bytes)
         self.upload_capped = RequestBodyLimitMiddleware(
             app, upload_body_limit(settings.max_audio_bytes))
@@ -58,6 +82,7 @@ class RequestLimits:
             await _refusal(status.HTTP_401_UNAUTHORIZED, UNAUTHORIZED_DETAIL,
                            CHALLENGE)(scope, receive, send)
             return
+        receive = _body_deadline(receive, self.body_read_s)
         capped = self.upload_capped if path == UPLOAD_PATH else self.json_capped
         if path not in SLOW_PATHS:
             await capped(scope, receive, send)

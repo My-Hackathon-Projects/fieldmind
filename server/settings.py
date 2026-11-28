@@ -12,6 +12,8 @@ Variables (all optional):
   FM_VOICE_CLOUD_TIMEOUT_S  seconds before a Gradium call gives up and the local backend answers
   FM_RATE_LIMIT_REQUESTS, FM_RATE_LIMIT_WINDOW_S  requests each client may make to /api/* per
                     window (default 30 per 10 s); raise them for load tests such as a latency run
+  FM_BODY_READ_S    seconds a client has to send a whole /api/* request body (default 15, enough
+                    for the 5 MiB recording limit on a slow Wi-Fi); past it the request gets 408
 Set a fixed FM_TOKEN for a demo: without it every restart makes a new token and the phone has to
 pair again. Set FM_HOST_IP to the laptop's address on the router: the banner shows it, and
 `make serve` and `make run` bind to it. HOST (a make variable, for example `make serve
@@ -66,6 +68,7 @@ class Settings:
     voice_cloud_timeout_s: float
     rate_limit_requests: int
     rate_limit_window_s: float
+    body_read_s: float
     max_audio_bytes: int = 5 * MEBIBYTE
     # The largest valid request the app sends, an entry and two earlier entries of 2,000
     # characters at up to 4 UTF-8 bytes each, is under 25 KB.
@@ -140,6 +143,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         voice_cloud_timeout_s=_seconds(env, "FM_VOICE_CLOUD_TIMEOUT_S", 8.0),
         rate_limit_requests=_count(env, "FM_RATE_LIMIT_REQUESTS", 30),
         rate_limit_window_s=_seconds(env, "FM_RATE_LIMIT_WINDOW_S", 10.0),
+        body_read_s=_seconds(env, "FM_BODY_READ_S", 15.0),
     )
 
 

@@ -36,6 +36,7 @@ MEMORY_BUDGET_BYTES = 4 * MEBIBYTE
 LONG_ENTRY_CHARS = 60 * 1024
 ECHO_BUDGET_BYTES = 512
 WAIT_S = 5.0
+BODY_DEADLINE_S = 0.1
 OTHER_CLIENT = ("10.0.0.2", 50000)
 
 
@@ -172,6 +173,21 @@ async def call(app: FastAPI, request_scope: dict[str, Any],
 
     await app(request_scope, counted, send)
     return reply
+
+
+def stalled(head: bytes) -> Callable[[], Awaitable[dict[str, Any]]]:
+    """The first piece of a body, then nothing more for as long as the app waits."""
+    sent = False
+
+    async def receive() -> dict[str, Any]:
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": head, "more_body": True}
+        await asyncio.Event().wait()
+        return {"type": "http.disconnect"}
+
+    return receive
 
 
 def json_body(payload: dict[str, Any]) -> Callable[[], Awaitable[dict[str, Any]]]:
@@ -377,6 +393,27 @@ def test_speech_counts_as_a_slow_request() -> None:
     speech = asyncio.run(asyncio.wait_for(scenario(), WAIT_S))
 
     assert speech.status == 429
+
+
+@pytest.mark.parametrize(("path", "content_type", "head", "complete"), [
+    ("/api/ask", "application/json", b'{"question": "When', {"json": ASK}),
+    ("/api/stt", "multipart/form-data; boundary=fieldmind-test",
+     b'--fieldmind-test\r\nContent-Disposition: form-data; name="audio"; '
+     b'filename="speech.wav"\r\nContent-Type: audio/wav\r\n\r\nRIFF',
+     {"files": {"audio": ("speech.wav", WAV, "audio/wav")}}),
+])
+def test_a_body_that_stops_arriving_gets_408_and_frees_its_slow_slot(
+        path: str, content_type: str, head: bytes, complete: dict[str, Any]) -> None:
+    api = Api(replace(SETTINGS, body_read_s=BODY_DEADLINE_S, max_slow_requests=1))
+    headers = {**AUTH, "content-type": content_type}
+
+    reply = asyncio.run(asyncio.wait_for(
+        call(api.app, scope("POST", path, headers), stalled(head)), WAIT_S))
+    after = api.client.post(path, headers=AUTH, **complete)
+
+    assert reply.status == 408
+    assert json.loads(reply.body) == {"detail": "the request body did not arrive in time"}
+    assert after.status_code == 200
 
 
 def test_health_stays_public() -> None:
