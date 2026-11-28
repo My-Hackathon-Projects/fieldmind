@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import MutableMapping, Sequence
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -411,3 +412,18 @@ def test_a_voice_failure_is_a_503_with_its_message(path: str, body: dict[str, An
 
     assert resp.status_code == 503
     assert resp.json() == {"detail": "Phonon is not installed"}
+
+
+def test_ask_numbers_the_sources_oldest_first(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    dated = [replace(ENTRIES[0], id=f"D_{day}#{n}", date=day)
+             for day, n in [("2003-07-09", 2), ("1997-11-16", 12), ("1997-11-15", 10),
+                            ("1997-11-15", 3)]]
+    monkeypatch.setattr(api.retriever, "similar",
+                        lambda *_args: [(entry, 1.0) for entry in dated])
+
+    body = api.client.post("/api/ask", headers=AUTH, json=ASK).json()
+
+    expected = ["D_1997-11-15#3", "D_1997-11-15#10", "D_1997-11-16#12", "D_2003-07-09#2"]
+    assert [source["id"] for source in body["sources"]] == expected
+    by_id = {entry.id: entry for entry in dated}
+    assert [source.entry for source in api.llm.sources] == [by_id[i] for i in expected]

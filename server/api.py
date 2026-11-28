@@ -30,7 +30,7 @@ from server.schemas import (
     WellboresResponse,
 )
 from server.settings import Settings
-from server.store import ID_SEPARATOR, Entry
+from server.store import ID_SEPARATOR, Entry, split_id
 from server.upload import read_audio
 from server.voice.base import SpeechToText, TextToSpeech
 from server.voice.select import backend_name
@@ -157,7 +157,9 @@ def protected(token: str) -> APIRouter:
         wellbore = _wellbore(services.store, body.wellbore)
         hits = await run_in_threadpool(services.retriever.similar, body.question, ASK_SOURCES,
                                        wellbore)
-        entries = [entry for entry, _ in hits]
+        # Numbered oldest first, so the model tells events in the order they happened.
+        entries = sorted((entry for entry, _ in hits),
+                         key=lambda entry: (entry.date, split_id(entry.id)))
         context = await run_in_threadpool(_with_following, services.store, entries)
         answer = await services.llm.answer(body.question, context)
         sources = [SourceOut(n=n, **asdict(entry))

@@ -74,6 +74,14 @@ def query_rows(session: Session, sql: str,
     return [json.loads(line) for line in result.splitlines()]
 
 
+def split_id(entry_id: str) -> tuple[str, int]:
+    """The report and the row number within it (from 1, in time order) of an entry id."""
+    doc, _, number = entry_id.rpartition(ID_SEPARATOR)
+    if not doc or not number.isdecimal():
+        raise ValueError(f"entry id {entry_id!r} is not <report>{ID_SEPARATOR}<row>")
+    return doc, int(number)
+
+
 def _entry(row: Mapping[str, Any]) -> Entry:
     return Entry(id=row["id"], wellbore=row["wellbore"], date=row["date"],
                  hours=float(row["hours"]), text=row["comment"], activity=row["label"],
@@ -125,10 +133,8 @@ class Store:
         """Up to count entries logged after this one in the same report, in time order."""
         if count < 1:
             raise ValueError(f"count must be at least 1, got {count}")
-        doc, _, number = entry_id.rpartition(ID_SEPARATOR)
-        if not doc or not number.isdecimal():
-            raise ValueError(f"entry id {entry_id!r} is not <report>{ID_SEPARATOR}<row>")
-        params = {"doc": doc, "row": int(number), "count": count}
+        doc, row = split_id(entry_id)
+        params = {"doc": doc, "row": row, "count": count}
         with self._lock:
             rows = query_rows(self._session, FOLLOWING, params)
         return [_entry(row) for row in rows]
