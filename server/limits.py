@@ -61,7 +61,8 @@ class RequestLimits:
         self.app = app
         self.token = settings.token.encode()
         # Requests without the token have their own budget, so a flood of them from an address
-        # cannot use up the budget of the paired phone at that address.
+        # cannot use up the budget of the paired phone at that address. The phone sends its token
+        # on the public health check too, so that check is charged to the paired budget.
         self.authorized = RequestRate(settings.rate_limit_requests, settings.rate_limit_window_s)
         self.anonymous = RequestRate(settings.rate_limit_requests, settings.rate_limit_window_s)
         self.slow = SlowRequests(settings.max_slow_requests)
@@ -77,8 +78,7 @@ class RequestLimits:
             return
         client = scope["client"][0] if scope.get("client") else NO_CLIENT
         public = (scope["method"], path) in PUBLIC
-        authorized = not public and token_matches(
-            Headers(scope=scope).get("authorization", ""), self.token)
+        authorized = token_matches(Headers(scope=scope).get("authorization", ""), self.token)
         wait_s = (self.authorized if authorized else self.anonymous).wait_s(client)
         if wait_s:
             await _too_many("too many requests from this address", wait_s)(scope, receive, send)

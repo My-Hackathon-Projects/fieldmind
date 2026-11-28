@@ -356,6 +356,20 @@ def test_a_flood_without_the_token_does_not_use_up_the_paired_budget() -> None:
     assert paired.status_code == 200
 
 
+def test_a_paired_health_check_is_charged_to_the_paired_budget() -> None:
+    limited = replace(SETTINGS, rate_limit_requests=3, rate_limit_window_s=3600.0)
+    api = Api(limited)
+    wrong = {"Authorization": "Bearer wrong-token"}
+
+    flood = [api.client.get("/api/health").status_code for _ in range(4)]
+    guess = api.client.get("/api/health", headers=wrong)
+    paired = api.client.get("/api/health", headers=AUTH)
+
+    assert flood == [200, 200, 200, 429]
+    assert guess.status_code == 429
+    assert paired.status_code == 200
+
+
 def test_only_two_slow_requests_per_client_run_at_once() -> None:
     api = Api()
     api.llm.release.clear()
