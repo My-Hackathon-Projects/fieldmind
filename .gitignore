@@ -1,0 +1,21 @@
+.env
+.venv/
+__pycache__/
+data/
+models/
+certs/
+*.gguf
+*.tar
+*.safetensors
+*.pem
+*.wav
+
+# Local setup kept in the same folder as the repo (caches, distil login, third-party tools, prep notes)
+.cache/
+.config/
+tools/
+smoke/
+boilerplate/
+docs/vendor/
+SETUP_REPORT.md
+.DS_Store
