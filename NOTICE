@@ -10,12 +10,16 @@ Volve daily drilling reports
   Source: Hugging Face dataset bengsoon/volve_daily_drilling_report, derived from the Equinor Volve
   data release (https://www.equinor.com/en/energy/volve-data-sharing).
   Volve data (c) Equinor and the Volve licence partners, licensed under the Equinor Open Data Licence.
+  The Hugging Face dataset card (bengsoon/volve_daily_drilling_report) lists CC BY 4.0.
   The data may not be sold. It is never committed to this repository.
 
 MODELS
 
 Qwen3-0.6B (Qwen team, Alibaba Cloud)                 Apache License 2.0
   Base model of the fine-tuned classifiers and of the benchmark baseline.
+  The activity classifier's training data includes 500 rows written by the distil labs teacher
+  GLM-5.3 (zai.glm-5.3-low-thinking) through the distil labs platform; all other rows are
+  crew-labelled Volve entries.
 Qwen3-4B-Instruct-2507 (Qwen team, Alibaba Cloud)  Apache License 2.0
   Answer model, run as a GGUF file converted by unsloth.
 Gradium Phonon 31m English (gradium/phonon-31m-en)    Apache License 2.0

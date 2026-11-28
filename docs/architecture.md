@@ -454,7 +454,7 @@ Our GGUF must answer like distil's own evaluation. `distil slm download-predicti
 
 **Why these:**
 
-- **Qwen3-4B-Instruct-2507** answers only from retrieved entries, so it needs reading skill, not drilling knowledge. It replaced Qwen3-4B-Instruct-2507 because we measured it against Qwen3-4B-Instruct-2507 on 8 fixed questions with the same prompt: 3 against 11 unsupported claims, every date and number found in its sources, 2.4 s median per answer.
+- **Qwen3-4B-Instruct-2507** answers only from retrieved entries, so it needs reading skill, not drilling knowledge. It replaced Gemma 3 4B because we measured the two against each other on 8 fixed questions with the same prompt: 3 against 11 unsupported claims, every date and number found in its sources, 2.4 s median per answer.
 - **faster-whisper** runs well on CPU with int8 and decodes the phone's WebM/Opus (Chrome) and MP4/AAC (Safari) uploads directly. Use `base.en` on a slow laptop. Gradium's own speech-to-text is a cloud API, so it is not used.
 - **Phonon 31m-en** is the English, Apache-licensed Phonon model (the 40m multilingual one is CC BY-NC). It starts speaking in ~28 ms and has ~100 voices.
 
