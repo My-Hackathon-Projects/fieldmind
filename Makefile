@@ -4,9 +4,12 @@ CERTS ?= certs
 PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 PYTEST_ARGS ?=
 DATASET = bengsoon/volve_daily_drilling_report
+DISTIL ?= $(if $(wildcard tools/bin/distil),tools/bin/distil,distil)
+CONVERT_PY ?= tools/.venv-convert/bin/python
+LLAMA_SRC ?= tools/llama.cpp-src
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data baselines glossary run lint typecheck test scan
+.PHONY: install install-build lock raw-data data baselines glossary gguf run lint typecheck test scan
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -30,6 +33,15 @@ baselines:
 
 glossary:
 	$(PY) -m pipeline.glossary
+
+gguf:
+	@test -n "$(TASK)" -a -n "$(SLM)" || { echo "usage: make gguf TASK=activity|problem SLM=<slm-id>"; exit 2; }
+	$(DISTIL) slm download --destination models/$(TASK) $(SLM)
+	tar -xf models/$(TASK)/model.tar -C models/$(TASK)
+	$(PY) -m pipeline.merge_lora models/$(TASK) models/$(TASK)/merged
+	$(CONVERT_PY) $(LLAMA_SRC)/convert_hf_to_gguf.py models/$(TASK)/merged \
+		--outfile models/fm-$(TASK)-f16.gguf --outtype f16
+	llama-quantize models/fm-$(TASK)-f16.gguf models/fm-$(TASK)-q8_0.gguf Q8_0
 
 run:
 	$(PY) -m uvicorn server.main:app --host $(HOST) --port $(PORT) \
