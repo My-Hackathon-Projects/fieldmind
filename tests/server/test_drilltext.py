@@ -34,3 +34,4 @@ def test_crew_shorthand_and_spelled_out_forms_share_tokens(crew: str, spelled: s
 def test_question_words_are_dropped_and_words_are_stemmed() -> None:
     assert tokens("When did the pumps fail and how were they repaired?") == [
         "pump", "fail", "repair"]
+    assert tokens("What fixed the losses?") == ["losses"]
