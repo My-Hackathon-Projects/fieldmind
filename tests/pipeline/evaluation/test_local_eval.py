@@ -4,19 +4,7 @@ import httpx
 import pytest
 
 from pipeline.data.distil_export import Row
-from pipeline.evaluation.local_eval import Prediction, grammar, parity, request_body, run, summary
-
-
-def test_grammar_allows_only_the_labels() -> None:
-    assert grammar(["problem", "ok"]) == 'root ::= "problem" | "ok"'
-
-
-def test_request_turns_thinking_off_and_caps_tokens() -> None:
-    body = request_body("system prompt", "entry", ["problem", "ok"])
-    assert body["chat_template_kwargs"] == {"enable_thinking": False}
-    assert body["max_tokens"] == len("problem")
-    assert body["messages"][0] == {"role": "system", "content": "system prompt"}
-    assert body["temperature"] == 0
+from pipeline.evaluation.local_eval import Prediction, parity, run, summary
 
 
 def test_run_sends_the_key_and_reads_labels() -> None:

@@ -23,10 +23,11 @@ import httpx
 from dotenv import load_dotenv
 
 from pipeline.config import ROOT, TASKS
-from pipeline.data.distil_export import Row, message_text, read_rows
+from pipeline.data.distil_export import Row, read_rows
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.evaluation.distil_predictions import read_predictions
 from pipeline.evaluation.metrics import scores
+from pipeline.inference.chat import CHAT_PATH, reply_text, request_body
 from pipeline.inference.llama_server import running_server
 
 REQUEST_TIMEOUT_S = 60.0
@@ -42,24 +43,11 @@ class Prediction:
     latency_ms: float
 
 
-def grammar(labels: list[str]) -> str:
-    """GBNF that only lets the model emit one of the labels."""
-    return "root ::= " + " | ".join(f'"{label}"' for label in labels)
-
-
-def request_body(system: str, user: str, labels: list[str],
-                 temperature: float = 0.0) -> dict[str, Any]:
-    longest = max(len(label) for label in labels)
-    return {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": temperature, "max_tokens": longest, "grammar": grammar(labels),
-            "chat_template_kwargs": {"enable_thinking": False}}
-
-
 async def classify(client: httpx.AsyncClient, url: str, body: dict[str, Any]) -> Prediction:
     start = time.perf_counter()
-    response = await client.post(f"{url}/v1/chat/completions", json=body)
+    response = await client.post(f"{url}{CHAT_PATH}", json=body)
     response.raise_for_status()
-    label = message_text(response.json()["choices"][0]["message"])
+    label = reply_text(response.json())
     return Prediction(label=label, latency_ms=(time.perf_counter() - start) * 1000)
 
 
