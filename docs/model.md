@@ -217,8 +217,8 @@ reasoning effort, GPT-6.1 Terra and Claude at their default), and only Claude an
 Per entry, the problem model ties the best large model (Kimi K3.1 Pro: MCC difference +0.001;
 F1 0.386 against 0.451) with higher precision and lower recall. The crews flag whole stretches of
 time, so no method does well per entry; the event scores in section 7 describe real use better.
-On these 400 rows the shipped detector (model at 0.25 or a safety term) has precision 0.429,
-recall 0.321 and F1 0.367 [0.239, 0.482] [events.rows_400].
+On these 400 rows the shipped detector (model at 0.25 or a safety term) has precision 0.419,
+recall 0.321 and F1 0.364 [0.234, 0.476] [events.rows_400].
 
 **Contestants: score, speed, size, cost, offline** [contestants]. Laptop speed is median and 95th
 percentile per entry, one request at a time, warm, with the file size. Cost per 1,000 entries for
@@ -301,7 +301,7 @@ What justifies the shipped choice:
 - **Quantisation.** Q8_0 keeps the F16 label on 97% of activity rows and 100% of problem rows at
   half the size. Q4_K_M scores the same on these rows at 378 MiB but changes about one activity
   label in seven against F16, so it was not shipped; it is an option for the phone
-  ([changes-required.md](changes-required.md) item 9).
+  ([changes-required.md](changes-required.md) item 8).
 
 ## 7. The problem detector: threshold, safety terms and events
 
@@ -309,7 +309,9 @@ The model alone learned the Volve crews' convention, which flags mostly equipmen
 says ok to many plain kicks, stuck pipe and losses. The app alerts when P(problem) from the model's
 first token is at least 0.25 (`server/problem_threshold.json`), or when the entry names a safety
 term (`server/safety_terms.json`: kicks, stuck pipe, losses, overpull with a tonnage and similar,
-with drills, other senses and negations ignored).
+with drills, other senses and negations ignored). Two ignore phrases ("kicking off", "loss of
+power") were removed from that list on 29 November 2026 because each occurred only in a test-well
+comment; this flags one more test-well entry and changes no event count.
 
 **How the threshold was chosen.** On four training well slots (F-5, F-7, F-9 and F-14): the highest
 event recall of the model alone with at most 0.5 false-alarm events per report-day. Repeating the
@@ -324,23 +326,23 @@ flag. All 3,038 test-well entries, 244 report-days, 131 crew events [events]:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Model alone at 0.5 | 83 (63%) [55%, 72%] | 72 | 47 | 0.19 [0.14, 0.26] | 0.650 | 0.296 | 0.406 |
 | Model alone at 0.25 | 89 (68%) [60%, 76%] | 76 | 74 | 0.30 [0.23, 0.38] | 0.540 | 0.347 | 0.422 |
-| Safety terms alone | 6 (5%) [2%, 8%] | 4 | 50 | 0.20 [0.14, 0.27] | 0.101 | 0.018 | 0.031 |
-| **Shipped: model at 0.25 or a safety term** | **93 (71%) [63%, 79%]** | **78** | **119** | **0.49 [0.39, 0.59]** | 0.446 | 0.360 | 0.398 |
+| Safety terms alone | 6 (5%) [2%, 8%] | 4 | 51 | 0.21 [0.14, 0.28] | 0.100 | 0.018 | 0.031 |
+| **Shipped: model at 0.25 or a safety term** | **93 (71%) [63%, 79%]** | **78** | **119** | **0.49 [0.39, 0.59]** | 0.444 | 0.360 | 0.398 |
 | TF-IDF + logistic regression | 63 (48%) [40%, 56%] | 54 | 46 | 0.19 [0.14, 0.25] | 0.502 | 0.342 | 0.407 |
 | Keyword rules | 63 (48%) [40%, 57%] | 50 | 234 | 0.96 [0.83, 1.10] | 0.241 | 0.247 | 0.244 |
 
 The shipped detector catches 10 more crew events than the model alone and loses none (exact
 McNemar on events 10 against 0, p = 0.002). The price is false alarms: 119 events instead of 47.
-The safety terms add 64 entries the model does not flag, of which 5 are crew problems. Single-entry
+The safety terms add 65 entries the model does not flag, of which 5 are crew problems. Single-entry
 events are caught 60 of 85 times, events of four or more entries 22 of 27 times. Event intervals
 resample events and report-days; events in one report are correlated, so the true intervals are
 somewhat wider. The large models have predictions for the 400 sampled rows only, so they have no
-event score ([changes-required.md](changes-required.md) item 6).
+event score ([changes-required.md](changes-required.md) item 5).
 
-**Hidden problems.** The shipped detector flags 174 test-well entries that the crews logged as
+**Hidden problems.** The shipped detector flags 175 test-well entries that the crews logged as
 ok. A seeded random sample of 50 (seed 20261129, `python -m pipeline.evaluation.hidden_problems`)
-was read, each with its two earlier entries, and judged: 27 describe a real downhole or equipment
-problem, 18 do not, and 5 are unclear [hidden_problems]. The judgement was made by a language model
+was read, each with its two earlier entries, and judged: 28 describe a real downhole or equipment
+problem, 18 do not, and 4 are unclear [hidden_problems]. The judgement was made by a language model
 reading the text, not by a drilling engineer, so the count is indicative. Each verdict and its
 one-line reason are in [results/hidden-problems.json](../results/hidden-problems.json). Three of
 the real problems, quoted from the test wells:
@@ -351,7 +353,8 @@ the real problems, quoted from the test wells:
 
 Most of the real ones are losses, pack-offs, tight hole with overpull, and tool faults the crews
 did not count as non-productive time; most of the rest are routine steps next to a problem or
-planned maintenance, and one is a wrong term match ("kick stand").
+planned maintenance, and two are wrong term matches ("kick stand", and mud pumped to clear
+lost-circulation material from the tools).
 
 ## 8. Laptop, quantisation and latency
 
@@ -424,11 +427,10 @@ committed) in `tests/pipeline/fixtures/known_overlap.json`, so any new overlap f
   pairs, all generic rig-floor lines such as "Performed choke drill."; 5 of them are among the 400
   scored rows, so they can move accuracy by at most 1.25 points;
 - 51 test-well entries also appear, word for word, as an earlier-entry line in 314 training rows
-  (training-well text the duplicate filter removed as an entry but not as context);
-- two ignore phrases of the safety terms ("kicking off", "loss of power") occur in one test-well
-  comment each and in no training comment.
+  (training-well text the duplicate filter removed as an entry but not as context).
 
-Their removal is item 1 and the phrases item 4 of [changes-required.md](changes-required.md).
+Their removal is item 1 of [changes-required.md](changes-required.md). No term or example may
+occur only in test-well text: that check has no exceptions.
 
 ## 10. Critical review
 
@@ -457,11 +459,11 @@ threshold table is flat (event recall 181 of 181 at every threshold from 0.25 do
 picked 0.25 at the edge of its false-alarm budget with in-sample numbers: 15 false-alarm events
 over 334 report-days there, against 74 over 244 on the test wells for the model at 0.25. A
 threshold chosen on wells the model never trained on needs one more training
-([changes-required.md](changes-required.md) item 5).
+([changes-required.md](changes-required.md) item 4).
 
 **False alarms.** The shipped detector raises 0.49 false-alarm events per
 report-day [0.39, 0.59] on the test wells, about one every two days, against 0.19 for the model
-alone. "False" means against the crews' convention: in the hidden-problem sample above, 27 of 50
+alone. "False" means against the crews' convention: in the hidden-problem sample above, 28 of 50
 flagged crew-ok entries describe a real problem. A crew still sees each one as an alert, so the
 rate is a real cost of the safety terms.
 

@@ -181,4 +181,4 @@ def test_every_term_or_example_seen_in_test_wells_also_occurs_in_training_wells(
         words = f" {normalise(phrase)} "
         if words.strip() and any(words in c for c in test) and not any(words in c for c in train):
             test_only.append(phrase)
-    assert set(test_only) == known("safety_phrases_seen_only_in_test_wells"), test_only
+    assert not test_only, f"seen only in test-well text, so not allowed in a term list: {test_only}"

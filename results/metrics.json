@@ -4006,21 +4006,21 @@
    "safety terms alone": {
     "detector": "safety terms alone",
     "tp": 7,
-    "fp": 62,
+    "fp": 63,
     "fn": 382,
-    "entry_precision": 0.1014,
+    "entry_precision": 0.1,
     "entry_recall": 0.018,
-    "entry_f1": 0.0306,
+    "entry_f1": 0.0305,
     "events": 131,
     "caught": 6,
     "event_recall": 0.0458,
-    "false_alarm_events": 50,
+    "false_alarm_events": 51,
     "report_days": 244,
-    "false_alarms_per_day": 0.2049,
+    "false_alarms_per_day": 0.209,
     "intervals": {
      "entry_precision": [
       0.0416,
-      0.1834
+      0.1803
      ],
      "entry_recall": [
       0.0075,
@@ -4028,15 +4028,15 @@
      ],
      "entry_f1": [
       0.0128,
-      0.0549
+      0.0547
      ],
      "event_recall": [
       0.0153,
       0.084
      ],
      "false_alarms_per_day": [
-      0.1351,
-      0.2746
+      0.1393,
+      0.2828
      ]
     },
     "caught_on_first_entry": 4,
@@ -4058,11 +4058,11 @@
    "shipped: model at 0.25 or a safety term": {
     "detector": "shipped: model at 0.25 or a safety term",
     "tp": 140,
-    "fp": 174,
+    "fp": 175,
     "fn": 249,
-    "entry_precision": 0.4459,
+    "entry_precision": 0.4444,
     "entry_recall": 0.3599,
-    "entry_f1": 0.3983,
+    "entry_f1": 0.3977,
     "events": 131,
     "caught": 93,
     "event_recall": 0.7099,
@@ -4071,16 +4071,16 @@
     "false_alarms_per_day": 0.4877,
     "intervals": {
      "entry_precision": [
-      0.3918,
-      0.5048
+      0.3917,
+      0.5033
      ],
      "entry_recall": [
       0.313,
       0.4049
      ],
      "entry_f1": [
-      0.3519,
-      0.441
+      0.3508,
+      0.4404
      ],
      "event_recall": [
       0.6336,
@@ -4218,7 +4218,7 @@
    "p_value": 0.00195
   },
   "safety_adds": {
-   "entries_flagged_by_terms_only": 64,
+   "entries_flagged_by_terms_only": 65,
    "crew_problems": 5
   },
   "rows_400": {
@@ -4280,21 +4280,21 @@
    },
    "safety terms alone": {
     "tp": 1,
-    "fp": 7,
+    "fp": 8,
     "fn": 55,
-    "entry_precision": 0.125,
+    "entry_precision": 0.1111,
     "entry_recall": 0.0179,
-    "entry_f1": 0.0312,
+    "entry_f1": 0.0308,
     "events": 38,
     "caught": 1,
     "event_recall": 0.0263,
-    "false_alarm_events": 7,
+    "false_alarm_events": 8,
     "report_days": 182,
-    "false_alarms_per_day": 0.0385,
+    "false_alarms_per_day": 0.044,
     "intervals": {
      "entry_precision": [
       0.0,
-      0.4
+      0.3636
      ],
      "entry_recall": [
       0.0,
@@ -4302,17 +4302,17 @@
      ],
      "entry_f1": [
       0.0,
-      0.1017
+      0.1
      ]
     }
    },
    "shipped: model at 0.25 or a safety term": {
     "tp": 18,
-    "fp": 24,
+    "fp": 25,
     "fn": 38,
-    "entry_precision": 0.4286,
+    "entry_precision": 0.4186,
     "entry_recall": 0.3214,
-    "entry_f1": 0.3673,
+    "entry_f1": 0.3636,
     "events": 38,
     "caught": 17,
     "event_recall": 0.4474,
@@ -4321,16 +4321,16 @@
     "false_alarms_per_day": 0.1209,
     "intervals": {
      "entry_precision": [
-      0.275,
-      0.575
+      0.2666,
+      0.5626
      ],
      "entry_recall": [
       0.2,
       0.4444
      ],
      "entry_f1": [
-      0.2387,
-      0.482
+      0.234,
+      0.4762
      ]
     }
    },
@@ -5487,13 +5487,13 @@
  ],
  "hidden_problems": {
   "seed": 20261129,
-  "population": 174,
+  "population": 175,
   "sample": 50,
   "judge": "a language model reading the entry text, not a drilling engineer; indicative only",
   "counts": {
-   "real problem": 27,
+   "real problem": 28,
    "not a problem": 18,
-   "unclear": 5
+   "unclear": 4
   }
  },
  "inputs": {
@@ -5581,8 +5581,8 @@
   "<local runs>/validation-probabilities.jsonl": "0e21b1d106c273902af8f82efea657832e283424258e767cf71aa88206757a47",
   "logs/verification/work/metrics/m5-refresh/test-probabilities.jsonl": "a63b020e740028cad8326683869005c7dfebe2f5999a7824f92795e7e46f2002",
   "logs/verification/work/metrics/m5-refresh/validation-probabilities.jsonl": "f79037c5559f9d493990565d027fd4acda286c0fc325a8eb77fd14ed62fb76d4",
-  "server/safety_terms.json": "3a47f90dc2bdc169c7943954da2fc2cdba29cb21a23f054e88c6ed276e6b3d31",
+  "server/safety_terms.json": "d2650e58896555d1f59208c5b0d03eb696c94ec1f8c5d8757cee0e445172f492",
   "server/problem_threshold.json": "5ddc52a449bde43114e1fd7203aa538f00204a228ff7b3b696a4476a8fbd1757",
-  "results/hidden-problems.json": "7c69d516bc42b87ac6cd7517ddbb701832283e3e03a25000e514f1eb1953b5df"
+  "results/hidden-problems.json": "9253396c3bf820e8ec326e4a143c64ea28e342a2826177a7538c68e46b37c6a6"
  }
 }

@@ -2,7 +2,7 @@
  "about": "Hidden-problem check: test-well entries the crew logged as ok that the shipped detector (model P(problem) at least 0.25, or a safety term) flags. Seeded sample of the flagged entries (python -m pipeline.evaluation.hidden_problems); position is the entry's place among the test-well entries of data/activities.parquet, fingerprint as in pipeline.evaluation.leakage. Each entry was read with its two earlier entries. Test wells are used here only for analysis, never for tuning.",
  "judge": "a language model reading the entry text, not a drilling engineer; indicative only",
  "seed": 20261129,
- "population": 174,
+ "population": 175,
  "entries": [
   {
    "position": 118,
@@ -45,14 +45,14 @@
    "reason": "crew hand-over; the damaged tool is in the entry before, not in this one"
   },
   {
-   "position": 261,
+   "position": 262,
    "report": "15_9_F_10_2009_04_24",
-   "fingerprint": "87417e91c4ac9940",
+   "fingerprint": "d19a462465624bf3",
    "flagged_by": [
-    "model P(problem) 0.632"
+    "model P(problem) 0.269"
    ],
-   "verdict": "real problem",
-   "reason": "replaces a damaged rotary steerable tool found on the previous trip"
+   "verdict": "not a problem",
+   "reason": "routine trip in hole after the tool change of the earlier entries"
   },
   {
    "position": 306,
@@ -65,6 +65,17 @@
    "reason": "mud losses while circulating"
   },
   {
+   "position": 307,
+   "report": "15_9_F_10_2009_04_28",
+   "fingerprint": "f3c14b6b854f55ab",
+   "flagged_by": [
+    "safety term losses",
+    "safety term LCM"
+   ],
+   "verdict": "real problem",
+   "reason": "mud losses rising while circulating, lost-circulation pill started"
+  },
+  {
    "position": 310,
    "report": "15_9_F_10_2009_04_29",
    "fingerprint": "e445cafaae0c7ff3",
@@ -73,16 +84,6 @@
    ],
    "verdict": "real problem",
    "reason": "lost-circulation pill pumped while pulling out during losses"
-  },
-  {
-   "position": 321,
-   "report": "15_9_F_10_2009_04_30",
-   "fingerprint": "21edf4007055c025",
-   "flagged_by": [
-    "safety term losses"
-   ],
-   "verdict": "real problem",
-   "reason": "static losses at the flow check, after rising overpull"
   },
   {
    "position": 327,
@@ -166,14 +167,14 @@
    "reason": "tight hole with packing-off tendency and torque peaks"
   },
   {
-   "position": 527,
+   "position": 528,
    "report": "15_9_F_10_2009_05_14",
-   "fingerprint": "712c8179921d94c3",
+   "fingerprint": "b453158d0685aeff",
    "flagged_by": [
-    "model P(problem) 0.439"
+    "safety term overpull"
    ],
-   "verdict": "not a problem",
-   "reason": "routine slug; the losses are in the earlier entry"
+   "verdict": "real problem",
+   "reason": "tight spot with 20 t overpull while pulling out"
   },
   {
    "position": 529,
@@ -216,34 +217,24 @@
    "reason": "planned slip and cut of the drilling line"
   },
   {
-   "position": 642,
+   "position": 644,
    "report": "15_9_F_10_2009_05_20",
-   "fingerprint": "ba33719decaf42ba",
+   "fingerprint": "3d80320c2e0b4574",
    "flagged_by": [
     "safety term LCM"
    ],
-   "verdict": "unclear",
-   "reason": "balanced lost-circulation pill; no losses stated, may be a precaution"
+   "verdict": "not a problem",
+   "reason": "wrong match: mud pumped to clear lost-circulation material from the tools"
   },
   {
-   "position": 698,
-   "report": "15_9_F_10_2009_05_26",
-   "fingerprint": "67af16eeb7a6f734",
+   "position": 711,
+   "report": "15_9_F_10_2009_05_27",
+   "fingerprint": "5e861a2ec55cdd88",
    "flagged_by": [
-    "safety term gain"
-   ],
-   "verdict": "unclear",
-   "reason": "pit gain investigated by a flow check that showed the well static"
-  },
-  {
-   "position": 740,
-   "report": "15_9_F_10_2009_05_30",
-   "fingerprint": "835e96a4421f0dda",
-   "flagged_by": [
-    "safety term overpull"
+    "model P(problem) 0.903"
    ],
    "verdict": "real problem",
-   "reason": "more than 20 t overpull, pumped out of hole"
+   "reason": "cuttings-processing system failed, drilling slowed"
   },
   {
    "position": 747,
@@ -256,6 +247,16 @@
    "reason": "routine slug"
   },
   {
+   "position": 751,
+   "report": "15_9_F_10_2009_05_31",
+   "fingerprint": "a767eb2b2820a136",
+   "flagged_by": [
+    "model P(problem) 0.371"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine trip out of hole"
+  },
+  {
    "position": 756,
    "report": "15_9_F_10_2009_05_31",
    "fingerprint": "6f57685d3bf21263",
@@ -266,11 +267,21 @@
    "reason": "routine preparation of a BOP test plug"
   },
   {
-   "position": 771,
+   "position": 764,
    "report": "15_9_F_10_2009_06_01",
-   "fingerprint": "f3687ab7d22b7a02",
+   "fingerprint": "a0821e82f94adef4",
    "flagged_by": [
-    "model P(problem) 0.309"
+    "model P(problem) 0.266"
+   ],
+   "verdict": "not a problem",
+   "reason": "routine preparation of a logging tool"
+  },
+  {
+   "position": 775,
+   "report": "15_9_F_10_2009_06_01",
+   "fingerprint": "9ed11c0bf0bf202e",
+   "flagged_by": [
+    "model P(problem) 0.419"
    ],
    "verdict": "not a problem",
    "reason": "routine trip in hole"
@@ -286,14 +297,14 @@
    "reason": "routine trip in hole"
   },
   {
-   "position": 942,
-   "report": "15_9_F_10_2009_06_11",
-   "fingerprint": "11aadbae18f637f8",
+   "position": 965,
+   "report": "15_9_F_10_2009_06_12",
+   "fingerprint": "a57fcbb5a061550d",
    "flagged_by": [
-    "model P(problem) 0.442"
+    "model P(problem) 0.6"
    ],
-   "verdict": "not a problem",
-   "reason": "saver sub change on the top drive, reads as routine maintenance"
+   "verdict": "unclear",
+   "reason": "equipment adjusted after the conveyer trouble of the earlier entries; may be routine"
   },
   {
    "position": 1398,
@@ -314,16 +325,6 @@
    ],
    "verdict": "real problem",
    "reason": "MWD tools did not communicate and were troubleshot"
-  },
-  {
-   "position": 1468,
-   "report": "15_9_F_11_B_2013_06_08",
-   "fingerprint": "7aa591d34df0dbe3",
-   "flagged_by": [
-    "model P(problem) 0.695"
-   ],
-   "verdict": "not a problem",
-   "reason": "toolbox talk and radioactive source installed after the fix"
   },
   {
    "position": 1518,
@@ -417,6 +418,16 @@
    "reason": "tractor communication fault traced to a loose connection"
   },
   {
+   "position": 2176,
+   "report": "15_9_F_11_B_2016_04_22",
+   "fingerprint": "6d7a46d7b03e31b0",
+   "flagged_by": [
+    "model P(problem) 0.653"
+   ],
+   "verdict": "real problem",
+   "reason": "valve could not be opened because of a pump error"
+  },
+  {
    "position": 2256,
    "report": "15_9_F_11_B_2016_09_20",
    "fingerprint": "495af49247acf85a",
@@ -437,16 +448,6 @@
    "reason": "BOP lifter sensor fault troubleshot"
   },
   {
-   "position": 2346,
-   "report": "15_9_F_11_B_2016_09_23",
-   "fingerprint": "37d622011c00bff5",
-   "flagged_by": [
-    "model P(problem) 0.89"
-   ],
-   "verdict": "real problem",
-   "reason": "faulty transducer on the iron roughneck replaced"
-  },
-  {
    "position": 2425,
    "report": "15_9_F_11_B_2016_09_26",
    "fingerprint": "41580e49f3bf2fb4",
@@ -455,6 +456,16 @@
    ],
    "verdict": "real problem",
    "reason": "losses after the casing cut, small and short"
+  },
+  {
+   "position": 2648,
+   "report": "15_9_F_11_T2_2013_04_02",
+   "fingerprint": "b2faad9ed31b7e65",
+   "flagged_by": [
+    "safety term overpull"
+   ],
+   "verdict": "real problem",
+   "reason": "tight hole, 30 t overpull could not pass"
   },
   {
    "position": 2824,
@@ -477,24 +488,14 @@
    "reason": "a connection on the fill-up tool backed out while running casing"
   },
   {
-   "position": 2885,
-   "report": "15_9_F_11_T2_2013_04_29",
-   "fingerprint": "a9d683f26a9d4014",
+   "position": 2933,
+   "report": "15_9_F_11_T2_2013_05_06",
+   "fingerprint": "36b6a5adfb2f31da",
    "flagged_by": [
-    "model P(problem) 0.323"
-   ],
-   "verdict": "not a problem",
-   "reason": "planned slip and cut of the drilling line"
-  },
-  {
-   "position": 2907,
-   "report": "15_9_F_11_T2_2013_05_02",
-   "fingerprint": "2676c3f813339106",
-   "flagged_by": [
-    "safety term losses"
+    "safety term overpull"
    ],
    "verdict": "real problem",
-   "reason": "minor losses with erratic torque and pump pressure"
+   "reason": "could not pull out, 20 t overpull, worked string free"
   },
   {
    "position": 2970,

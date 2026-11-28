@@ -103,10 +103,5 @@
   "f57605e66f5e4877",
   "f7536926b168b536",
   "fe543d2e74cdc997"
- ],
- "safety_phrases_seen_only_in_test_wells": [
-  "kicking off",
-  "loss of power"
- ],
- "safety_phrases_note": "Ignore phrases in server/safety_terms.json that occur in one test-well comment each and in no training comment; grammatical variants of training phrases (kick off, kicked off, power loss). The problem workstream log (m5-problem decisions.tsv, 2026-11-28T21:12Z) says the list never read test wells. Removing them changes one test entry and no event count (docs/changes-required.md)."
+ ]
 }
