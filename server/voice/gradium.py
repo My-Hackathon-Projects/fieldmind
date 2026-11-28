@@ -13,13 +13,21 @@ from typing import Any
 import httpx
 from faster_whisper import decode_audio
 
-from server.voice.base import WAV_SUFFIX, Transcript, VoiceError, check_suffix, wav_bytes
+from server.timing import elapsed_ms
+from server.voice.base import (
+    LANGUAGE,
+    WAV_MEDIA_TYPE,
+    WAV_SUFFIX,
+    Transcript,
+    VoiceError,
+    check_suffix,
+    wav_bytes,
+)
 
 API_URL = "https://api.gradium.ai/api"
 STT_PATH = "/speech/asr"
 TTS_PATH = "/speech/tts"
 KEY_HEADER = "x-api-key"
-LANGUAGE = "en"
 OUTPUT_FORMAT = "wav"
 WAV_MAGIC = b"RIFF"
 # The STT endpoint takes WAV, raw PCM or Ogg Opus, so phone WebM and MP4 recordings are decoded.
@@ -27,7 +35,6 @@ DECODE_SAMPLE_RATE = 16000
 AUTH_FAILURES = frozenset({httpx.codes.UNAUTHORIZED, httpx.codes.FORBIDDEN})
 ERROR_BODY_CHARS = 200
 REDACTED = "[redacted]"
-MS_PER_S = 1000
 
 
 class GradiumClient:
@@ -49,7 +56,7 @@ class GradiumClient:
         request = self._client.build_request(
             "POST", STT_PATH, content=self._wav(audio, suffix),
             params={"json_config": json.dumps({"language": LANGUAGE})},
-            headers={"Content-Type": "audio/wav"})
+            headers={"Content-Type": WAV_MEDIA_TYPE})
         texts = []
         for message in self._messages(self._send("speech to text", request)):
             if message.get("type") == "error":
@@ -57,7 +64,7 @@ class GradiumClient:
                     f"Gradium speech to text failed: {message.get('message')}"))
             if message.get("type") == "text":
                 texts.append(str(message.get("text", "")).strip())
-        return Transcript(" ".join(texts).strip(), (time.perf_counter() - start) * MS_PER_S)
+        return Transcript(" ".join(texts).strip(), elapsed_ms(start))
 
     def speak(self, text: str) -> bytes:
         request = self._client.build_request("POST", TTS_PATH, json={

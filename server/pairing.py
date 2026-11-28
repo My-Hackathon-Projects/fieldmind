@@ -41,7 +41,3 @@ def pairing_banner(settings: Settings) -> str:
     code.print_ascii(out=text, invert=True)
     return "\n".join(["Pair a phone: scan this code, or open this address on the phone:",
                       url, text.getvalue()])
-
-
-def print_pairing(settings: Settings) -> None:
-    print(pairing_banner(settings), flush=True)

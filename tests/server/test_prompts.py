@@ -1,5 +1,4 @@
 import json
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -14,24 +13,13 @@ from server.prompts import (
     mentioned,
     written_date,
 )
+from server.store import Entry
 
 GLOSSARY = (
     GlossaryTerm("POOH", ("POH",), "pull out of hole"),
     GlossaryTerm("ROP", (), "rate of penetration"),
     GlossaryTerm("stuck pipe", ("stuck",), "the string cannot be moved"),
 )
-
-
-@dataclass(frozen=True)
-class Entry:
-    id: str
-    wellbore: str
-    date: str
-    hours: float
-    text: str
-    activity: str
-    problem: bool
-    problem_type: str
 
 
 def entry(text: str, problem: bool = False, problem_type: str = "") -> Entry:

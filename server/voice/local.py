@@ -1,6 +1,5 @@
 """Offline speech on the laptop: faster-whisper hears, Phonon speaks. Models load on first use."""
 
-import json
 import logging
 import shutil
 import subprocess
@@ -14,20 +13,19 @@ from typing import Protocol
 import ptts
 from faster_whisper import WhisperModel
 
+from server.prompts import GLOSSARY_FILE, read_glossary
 from server.settings import ROOT
-from server.voice.base import Transcript, VoiceError, check_suffix, wav_bytes
+from server.timing import elapsed_ms
+from server.voice.base import LANGUAGE, Transcript, VoiceError, check_suffix, wav_bytes
 
 log = logging.getLogger(__name__)
 
-GLOSSARY = ROOT / "server" / "glossary.json"
 VOICE_CATALOG = ROOT / "models" / "hf" / "phonon-voices" / "voices.jsonl"
-LANGUAGE = "en"
 WHISPER_DEVICE = "cpu"
 # Whisper keeps only the last 223 prompt tokens; twelve terms with their expansions are about 95.
 PROMPT_TERMS = 12
 PHONON_QUANT = "q8_0"
 PHONON_COMMAND = "ptts"
-MS_PER_S = 1000
 
 
 class Segment(Protocol):
@@ -40,9 +38,9 @@ class Whisper(Protocol):
                    initial_prompt: str) -> tuple[Iterable[Segment], object]: ...
 
 
-def hotword_prompt(glossary: Path = GLOSSARY, terms: int = PROMPT_TERMS) -> str:
-    entries = json.loads(glossary.read_text())[:terms]
-    hints = ", ".join(f"{e['term']} ({e['definition'].split(':')[0]})" for e in entries)
+def hotword_prompt() -> str:
+    terms = read_glossary(GLOSSARY_FILE)[:PROMPT_TERMS]
+    hints = ", ".join(f"{t.term} ({t.definition.split(':')[0]})" for t in terms)
     return f"Drilling report: {hints}."
 
 
@@ -78,7 +76,7 @@ class WhisperSTT:
             except (OSError, ValueError, RuntimeError) as err:
                 raise VoiceError(
                     f"could not transcribe {len(audio)} bytes of {suffix} audio: {err}") from err
-        return Transcript(text, (time.perf_counter() - start) * MS_PER_S)
+        return Transcript(text, elapsed_ms(start))
 
 
 class PhononTTS:

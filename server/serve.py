@@ -9,7 +9,6 @@ import argparse
 import logging
 import os
 import signal
-from collections.abc import MutableMapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import FrameType
@@ -69,11 +68,6 @@ def port_of(url: str) -> int:
     return port
 
 
-def export_secrets(config: Settings, environ: MutableMapping[str, str]) -> None:
-    environ["FM_TOKEN"] = config.token
-    environ["FM_LLM_KEY"] = config.llm_key
-
-
 def run_api(config: Settings, host: str) -> None:
     uvicorn.run(APP, host=host, port=config.port, workers=1,
                 ssl_keyfile=str(config.certs_dir / KEY_FILE),
@@ -88,7 +82,8 @@ def serve(config: Settings, with_base: bool, host: str) -> None:
     config.logs_dir.mkdir(parents=True, exist_ok=True)
     # uvicorn imports the app in this process, so it reuses these values; the export keeps any
     # later load_settings(os.environ) on the same key and token.
-    export_secrets(config, os.environ)
+    os.environ["FM_TOKEN"] = config.token
+    os.environ["FM_LLM_KEY"] = config.llm_key
     specs = [ServerSpec(s.model, port_of(s.url), config.logs_dir / f"{s.name}.log")
              for s in servers]
     with running_servers(specs, config.llm_key):

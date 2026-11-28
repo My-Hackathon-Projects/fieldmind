@@ -28,7 +28,6 @@ def request_body(system: str, user: str, labels: Sequence[str],
 
 
 def reply_text(payload: Any) -> str:
-    """The text of the first choice of a chat completion."""
     try:
         message = payload["choices"][0]["message"]
     except (KeyError, IndexError, TypeError) as error:

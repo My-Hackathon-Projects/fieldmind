@@ -10,10 +10,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Protocol
 
 from pipeline.data.labels import OK, PROBLEM
 from server.settings import ROOT
+from server.store import Entry
 
 ACTIVITY = "activity"
 DISTIL_DIR = ROOT / "distil"
@@ -44,31 +44,10 @@ ANSWER_PROMPT = (
 )
 
 
-class EntryFields(Protocol):
-    """The fields of a stored entry the answer model sees."""
-
-    @property
-    def wellbore(self) -> str: ...
-    @property
-    def date(self) -> str: ...
-    @property
-    def hours(self) -> float: ...
-    @property
-    def text(self) -> str: ...
-    @property
-    def activity(self) -> str: ...
-    @property
-    def problem(self) -> bool: ...
-    @property
-    def problem_type(self) -> str: ...
-
-
 @dataclass(frozen=True)
 class Source:
-    """A retrieved entry and the entries its report logged right after it."""
-
-    entry: EntryFields
-    following: tuple[EntryFields, ...] = ()
+    entry: Entry
+    following: tuple[Entry, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -87,8 +66,8 @@ class Prompts:
     glossary: tuple[GlossaryTerm, ...]
 
 
-def task_description(task: str, distil_dir: Path) -> str:
-    path = distil_dir / task / JOB_FILE
+def task_description(task: str) -> str:
+    path = DISTIL_DIR / task / JOB_FILE
     job = json.loads(path.read_text())
     if not isinstance(job.get("task_description"), str):
         raise ValueError(f"{path} has no task_description")
@@ -100,13 +79,12 @@ def read_glossary(path: Path) -> tuple[GlossaryTerm, ...]:
                  for item in json.loads(path.read_text()))
 
 
-def load_prompts(data_dir: Path, distil_dir: Path = DISTIL_DIR,
-                 glossary_file: Path = GLOSSARY_FILE) -> Prompts:
+def load_prompts(data_dir: Path) -> Prompts:
     labels = json.loads((data_dir / LABELS_FILE).read_text())["labels"]
-    return Prompts(activity_system=task_description(ACTIVITY, distil_dir),
-                   problem_system=task_description(PROBLEM, distil_dir),
+    return Prompts(activity_system=task_description(ACTIVITY),
+                   problem_system=task_description(PROBLEM),
                    activity_labels=tuple(labels), problem_labels=PROBLEM_LABELS,
-                   glossary=read_glossary(glossary_file))
+                   glossary=read_glossary(GLOSSARY_FILE))
 
 
 def _pattern(name: str) -> re.Pattern[str]:
@@ -125,7 +103,7 @@ def written_date(iso_date: str) -> str:
     return f"{day.day} {day:%B} {day.year}"
 
 
-def _flag(entry: EntryFields) -> str:
+def _flag(entry: Entry) -> str:
     if not entry.problem:
         return f"no {PROBLEM}"
     if entry.problem_type:
@@ -133,12 +111,12 @@ def _flag(entry: EntryFields) -> str:
     return PROBLEM
 
 
-def _describe(entry: EntryFields) -> str:
+def _describe(entry: Entry) -> str:
     return (f"{written_date(entry.date)}, {entry.wellbore}, {entry.hours:g} h, {entry.activity}, "
             f"{_flag(entry)}: {entry.text}")
 
 
-def _following(entry: EntryFields) -> str:
+def _following(entry: Entry) -> str:
     """A later entry of the same report, so of the same date and wellbore as its source."""
     return f"{FOLLOWING_INDENT}{FOLLOWING_MARK} {entry.hours:g} h, {_flag(entry)}: {entry.text}"
 

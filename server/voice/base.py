@@ -10,6 +10,8 @@ from numpy.typing import NDArray
 
 AUDIO_SUFFIXES = frozenset({".webm", ".mp4", ".wav"})
 WAV_SUFFIX = ".wav"
+WAV_MEDIA_TYPE = "audio/wav"
+LANGUAGE = "en"
 MONO = 1
 PCM = np.dtype("<i2")
 

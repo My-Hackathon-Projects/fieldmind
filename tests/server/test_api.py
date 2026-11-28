@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server.app import create_app
-from server.llm import Answer, Classification, ModelError, ModelUnavailable
+from server.llm import ModelError, ModelUnavailable
 from server.prompts import Source
 from server.settings import load_settings
 from server.store import Entry
@@ -88,18 +88,18 @@ class FakeLlm:
         if self.error is not None:
             raise self.error
 
-    async def classify_activity(self, text: str, earlier: Sequence[str]) -> Classification:
+    async def classify_activity(self, text: str, earlier: Sequence[str]) -> str:
         self._check()
-        return Classification("drilling_trip", 5.0)
+        return "drilling_trip"
 
-    async def classify_problem(self, text: str, earlier: Sequence[str]) -> Classification:
+    async def classify_problem(self, text: str, earlier: Sequence[str]) -> str:
         self._check()
-        return Classification("problem", 4.0)
+        return "problem"
 
-    async def answer(self, question: str, entries: Sequence[Source]) -> Answer:
+    async def answer(self, question: str, entries: Sequence[Source]) -> str:
         self._check()
         self.sources = list(entries)
-        return Answer("Circulation was lost [1][2].", 7.0)
+        return "Circulation was lost [1][2]."
 
     async def health(self) -> dict[str, bool]:
         return self.servers

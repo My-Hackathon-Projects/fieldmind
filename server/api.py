@@ -13,7 +13,6 @@ from starlette.concurrency import run_in_threadpool
 
 from pipeline.data.labels import PROBLEM
 from server.auth import require_token
-from server.llm import MS_PER_S, Answer, Classification
 from server.prompts import Source
 from server.schemas import (
     AskRequest,
@@ -31,8 +30,9 @@ from server.schemas import (
 )
 from server.settings import Settings
 from server.store import ID_SEPARATOR, Entry, split_id
+from server.timing import elapsed_ms
 from server.upload import read_audio
-from server.voice.base import SpeechToText, TextToSpeech
+from server.voice.base import WAV_MEDIA_TYPE, SpeechToText, TextToSpeech
 from server.voice.select import backend_name
 
 SIMILAR_ENTRIES = 3
@@ -48,7 +48,6 @@ FIELD_ROW = 1
 FIELD_HOURS = 0.0
 # The crew's problem type comes from the report system, which a spoken field entry never passes.
 FIELD_PROBLEM_TYPE = ""
-WAV_MEDIA_TYPE = "audio/wav"
 
 
 class EntryStore(Protocol):
@@ -66,9 +65,9 @@ class EntrySearch(Protocol):
 
 
 class Models(Protocol):
-    async def classify_activity(self, text: str, earlier: Sequence[str]) -> Classification: ...
-    async def classify_problem(self, text: str, earlier: Sequence[str]) -> Classification: ...
-    async def answer(self, question: str, entries: Sequence[Source]) -> Answer: ...
+    async def classify_activity(self, text: str, earlier: Sequence[str]) -> str: ...
+    async def classify_problem(self, text: str, earlier: Sequence[str]) -> str: ...
+    async def answer(self, question: str, entries: Sequence[Source]) -> str: ...
     async def health(self) -> dict[str, bool]: ...
 
 
@@ -89,10 +88,6 @@ def get_services(request: Request) -> Services:
 
 ServicesDep = Annotated[Services, Depends(get_services)]
 public = APIRouter(prefix="/api")
-
-
-def _elapsed_ms(start: float) -> float:
-    return (time.perf_counter() - start) * MS_PER_S
 
 
 def _wellbore(store: EntryStore, wellbore: str | None) -> str | None:
@@ -140,15 +135,14 @@ def protected(token: str) -> APIRouter:
             services.llm.classify_activity(body.text, body.earlier),
             services.llm.classify_problem(body.text, body.earlier),
             run_in_threadpool(services.retriever.similar, body.text, SIMILAR_ENTRIES, wellbore))
-        is_problem = problem.label == PROBLEM
+        is_problem = problem == PROBLEM
         if wellbore is not None:
             entry_id = f"{FIELD_DOC_PREFIX}{uuid.uuid4().hex}{ID_SEPARATOR}{FIELD_ROW}"
             await run_in_threadpool(_record, services, Entry(
                 id=entry_id, wellbore=wellbore, date=date.today().isoformat(),
-                hours=FIELD_HOURS, text=body.text, activity=activity.label, problem=is_problem,
+                hours=FIELD_HOURS, text=body.text, activity=activity, problem=is_problem,
                 problem_type=FIELD_PROBLEM_TYPE))
-        return ClassifyResponse(activity=activity.label, problem=is_problem,
-                                ms=_elapsed_ms(start),
+        return ClassifyResponse(activity=activity, problem=is_problem, ms=elapsed_ms(start),
                                 similar=[EntryOut.of(entry) for entry, _ in similar])
 
     @router.post("/ask")
@@ -162,9 +156,8 @@ def protected(token: str) -> APIRouter:
                          key=lambda entry: (entry.date, split_id(entry.id)))
         context = await run_in_threadpool(_with_following, services.store, entries)
         answer = await services.llm.answer(body.question, context)
-        sources = [SourceOut(n=n, **asdict(entry))
-                   for n, entry in enumerate(entries, start=1)]
-        return AskResponse(answer=answer.text, sources=sources, ms=_elapsed_ms(start))
+        sources = [SourceOut(n=n, **asdict(entry)) for n, entry in enumerate(entries, start=1)]
+        return AskResponse(answer=answer, sources=sources, ms=elapsed_ms(start))
 
     @router.post("/tts")
     async def tts(body: SpeakRequest, services: ServicesDep) -> Response:

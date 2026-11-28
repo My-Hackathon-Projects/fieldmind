@@ -2,7 +2,6 @@ import asyncio
 import json
 import socket
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -12,8 +11,6 @@ from pipeline.data.context import model_input
 from pipeline.inference.chat import grammar
 from server.llm import (
     ANSWER_TEMPERATURE,
-    Answer,
-    Classification,
     LlmClient,
     ModelError,
     ModelUnavailable,
@@ -21,6 +18,7 @@ from server.llm import (
 )
 from server.prompts import ANSWER_PROMPT, GlossaryTerm, Prompts, Source
 from server.settings import Settings, load_settings
+from server.store import Entry
 
 PROMPTS = Prompts(activity_system="activity prompt", problem_system="problem prompt",
                   activity_labels=("drilling_trip", "other"), problem_labels=("problem", "ok"),
@@ -28,18 +26,6 @@ PROMPTS = Prompts(activity_system="activity prompt", problem_system="problem pro
 SETTINGS = load_settings({"FM_LLM_KEY": "test-key", "FM_ACTIVITY_PORT": "9101",
                           "FM_PROBLEM_PORT": "9102", "FM_ANSWER_PORT": "9103"})
 Handler = Callable[[httpx.Request], httpx.Response]
-
-
-@dataclass(frozen=True)
-class Entry:
-    id: str
-    wellbore: str
-    date: str
-    hours: float
-    text: str
-    activity: str
-    problem: bool
-    problem_type: str
 
 
 def reply(content: str) -> httpx.Response:
@@ -68,7 +54,7 @@ def body(request: httpx.Request) -> dict[str, Any]:
 def test_problem_request_uses_the_grammar_prompt_and_model_input() -> None:
     seen: list[httpx.Request] = []
     result = call(recording("problem", seen), "classify_problem", "Stuck at 2010 m", ["RIH"])
-    assert isinstance(result, Classification) and result.label == "problem" and result.ms >= 0
+    assert result == "problem"
     request = seen[0]
     assert str(request.url) == "http://127.0.0.1:9102/v1/chat/completions"
     assert request.headers["Authorization"] == "Bearer test-key"
@@ -84,7 +70,7 @@ def test_problem_request_uses_the_grammar_prompt_and_model_input() -> None:
 def test_activity_request_goes_to_the_activity_server_with_its_labels() -> None:
     seen: list[httpx.Request] = []
     result = call(recording("drilling_trip", seen), "classify_activity", "POOH to shoe", [])
-    assert result.label == "drilling_trip"
+    assert result == "drilling_trip"
     assert seen[0].url.port == 9101
     sent = body(seen[0])
     assert sent["grammar"] == grammar(["drilling_trip", "other"])
@@ -97,7 +83,7 @@ def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
     entries = [Source(Entry("d#1", "NO 15/9-F-11", "2013-04-03", 2.0, "POOH to shoe", "other",
                             False, ""))]
     result = call(recording(" Pulled out [1]. ", seen), "answer", "Why POOH?", entries)
-    assert isinstance(result, Answer) and result.text == "Pulled out [1]."
+    assert result == "Pulled out [1]."
     assert seen[0].url.port == 9103
     sent = body(seen[0])
     assert "grammar" not in sent
@@ -112,7 +98,7 @@ def test_grouped_citations_are_split_into_one_bracket_each() -> None:
     sources = [Source(Entry(f"d#{n}", "NO 15/9-F-11", "2013-04-03", 1.0, "Leak", "other", True,
                             "equipment failure")) for n in range(1, 4)]
     result = call(lambda request: reply("Leaks [1, 2,3] and wear [2]."), "answer", "q", sources)
-    assert result.text == "Leaks [1][2][3] and wear [2]."
+    assert result == "Leaks [1][2][3] and wear [2]."
 
 
 def test_a_label_outside_the_list_raises() -> None:
