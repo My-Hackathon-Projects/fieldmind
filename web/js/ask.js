@@ -84,11 +84,19 @@ function render(result) {
   byId("ask-result").hidden = false;
 }
 
+function clearResult(audio) {
+  byId("ask-result").hidden = true;
+  byId("ask-answer").replaceChildren();
+  byId("ask-sources").replaceChildren();
+  audio.hidden = true;
+  if (answerUrl) URL.revokeObjectURL(answerUrl);
+  answerUrl = "";
+}
+
 async function speak(audio, answer) {
   const spoken = answer.replace(CITATION, "").trim().slice(0, MAX_TTS_CHARS);
   if (!spoken) return;
   const wav = await request("/api/tts", { method: "POST", json: { text: spoken }, as: "blob" });
-  if (answerUrl) URL.revokeObjectURL(answerUrl);
   answerUrl = URL.createObjectURL(wav);
   audio.src = answerUrl;
   audio.hidden = false;
@@ -109,6 +117,7 @@ export function initAsk() {
       showError(message, new Error("Type or speak a question first."));
       return;
     }
+    clearResult(audio);
     unlockAudio(audio);
     send.disabled = true;
     showStatus(message, "Searching past reports...");

@@ -23,6 +23,11 @@ function render(entry, result) {
   byId("log-result").hidden = false;
 }
 
+function clearResult() {
+  byId("log-result").hidden = true;
+  byId("log-similar").replaceChildren();
+}
+
 export function initLog() {
   const picker = byId("log-wellbore");
   const textbox = byId("log-text");
@@ -42,6 +47,7 @@ export function initLog() {
       showError(message, new Error("Type or speak an entry first."));
       return;
     }
+    clearResult();
     classify.disabled = true;
     showStatus(message, "Classifying...");
     try {
