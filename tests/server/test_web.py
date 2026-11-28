@@ -200,3 +200,13 @@ process.stdout.write(JSON.stringify({{ served, vendorFetches, fetched }}));
     assert json.loads(_node(script)) == {
         "served": {"wasm": "cached", "compat": "cached", "shell": "cached"},
         "vendorFetches": 0, "fetched": ["/js/main.js"]}
+
+
+@needs_node
+def test_the_token_is_read_from_a_pasted_pairing_address_or_given_alone() -> None:
+    module = (WEB / "js" / "api.js").as_uri()
+    pasted = ["https://10.6.66.129:8443/#token=abc_DEF-123%2B4", "  abc_DEF-123+4  ",
+              "https://10.6.66.129:8443/", ""]
+    out = _node(f"import {{ tokenFrom }} from {json.dumps(module)};"
+                f"process.stdout.write(JSON.stringify({json.dumps(pasted)}.map(tokenFrom)));")
+    assert json.loads(out) == ["abc_DEF-123+4", "abc_DEF-123+4", None, None]

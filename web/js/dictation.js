@@ -1,11 +1,11 @@
 import { UNREACHABLE, transcribe } from "./api.js";
-import { holdToSpeak } from "./recorder.js";
+import { tapToSpeak } from "./recorder.js";
 import { formatMs, showError, showStatus } from "./ui.js";
 
 export function bindDictation(button, textbox, message) {
-  holdToSpeak(button, {
+  tapToSpeak(button, {
     onRecording() {
-      showStatus(message, "Listening. Release to stop.");
+      showStatus(message, "Listening. Tap again to stop.");
     },
     async onBlob(blob) {
       showStatus(message, "Transcribing...");

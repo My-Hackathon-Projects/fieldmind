@@ -13,10 +13,24 @@ export class ApiError extends Error {
   }
 }
 
+// A home-screen app keeps its own storage and the camera opens QR codes in Safari, so the app
+// also accepts the pairing address pasted by hand, or the token alone.
+export function tokenFrom(text) {
+  const value = text.trim();
+  const fragment = value.includes("#") ? value.slice(value.indexOf("#") + 1) : "";
+  if (fragment) return new URLSearchParams(fragment).get("token") || null;
+  if (!value || value.includes("://")) return null;
+  return value;
+}
+
+export function pairWith(text) {
+  const token = tokenFrom(text);
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  return Boolean(token);
+}
+
 export function takeTokenFromUrl() {
-  const token = new URLSearchParams(location.hash.slice(1)).get("token");
-  if (!token) return;
-  localStorage.setItem(TOKEN_KEY, token);
+  if (!pairWith(location.hash)) return;
   history.replaceState(null, "", location.pathname + location.search);
 }
 
@@ -32,7 +46,8 @@ function describe(detail) {
 function errorMessage(path, status, detail) {
   switch (status) {
     case 401:
-      return "Not paired with this laptop, or the pairing changed. Scan the pairing QR code again.";
+      return "Not paired with this laptop, or the pairing changed. Scan the pairing QR code again, "
+        + "or paste the pairing address at the top.";
     case 404:
       return `${path} is not available on this server yet.`;
     case 413:

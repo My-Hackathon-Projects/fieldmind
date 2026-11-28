@@ -1,4 +1,4 @@
-import { takeTokenFromUrl } from "./api.js";
+import { pairWith, takeTokenFromUrl } from "./api.js";
 import { initAsk } from "./ask.js";
 import { loadDashboard } from "./dashboard.js";
 import { initLog } from "./log.js";
@@ -6,6 +6,16 @@ import { startStatusLine } from "./status.js";
 import { initTabs } from "./tabs.js";
 
 takeTokenFromUrl();
+document.getElementById("pair-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const address = document.getElementById("pair-address");
+  if (pairWith(address.value)) location.reload();
+  else address.setCustomValidity("Paste the whole address shown on the laptop.");
+  address.reportValidity();
+});
+document.getElementById("pair-address").addEventListener("input", (event) => {
+  event.target.setCustomValidity("");
+});
 startStatusLine();
 initTabs(document.querySelector('[role="tablist"]'), (panelId) => {
   if (panelId === "panel-dashboard") loadDashboard();

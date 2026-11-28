@@ -20,9 +20,15 @@
     <span id="health-badge" class="badge">Checking models</span>
     <span id="cloud-badge" class="badge warn" hidden>Cloud voice</span>
   </header>
-  <p id="pairing" class="notice" role="alert" hidden>
-    Not paired. Scan the pairing QR code shown on the laptop.
-  </p>
+  <div id="pairing" class="notice" role="alert" hidden>
+    <p>Not paired. Scan the pairing QR code shown on the laptop, or paste its address here.</p>
+    <form id="pair-form" class="actions">
+      <label class="visually-hidden" for="pair-address">Pairing address</label>
+      <input id="pair-address" type="text" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="https://.../#token=...">
+      <button type="submit">Pair</button>
+    </form>
+  </div>
 
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button id="tab-log" type="button" role="tab" aria-selected="true"
@@ -52,9 +58,9 @@
       </select>
       <label for="log-text">Report entry</label>
       <textarea id="log-text" rows="4" maxlength="2000"
-                placeholder="Type the entry or hold to speak"></textarea>
+                placeholder="Type the entry or tap to speak"></textarea>
       <div class="actions">
-        <button id="log-speak" class="speak" type="button">Hold to speak</button>
+        <button id="log-speak" class="speak" type="button">Tap to speak</button>
         <button id="log-classify" class="primary" type="button">Classify</button>
       </div>
       <p id="log-message" class="message" aria-live="polite"></p>
@@ -75,7 +81,7 @@
       <textarea id="ask-text" rows="3" maxlength="500"
                 placeholder="Ask about past drilling reports"></textarea>
       <div class="actions">
-        <button id="ask-speak" class="speak" type="button">Hold to speak</button>
+        <button id="ask-speak" class="speak" type="button">Tap to speak</button>
         <button id="ask-send" class="primary" type="button">Ask</button>
       </div>
       <p id="ask-message" class="message" aria-live="polite"></p>
