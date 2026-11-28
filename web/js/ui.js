@@ -12,6 +12,16 @@ export function formatMs(ms) {
   return `${Math.round(ms)} ms`;
 }
 
+const CONFIDENCE_DIGITS = 2;
+
+// The confidence is shown for OK entries too: it tells how close they came to the threshold.
+export function problemReason({ problem_reasons: reasons, safety_terms: terms,
+  problem_confidence: confidence }) {
+  const why = reasons.join(" and ") + (terms.length ? ` (${terms.join(", ")})` : "");
+  const sure = `model P(problem) ${confidence.toFixed(CONFIDENCE_DIGITS)}`;
+  return why ? `${why}; ${sure}` : sure;
+}
+
 export function problemBadge(problem) {
   const badge = document.createElement("span");
   badge.className = `badge ${problem ? "bad" : "good"}`;

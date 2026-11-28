@@ -1,11 +1,10 @@
 import { UNREACHABLE, getJson, postJson } from "./api.js";
 import { bindDictation } from "./dictation.js";
-import { modelInput } from "./ondevice.js";
+import { decideProblem, modelInput } from "./ondevice.js";
 import { initPhoneMode } from "./phonemode.js";
-import { entryItem, formatMs, problemBadge, showError, showStatus } from "./ui.js";
+import { entryItem, formatMs, problemBadge, problemReason, showError, showStatus } from "./ui.js";
 
 const EARLIER_ENTRIES = 2;
-const PROBLEM_LABEL = "problem";
 const NEEDS_LAPTOP = "Activity needs the laptop";
 const ON_PHONE = "on this phone";
 const byId = (id) => document.getElementById(id);
@@ -33,14 +32,18 @@ async function fromLaptop(request) {
 
 // The laptop call saves the entry, so it runs only after the phone has classified it: a failed
 // phone run that is retried must not save the entry twice.
-async function classifyOnPhone(classifier, request) {
+async function classifyOnPhone(classifier, rules, request) {
   const phone = await classifier.classify(modelInput(request.text, request.earlier));
+  const decision = decideProblem(phone.probability, request.text, rules);
   const [laptop] = await Promise.allSettled([fromLaptop(request)]);
   const labels = laptop.status === "fulfilled" ? laptop.value : null;
   return {
     result: {
       activity: labels?.activity ?? NEEDS_LAPTOP,
-      problem: phone.label === PROBLEM_LABEL,
+      problem: decision.problem,
+      problem_confidence: decision.confidence,
+      problem_reasons: decision.reasons,
+      safety_terms: decision.terms,
       ms: phone.ms,
       similar: labels?.similar ?? [],
       where: ON_PHONE,
@@ -53,6 +56,7 @@ function render(entry, result) {
   byId("log-entry").textContent = entry;
   byId("log-activity").textContent = result.activity;
   byId("log-problem").replaceChildren(problemBadge(result.problem));
+  byId("log-reason").textContent = problemReason(result);
   byId("log-ms").textContent = [result.where, formatMs(result.ms)].filter(Boolean).join(", ");
   byId("log-similar-title").hidden = result.similar.length === 0;
   byId("log-similar").replaceChildren(...result.similar.map(entryItem));
@@ -97,7 +101,7 @@ export function initLog() {
     const request = { text: entry, earlier, wellbore: picker.value || null };
     try {
       const { result, laptopError } = classifier
-        ? await classifyOnPhone(classifier, request)
+        ? await classifyOnPhone(classifier, phone.rules(), request)
         : { result: await postJson("/api/classify", request), laptopError: null };
       earlier = [...earlier, entry].slice(-EARLIER_ENTRIES);
       textbox.value = "";

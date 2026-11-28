@@ -2,12 +2,17 @@ import json
 import re
 import shutil
 import subprocess
+from dataclasses import asdict
 from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from pipeline.inference.chat import label_probability
 from server.app import app
+from server.safety import MODEL_REASON, SAFETY_REASON, decide, load_rules, matched_terms
 from server.settings import settings
 
 client = TestClient(app)
@@ -237,3 +242,72 @@ def test_the_token_is_read_from_a_pasted_pairing_address_or_given_alone() -> Non
     out = _node(f"import {{ tokenFrom }} from {json.dumps(module)};"
                 f"process.stdout.write(JSON.stringify({json.dumps(pasted)}.map(tokenFrom)));")
     assert json.loads(out) == ["abc_DEF-123+4", "abc_DEF-123+4", None, None]
+
+
+# ondevice.js imports wllama by its served path; node gets an empty stand-in, since these tests
+# only run the pure functions.
+WLLAMA_STUB = """
+import { register } from "node:module";
+register("data:text/javascript," + encodeURIComponent(`
+export async function resolve(specifier, context, next) {
+  if (specifier === "/vendor/wllama/index.js") {
+    return { url: "data:text/javascript,export class Wllama {}", shortCircuit: true };
+  }
+  return next(specifier, context);
+}`));
+"""
+SAFETY_CASES: list[dict[str, Any]] = json.loads(
+    (Path(__file__).parent / "safety_cases.json").read_text())
+
+
+def _phone(module: str, expression: str, inputs: Any) -> Any:
+    url = (WEB / "js" / f"{module}.js").as_uri()
+    script = (f"{WLLAMA_STUB}const m = await import({json.dumps(url)});"
+              f"const inputs = {json.dumps(inputs)};"
+              f"process.stdout.write(JSON.stringify({expression}));")
+    return json.loads(_node(script))
+
+
+@needs_node
+def test_the_phone_matches_safety_terms_exactly_as_the_laptop() -> None:
+    texts = [case["text"] for case in SAFETY_CASES]
+    phone = _phone("ondevice", "inputs.texts.map((t) => m.matchedTerms(t, "
+                   "m.parseTerms(inputs.source)))",
+                   {"texts": texts, "source": load_rules().terms_source})
+    laptop = [matched_terms(text, load_rules().terms) for text in texts]
+    assert phone == laptop == [case["terms"] for case in SAFETY_CASES]
+
+
+@needs_node
+def test_the_phone_decides_and_explains_like_the_laptop() -> None:
+    rules = load_rules()
+    cases = [(p, case["text"]) for case in SAFETY_CASES[:12]
+             for p in (0.0, rules.threshold / 2, rules.threshold, 0.95)]
+    phone = _phone("ondevice", "inputs.cases.map(([p, t]) => m.decideProblem(p, t, "
+                   "{ threshold: inputs.threshold, terms: m.parseTerms(inputs.source) }))",
+                   {"cases": cases, "threshold": rules.threshold, "source": rules.terms_source})
+    assert phone == [asdict(decide(p, text, rules)) for p, text in cases]
+
+
+@needs_node
+def test_the_phone_reads_the_problem_probability_like_the_laptop() -> None:
+    top = [{"token": "pro", "logprob": -2.3}, {"token": "problem", "logprob": -1.2},
+           {"token": "ok", "logprob": -0.4}, {"token": "OK", "logprob": -3.0}]
+    reply = {"choices": [{"message": {"content": "ok"},
+                          "logprobs": {"content": [{"top_logprobs": top}]}}]}
+    labels = ["problem", "ok"]
+    phone = _phone("ondevice", "m.labelProbability(inputs.reply, 'problem', inputs.labels)",
+                   {"reply": reply, "labels": labels})
+    assert phone == pytest.approx(label_probability(reply, "problem", labels), abs=1e-12)
+
+
+@needs_node
+def test_the_log_tab_names_the_reasons_terms_and_confidence() -> None:
+    results = [
+        {"problem_reasons": [MODEL_REASON, SAFETY_REASON], "safety_terms": ["kick", "shut in"],
+         "problem_confidence": 0.456},
+        {"problem_reasons": [], "safety_terms": [], "problem_confidence": 0.031},
+    ]
+    assert _phone("ui", "inputs.map(m.problemReason)", results) == [
+        "crew-convention model and safety term (kick, shut in); model P(problem) 0.46",
+        "model P(problem) 0.03"]
