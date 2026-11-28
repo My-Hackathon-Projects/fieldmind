@@ -46,8 +46,14 @@ export async function loadClassifier(source, { system, labels, ...options }) {
   wllama.setCompat(COMPAT);
   const params = loadParams(options);
   const started = performance.now();
-  if (typeof source === "string") await wllama.loadModelFromUrl(source, params);
-  else await wllama.loadModel([source], params);
+  try {
+    if (typeof source === "string") await wllama.loadModelFromUrl(source, params);
+    else await wllama.loadModel([source], params);
+  } catch (err) {
+    // A phone has little memory: free the workers before a retry loads a second copy.
+    await wllama.exit();
+    throw new Error(`Could not load the on-device model: ${err.message}`, { cause: err });
+  }
   return {
     loadMs: performance.now() - started,
     threads: wllama.getNumThreads(),
