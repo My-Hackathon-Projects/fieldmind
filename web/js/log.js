@@ -28,16 +28,36 @@ async function loadWellbores(picker, message) {
   picker.append(...(wellbores ?? []).map((name) => new Option(name, name)));
 }
 
-// Without a wellbore nothing is stored, so only the laptop's similar entries are asked for. In
-// phone mode they are extras: whatever the laptop answers, the phone's result is shown.
+// Without a wellbore nothing is stored, so only the laptop's labels and similar entries are asked
+// for. In phone mode they are extras: whatever the laptop answers, the phone's result is shown.
 export async function fromLaptop(request, post = postJson) {
   try {
-    const { similar } = await post("/api/classify", request);
-    return { similar };
+    const { activity, similar } = await post("/api/classify", request);
+    return { activity, similar };
   } catch (err) {
     console.warn("Showing the phone's result without the laptop's similar entries", err);
     return {};
   }
+}
+
+// What the laptop stored for a phone entry, in the shape fromLaptop gives.
+export function fromSync(answer) {
+  return { activity: answer.entry.activity, similar: answer.similar };
+}
+
+// outcome is the phone's classification; laptop is fromLaptop or fromSync, or nothing yet. The
+// laptop's activity is shown only when the activity model is not on this phone.
+export function phoneResult({ activity, decision, ms }, laptop = {}) {
+  return {
+    activity: activity ?? laptop.activity ?? ACTIVITY_FROM_LAPTOP,
+    problem: decision.problem,
+    problem_confidence: decision.confidence,
+    problem_reasons: decision.reasons,
+    safety_terms: decision.terms,
+    ms,
+    similar: laptop.similar ?? [],
+    where: ON_PHONE,
+  };
 }
 
 function plural(count, one, many) {
@@ -83,14 +103,17 @@ export function initLog() {
   const phone = initPhoneMode(byId("log-ondevice"), byId("log-ondevice-status"),
     byId("log-ondevice-progress"));
   let earlier = [];
-  let shownId = null;
+  let shown = null;
 
   const outbox = createOutbox({
     storage: localStorage,
     send: (body) => postJson("/api/entries", body),
     onChange: (summary) => showOutbox(byId("log-outbox"), summary),
     onSent: (item, answer) => {
-      if (item.id === shownId) showSimilar(answer.similar);
+      if (item.id !== shown?.id) return;
+      const result = phoneResult(shown.outcome, fromSync(answer));
+      byId("log-activity").textContent = result.activity;
+      showSimilar(result.similar);
     },
   });
   const sendFailed = (err) => {
@@ -100,23 +123,13 @@ export function initLog() {
 
   // The phone labels the entry and keeps it until the laptop has stored it.
   async function classifyOnPhone(request) {
-    const { activity, decision, ms } = await phone.classify(request.text, request.earlier);
-    const result = {
-      activity: activity ?? ACTIVITY_FROM_LAPTOP,
-      problem: decision.problem,
-      problem_confidence: decision.confidence,
-      problem_reasons: decision.reasons,
-      safety_terms: decision.terms,
-      ms,
-      similar: [],
-      where: ON_PHONE,
-    };
-    if (!request.wellbore) return { ...result, similar: (await fromLaptop(request)).similar ?? [] };
+    const outcome = await phone.classify(request.text, request.earlier);
+    if (!request.wellbore) return phoneResult(outcome, await fromLaptop(request));
     const item = { ...request, id: newEntryId(), logged_at: localTimestamp(new Date()),
-      phone: { activity, problem: decision.problem } };
-    shownId = item.id;
+      phone: { activity: outcome.activity, problem: outcome.decision.problem } };
+    shown = { id: item.id, outcome };
     outbox.add(item).catch(sendFailed);
-    return result;
+    return phoneResult(outcome);
   }
 
   bindDictation(byId("log-speak"), textbox, message);
@@ -143,7 +156,7 @@ export function initLog() {
       return;
     }
     clearResult();
-    shownId = null;
+    shown = null;
     classify.disabled = true;
     showStatus(message, "Classifying...");
     const request = { text: entry, earlier, wellbore: picker.value || null };

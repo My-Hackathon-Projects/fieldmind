@@ -608,3 +608,32 @@ def test_a_laptop_error_in_phone_mode_leaves_the_phone_result_without_similar_en
                  {"status": status, "answer": None}, LAPTOP_RUN)
 
     assert run == {"similar": [], "warned": [run["warned"][0]]}
+
+
+PHONE_OUTCOME = {"decision": {"problem": False, "confidence": 0.02, "reasons": [], "terms": []},
+                 "ms": 410.0}
+LAPTOP_SIMILAR = [{"id": "A_2001_01_02#1", "text": "Drilled ahead."}]
+
+
+@needs_node
+def test_the_laptops_activity_is_shown_when_the_activity_model_is_not_on_the_phone() -> None:
+    setup = """
+const outcome = { ...inputs.outcome, activity: null };
+const post = async () => ({ activity: "drilling_trip", similar: inputs.similar });
+const classified = m.phoneResult(outcome, await m.fromLaptop({ wellbore: null }, post));
+const synced = m.phoneResult(outcome, m.fromSync({
+  entry: { activity: "drilling_drill" }, recorded: true, similar: inputs.similar }));
+const alone = m.phoneResult(outcome);
+const own = m.phoneResult({ ...inputs.outcome, activity: "other" },
+  { activity: "drilling_trip", similar: [] });
+"""
+    run = _phone("log", "{ classified, synced, alone, own }",
+                 {"outcome": PHONE_OUTCOME, "similar": LAPTOP_SIMILAR}, setup)
+
+    assert (run["classified"]["activity"], run["classified"]["similar"]) == (
+        "drilling_trip", LAPTOP_SIMILAR)
+    assert (run["synced"]["activity"], run["synced"]["similar"]) == (
+        "drilling_drill", LAPTOP_SIMILAR)
+    assert (run["alone"]["activity"], run["alone"]["similar"]) == ("Activity from the laptop", [])
+    assert run["own"]["activity"] == "other"
+    assert run["own"]["problem_confidence"] == 0.02 and run["own"]["where"] == "on this phone"
