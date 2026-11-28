@@ -9,8 +9,8 @@ import json
 
 import pandas as pd
 
-from pipeline.data.clean import clean_entries
 from pipeline.config import PrepareConfig
+from pipeline.data.clean import clean_entries
 from pipeline.data.context import add_model_inputs
 from pipeline.data.distil_export import export_task
 from pipeline.data.labels import (

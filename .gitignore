@@ -1,9 +1,9 @@
 .env
 .venv/
 __pycache__/
-data/
-models/
-certs/
+/data/
+/models/
+/certs/
 *.gguf
 *.tar
 *.safetensors
@@ -15,7 +15,7 @@ distil/runs/
 # Local tools, caches and logins kept next to the code
 .cache/
 .config/
-tools/
+/tools/
 docs/vendor/
 .pytest_cache/
 .ruff_cache/

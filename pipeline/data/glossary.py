@@ -1,6 +1,7 @@
 """Build time only: collect public definitions of drilling abbreviations with Tavily.
 
-Run: python -m pipeline.data.glossary   (or: make glossary; needs TAVILY_API_KEY in .env and internet)
+Run: python -m pipeline.data.glossary   (or: make glossary)
+Needs TAVILY_API_KEY in .env and internet.
 Searches every term in server/glossary.json and writes the evidence to data/glossary_raw.json,
 which is used to check and refine the definitions. Tavily never runs while the app runs.
 """
