@@ -179,7 +179,10 @@ const self = {{
 }};
 const cache = {{ match: async () => "cached", put: async () => {{}} }};
 const caches = {{ open: async () => cache }};
-const fetch = async (request) => {{ fetched.push(new URL(request.url).pathname); return "fresh"; }};
+const fetch = async (target) => {{
+  fetched.push(new URL(target.url ?? target).pathname);
+  return "fresh";
+}};
 vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"),
   {{ self, caches, fetch, URL, console, AbortSignal }});
 const serve = async (path) => {{
@@ -309,3 +312,39 @@ def test_the_log_tab_names_the_reasons_terms_and_confidence() -> None:
     assert _phone("ui", "inputs.map(m.problemReason)", results) == [
         "crew-convention model and safety term (kick, shut in); model P(problem) 0.46",
         "model P(problem) 0.03"]
+
+
+@needs_node
+def test_service_worker_refuses_requests_to_other_origins() -> None:
+    script = f"""
+import {{ readFileSync }} from "node:fs";
+import vm from "node:vm";
+const listeners = {{}};
+const self = {{
+  location: {{ origin: "https://laptop" }},
+  addEventListener: (type, fn) => {{ listeners[type] = fn; }},
+}};
+const fetched = [];
+const fetch = async (target) => {{ fetched.push(String(target)); return "fresh"; }};
+const Response = {{ error: () => "network error" }};
+vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"),
+  {{ self, caches: {{}}, fetch, URL, console, AbortSignal, Response }});
+const answers = {{}};
+for (const url of ["https://evil.example/js/main.js", "http://169.254.169.254/latest",
+                   "https://laptop/api/health", "https://laptop/models/problem.gguf"]) {{
+  let answer = null;
+  listeners.fetch({{
+    request: {{ method: "GET", url }},
+    respondWith: (promise) => {{ answer = promise; }},
+    waitUntil: () => {{}},
+  }});
+  answers[url] = answer === null ? "not handled" : await answer;
+}}
+process.stdout.write(JSON.stringify({{ answers, fetched }}));
+"""
+    assert json.loads(_node(script)) == {
+        "answers": {"https://evil.example/js/main.js": "network error",
+                    "http://169.254.169.254/latest": "network error",
+                    "https://laptop/api/health": "not handled",
+                    "https://laptop/models/problem.gguf": "not handled"},
+        "fetched": []}

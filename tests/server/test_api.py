@@ -505,7 +505,7 @@ def model_api(tmp_path: Path) -> Api:
     (tmp_path / "other.gguf").write_bytes(b"not for the phone")
     labels = {"labels": ["drilling_drill", "drilling_trip", "other"]}
     (tmp_path / "labels.json").write_text(json.dumps(labels))
-    return Api(settings=replace(SETTINGS, activity_model=paths["activity"],
+    return Api(settings=replace(SETTINGS, models_dir=tmp_path, activity_model=paths["activity"],
                                 problem_model=paths["problem"], data_dir=tmp_path))
 
 
@@ -594,3 +594,13 @@ def test_a_replaced_model_file_gets_a_new_url(model_api: Api, tmp_path: Path) ->
 
     assert after != before
     assert model_api.client.get(after).content == GGUF["problem"] + b" retrained"
+
+
+def test_a_model_file_outside_the_models_folder_is_refused_at_start(tmp_path: Path) -> None:
+    (tmp_path / "models").mkdir()
+    outside = tmp_path / "secret.gguf"
+    outside.write_bytes(b"GGUF")
+    settings = replace(SETTINGS, models_dir=tmp_path / "models", activity_model=outside,
+                       problem_model=outside, data_dir=tmp_path)
+    with pytest.raises(ValueError, match="outside"):
+        Api(settings=settings)

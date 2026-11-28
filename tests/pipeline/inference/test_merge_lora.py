@@ -6,6 +6,7 @@ import pytest
 from pipeline.inference.merge_lora import (
     base_model_name,
     is_vision_language,
+    model_folders,
     readable_by_converter,
     resolve_base,
 )
@@ -42,3 +43,12 @@ def test_the_v5_special_token_list_gets_its_v4_name() -> None:
 def test_a_v4_tokenizer_config_is_left_alone() -> None:
     config = {"additional_special_tokens": ["<|im_start|>"], "extra_special_tokens": {}}
     assert readable_by_converter(config) == config
+
+
+def test_merge_folders_must_stay_inside_models(tmp_path: Path) -> None:
+    models = tmp_path / "models"
+    (models / "activity").mkdir(parents=True)
+    assert model_folders(models / "activity", models / "activity" / "merged", models)[0] == (
+        models / "activity").resolve()
+    with pytest.raises(ValueError, match="outside"):
+        model_folders(models / ".." / "elsewhere", models / "out", models)

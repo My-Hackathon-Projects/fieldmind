@@ -41,14 +41,14 @@ self.addEventListener("activate", (event) => {
 // The shell comes from the laptop whenever it answers, so every file of a page is from one
 // version (a cached old module next to a new one stops the app from starting). Without the
 // laptop the cached copy starts the app. /api/, /models/ and other requests are not handled.
-async function fromShell(event) {
+async function fromShell(event, url) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(event.request, { signal: AbortSignal.timeout(SHELL_TIMEOUT_MS) });
-    if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
+    const response = await fetch(url.href, { signal: AbortSignal.timeout(SHELL_TIMEOUT_MS) });
+    if (response.ok) event.waitUntil(cache.put(url.href, response.clone()));
     return response;
   } catch (err) {
-    const cached = await cache.match(event.request, { ignoreSearch: true });
+    const cached = await cache.match(url.href, { ignoreSearch: true });
     if (cached) return cached;
     throw err;
   }
@@ -56,18 +56,24 @@ async function fromShell(event) {
 
 // The vendored runtime changes only together with CACHE, so a refresh would download its 10 to
 // 17 MB wasm files again on every start for nothing.
-async function fromVendor(event) {
+async function fromVendor(event, url) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(event.request, { ignoreSearch: true });
+  const cached = await cache.match(url.href, { ignoreSearch: true });
   if (cached) return cached;
-  const response = await fetch(event.request);
-  if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
+  const response = await fetch(url.href);
+  if (response.ok) event.waitUntil(cache.put(url.href, response.clone()));
   return response;
 }
 
+// The worker only ever fetches the app's own shell files from the laptop that served it, by a URL
+// checked here. A request to any other origin is refused; /api/ and /models/ on the laptop pass
+// straight to the network without the worker.
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
-  const isShell = url.origin === self.location.origin && SHELL.includes(url.pathname);
-  if (event.request.method !== "GET" || !isShell) return;
-  event.respondWith(url.pathname.startsWith(VENDOR) ? fromVendor(event) : fromShell(event));
+  if (url.origin !== self.location.origin) {
+    event.respondWith(Response.error());
+    return;
+  }
+  if (event.request.method !== "GET" || !SHELL.includes(url.pathname)) return;
+  event.respondWith(url.pathname.startsWith(VENDOR) ? fromVendor(event, url) : fromShell(event, url));
 });

@@ -46,6 +46,7 @@ class Settings:
     problem_url: str
     answer_url: str
     base_url: str
+    models_dir: Path
     activity_model: Path
     problem_model: Path
     answer_model: Path
@@ -119,6 +120,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         problem_url=url("FM_PROBLEM_PORT", 8082),
         answer_url=url("FM_ANSWER_PORT", 8083),
         base_url=url("FM_BASE_PORT", 8084),
+        models_dir=models,
         activity_model=models / "fm-activity-q8_0.gguf",
         problem_model=models / "fm-problem-q8_0.gguf",
         answer_model=models / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",

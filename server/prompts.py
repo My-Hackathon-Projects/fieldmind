@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from pipeline.data.labels import OK, PROBLEM
+from pipeline.paths import inside
 from server.settings import ROOT
 from server.store import Entry
 
@@ -70,7 +71,7 @@ class Prompts:
 
 
 def task_description(task: str) -> str:
-    path = DISTIL_DIR / task / JOB_FILE
+    path = inside(DISTIL_DIR / task / JOB_FILE, DISTIL_DIR)
     job = json.loads(path.read_text())
     if not isinstance(job.get("task_description"), str):
         raise ValueError(f"{path} has no task_description")
@@ -83,7 +84,7 @@ def read_glossary(path: Path) -> tuple[GlossaryTerm, ...]:
 
 
 def load_prompts(data_dir: Path) -> Prompts:
-    labels = json.loads((data_dir / LABELS_FILE).read_text())["labels"]
+    labels = json.loads(inside(data_dir / LABELS_FILE, data_dir).read_text())["labels"]
     return Prompts(activity_system=task_description(ACTIVITY),
                    problem_system=task_description(PROBLEM),
                    activity_labels=tuple(labels), problem_labels=PROBLEM_LABELS,

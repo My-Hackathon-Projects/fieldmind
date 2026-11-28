@@ -12,11 +12,19 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.config import ROOT
+from pipeline.paths import inside
 
-LOCAL_MODELS = ROOT / "models" / "hf"
+MODELS_DIR = ROOT / "models"
+LOCAL_MODELS = MODELS_DIR / "hf"
 VISION_LANGUAGE_SUFFIX = "ForConditionalGeneration"
 CHAT_TEMPLATE = "chat_template.jinja"
 TOKENIZER_CONFIG = "tokenizer_config.json"
+
+
+def model_folders(model_dir: Path, out_dir: Path,
+                  models_dir: Path = MODELS_DIR) -> tuple[Path, Path]:
+    """Both folders resolved, refused when either leads outside models/."""
+    return inside(model_dir, models_dir), inside(out_dir, models_dir)
 
 
 def base_model_name(adapter_dir: Path) -> str:
@@ -81,7 +89,8 @@ def main() -> None:
     parser.add_argument("model_dir", type=Path)
     parser.add_argument("out_dir", type=Path)
     args = parser.parse_args()
-    print("merged model written to", merge(args.model_dir, args.out_dir))
+    model_dir, out_dir = model_folders(args.model_dir, args.out_dir)
+    print("merged model written to", merge(model_dir, out_dir))
 
 
 if __name__ == "__main__":
