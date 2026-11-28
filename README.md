@@ -29,8 +29,9 @@ flowchart LR
 - **Trained on the crews' own labels.** distil labs fine-tunes Qwen3 students on 19,490 real report
   entries, each read together with the two entries before it. We convert them to GGUF and serve them
   with llama.cpp.
-- **Small enough for a phone.** The activity model is 604 MB at Q8_0 and labels an entry in about
-  130 ms on the laptop CPU. Running it on the phone itself is the next step.
+- **Small enough for a phone.** Each classifier is 610 MB at Q8_0 and labels an entry in about
+  0.1 s on the laptop. With "On this phone" switched on, the problem check runs inside the phone app
+  itself (llama.cpp compiled to WebAssembly), so it keeps working when the laptop is out of reach.
 - **Answers only from the reports.** Retrieval picks the most similar past entries, and the answer
   model must cite them or say the reports do not cover the question.
 - **Nothing leaves the rig.** The phone talks only to the laptop over a local network.
@@ -64,7 +65,7 @@ On the laptop the shipped Q8_0 files agree with distil's own predictions on 90% 
 | Data pipeline, held-out wells, baselines, CI | Done |
 | distil-trained classifiers, GGUF build, laptop evaluation | Done ([M3](../../milestone/3)) |
 | Offline app: speech in, classify, ask, speech out, dashboard | Working on the laptop, phone test next ([M4](../../milestone/4)) |
-| Classifier on the phone | Next ([#36](../../issues/36)) |
+| Classifier on the phone | Works in the browser, offline included; iPhone test next ([#36](../../issues/36)) |
 | Benchmark write-up and demo | Planned ([M5](../../milestone/5)) |
 
 ## Quick start
@@ -109,6 +110,7 @@ well, and training entries that repeat a test comment are removed, so phrasing c
 | **Aikido** | Security scanning of this repository | Build time only |
 | **Tavily** | Builds the drilling glossary | Build time only |
 | llama.cpp | Serves the models (GGUF) | None |
+| wllama | Runs the problem classifier inside the phone browser (WebAssembly) | None |
 | faster-whisper | Speech to text | None |
 | FastAPI | API and static files | Local network only |
 
