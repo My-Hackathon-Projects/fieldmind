@@ -96,10 +96,6 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def missing_inputs(root: Path, paths: Sequence[Path]) -> list[str]:
-    return [str(path) for path in paths if not (root / path).exists()]
-
-
 def skip_missing(missing: Sequence[str]) -> Result:
     """SKIP is only for local inputs that are git-ignored and absent, for example in CI."""
     return Result(Status.SKIP, "local input not present: " + ", ".join(missing), tuple(missing))
