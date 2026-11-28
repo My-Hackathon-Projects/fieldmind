@@ -115,6 +115,42 @@ def test_grouped_citations_are_split_into_one_bracket_each() -> None:
     assert result == "Leaks [1][2][3] and wear [2]."
 
 
+NOT_STOPPED_TEXT = "No entry shows that the problem stopped."
+
+
+def stuck_source(n: int, *later_problem: bool) -> Source:
+    entry = Entry(f"d#{n}", "NO 15/9-F-4", "2008-02-19", 1.0, "Pipe stuck", "other", True,
+                  "stuck equipment")
+    later = tuple(Entry(f"d#{n}{i}", "NO 15/9-F-4", "2008-02-19", 1.0, "Worked pipe", "other",
+                        problem, "stuck equipment" if problem else "")
+                  for i, problem in enumerate(later_problem))
+    return Source(entry, later)
+
+
+@pytest.mark.parametrize(("question", "sources", "raw", "answer"), [
+    ("Why did the pipe get stuck?", [stuck_source(1, True)],
+     "Pipe stuck [1]. No entry shows that the problem stopped [1].", "Pipe stuck [1]."),
+    ("How was the pipe freed?", [stuck_source(1, True, False)],
+     "Pipe stuck [1]. No entry shows that the problem stopped [1].", "Pipe stuck [1]."),
+    ("What fixed it?", [stuck_source(1, True), stuck_source(2, False)],
+     "Pipe stuck [1]. Pipe stuck [2]. No entry shows that the problem stopped.",
+     "Pipe stuck [1]. Pipe stuck [2]."),
+    ("Why did the pipe get stuck?", [stuck_source(1)],
+     "No entry shows that the problem stopped. [1]", NOT_COVERED),
+])
+def test_the_not_stopped_sentence_is_dropped_unless_asked_and_shown(
+        question: str, sources: list[Source], raw: str, answer: str) -> None:
+    assert call(lambda request: reply(raw), "answer", question, sources) == answer
+
+
+@pytest.mark.parametrize("question", ["How was the pipe freed?", "What fixed it?",
+                                      "What was the fault and was it fixed?"])
+def test_the_not_stopped_sentence_stays_when_asked_and_the_problem_went_on(question: str) -> None:
+    raw = f"Pipe stuck [1]. Pipe stuck [2]. {NOT_STOPPED_TEXT[:-1]} [2]."
+    sources = [stuck_source(1, False), stuck_source(2, True, True)]
+    assert call(lambda request: reply(raw), "answer", question, sources) == raw
+
+
 def test_a_label_outside_the_list_raises() -> None:
     with pytest.raises(ModelError, match="activity model server returned 'maybe'"):
         call(lambda request: reply("maybe"), "classify_activity", "RIH", [])
