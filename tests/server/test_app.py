@@ -58,3 +58,10 @@ def test_the_banner_uses_the_lan_address_when_no_host_is_set() -> None:
 def test_an_explicit_host_wins_over_the_lan_address() -> None:
     settings = load_settings({"FM_TOKEN": "t", "FM_HOST_IP": "192.168.8.10"})
     assert pairing_url(settings, lan_address=lambda: "10.0.0.7").startswith("https://192.168.8.10:")
+
+
+def test_app_files_are_checked_with_the_laptop_before_a_cached_copy_is_used() -> None:
+    for path in ("/", "/js/main.js", "/style.css"):
+        resp = client.get(path)
+        assert resp.headers["cache-control"] == "no-cache", path
+        assert resp.headers.get("etag"), path

@@ -6,22 +6,23 @@ import { startStatusLine } from "./status.js";
 import { initTabs } from "./tabs.js";
 
 takeTokenFromUrl();
-document.getElementById("pair-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const address = document.getElementById("pair-address");
-  if (pairWith(address.value)) location.reload();
-  else address.setCustomValidity("Paste the whole address shown on the laptop.");
-  address.reportValidity();
-});
-document.getElementById("pair-address").addEventListener("input", (event) => {
-  event.target.setCustomValidity("");
-});
 startStatusLine();
 initTabs(document.querySelector('[role="tablist"]'), (panelId) => {
   if (panelId === "panel-dashboard") loadDashboard();
 });
 initLog();
 initAsk();
+// Wired last and optional, so a stale page without the form still starts everything above.
+document.getElementById("pair-form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const address = document.getElementById("pair-address");
+  if (pairWith(address.value)) location.reload();
+  else address.setCustomValidity("Paste the whole address shown on the laptop.");
+  address.reportValidity();
+});
+document.getElementById("pair-address")?.addEventListener("input", (event) => {
+  event.target.setCustomValidity("");
+});
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js")

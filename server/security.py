@@ -15,6 +15,9 @@ HEADERS = {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Embedder-Policy": "require-corp",
 }
+# Without it a phone may reuse a stale cached file next to a fresh one, and the app fails to start
+# when the two disagree. Unchanged files still answer with a short 304 through their ETag.
+REVALIDATE = "no-cache"
 
 
 def add_security_headers(app: FastAPI) -> None:
@@ -22,4 +25,5 @@ def add_security_headers(app: FastAPI) -> None:
     async def security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
         response.headers.update(HEADERS)
+        response.headers.setdefault("Cache-Control", REVALIDATE)
         return response
