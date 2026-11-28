@@ -5,7 +5,6 @@ from pipeline.evaluation.significance import (
     bootstrap_intervals,
     interval,
     mcnemar,
-    paired_difference,
     resample_indices,
 )
 
@@ -32,20 +31,6 @@ def test_bootstrap_intervals_score_several_statistics_on_the_same_resamples() ->
     assert set(result) == {"mean", "max"}
     assert result["max"][1] == 9.0
     assert result["mean"] == interval(lambda i: float(values[i].mean()), len(values))
-
-
-def test_paired_difference_resamples_both_methods_on_the_same_rows() -> None:
-    gold = np.array([1, 1, 1, 1, 0, 0, 0, 0])
-    better = gold.copy()
-    worse = np.array([1, 0, 1, 0, 0, 1, 0, 1])
-
-    def accuracy(pred: np.ndarray, rows: np.ndarray) -> float:
-        return float((pred[rows] == gold[rows]).mean())
-
-    diff, (low, high) = paired_difference(lambda i: accuracy(better, i),
-                                          lambda i: accuracy(worse, i), len(gold))
-    assert diff == pytest.approx(0.5)
-    assert 0 < low <= 0.5 <= high <= 1
 
 
 def test_mcnemar_is_the_exact_two_sided_binomial_test_on_discordant_rows() -> None:

@@ -53,12 +53,6 @@ def interval(statistic: Statistic, size: int) -> Interval:
     return bootstrap_intervals(lambda rows: {"value": statistic(rows)}, size)["value"]
 
 
-def paired_difference(a: Statistic, b: Statistic, size: int) -> tuple[float, Interval]:
-    """a minus b on all rows, and its interval with both scored on the same resampled rows."""
-    every_row = np.arange(size)
-    return a(every_row) - b(every_row), interval(lambda rows: a(rows) - b(rows), size)
-
-
 def mcnemar(a_correct: Sequence[bool], b_correct: Sequence[bool]) -> McNemar:
     """Exact McNemar test: a two-sided binomial test of the discordant rows against 0.5."""
     if len(a_correct) != len(b_correct):

@@ -10,6 +10,7 @@ testpaths = ["tests"]
 markers = [
     "models: needs downloaded model files (skipped in CI)",
     "e2e: needs the model servers running (skipped in CI)",
+    "data: reads the prepared data in data/ (skipped when data/activities.parquet is absent)",
 ]
 
 [tool.mypy]

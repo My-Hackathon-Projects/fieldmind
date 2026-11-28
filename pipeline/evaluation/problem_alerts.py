@@ -223,8 +223,9 @@ def table(predictions: Path) -> None:
           f"most {MAX_FALSE_ALARMS_PER_DAY} false-alarm events per report-day)")
 
 
-def _with_intervals(name: str, gold: Sequence[bool], flagged: Sequence[bool],
+def detector_scores(name: str, gold: Sequence[bool], flagged: Sequence[bool],
                     reports: Sequence[str]) -> dict[str, object]:
+    """Entry and event scores with their bootstrap intervals."""
     scores = alert_scores(gold, flagged, reports)
     return {"detector": name, **asdict(scores),
             "intervals": {**entry_intervals(gold, flagged),
@@ -247,7 +248,7 @@ def score_held_out(predictions: Path, out: Path) -> None:
     result = {
         "label_agrees_with_probability": int(
             ((frame["label"] == PROBLEM) == (frame["p_problem"] >= SHIPPED_THRESHOLD)).sum()),
-        "all_3038": [_with_intervals(name, gold, list(flags), reports)
+        "all_3038": [detector_scores(name, gold, list(flags), reports)
                      for name, flags in detectors.items()],
         "rows_400": [{"detector": name, **asdict(alert_scores(
             list(frame["gold"][sample]), list(flags[sample]), list(frame["doc"][sample]))),

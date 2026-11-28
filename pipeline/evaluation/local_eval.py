@@ -14,6 +14,7 @@ import json
 import os
 import statistics
 import time
+from collections.abc import Sequence
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
@@ -53,8 +54,8 @@ async def classify(client: httpx.AsyncClient, url: str, body: dict[str, Any]) ->
 
 async def run(examples: list[Row], url: str, system: str, labels: list[str], api_key: str,
               transport: httpx.AsyncBaseTransport | None = None,
-              temperature: float = 0.0) -> list[Prediction]:
-    limit = asyncio.Semaphore(CONCURRENCY)
+              temperature: float = 0.0, concurrency: int = CONCURRENCY) -> list[Prediction]:
+    limit = asyncio.Semaphore(concurrency)
     headers = {"Authorization": f"Bearer {api_key}"}
     async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S, headers=headers,
                                  transport=transport) as client:
@@ -72,13 +73,20 @@ def parity(local: list[str], platform: list[str]) -> float:
     return round(sum(a == b for a, b in zip(local, platform, strict=True)) / len(local), 4)
 
 
+def latency_ms(latencies: Sequence[float]) -> dict[str, float]:
+    """Median and nearest-rank 95th percentile of per-request times."""
+    ordered = sorted(latencies)
+    return {"median": float(statistics.median(ordered)),
+            "p95": ordered[max(0, int(P95 * len(ordered)) - 1)]}
+
+
 def summary(examples: list[Row], predictions: list[Prediction], positive: str | None,
             platform: list[str] | None) -> dict[str, Any]:
     labels = [p.label for p in predictions]
-    latencies = sorted(p.latency_ms for p in predictions)
+    latency = latency_ms([p.latency_ms for p in predictions])
     result: dict[str, Any] = scores([e.answer for e in examples], labels, positive=positive)
-    result["median_ms"] = round(statistics.median(latencies), 1)
-    result["p95_ms"] = round(latencies[max(0, int(P95 * len(latencies)) - 1)], 1)
+    result["median_ms"] = round(latency["median"], 1)
+    result["p95_ms"] = round(latency["p95"], 1)
     if platform is not None:
         result["parity"] = parity(labels, platform)
     return result

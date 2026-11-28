@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from pipeline.data.distil_export import Row
-from pipeline.evaluation.local_eval import Prediction, parity, run, summary
+from pipeline.evaluation.local_eval import Prediction, latency_ms, parity, run, summary
 
 
 def test_run_sends_the_key_and_reads_labels() -> None:
@@ -37,3 +37,8 @@ def test_parity_and_summary() -> None:
     preds = [Prediction("ok", 10.0), Prediction("problem", 30.0)]
     result = summary(examples, preds, "problem", ["ok", "ok"])
     assert result["accuracy"] == 1.0 and result["parity"] == 0.5 and result["median_ms"] == 20.0
+
+
+def test_latency_is_the_median_and_the_nearest_rank_95th_percentile() -> None:
+    result = latency_ms([float(ms) for ms in range(100, 0, -10)])
+    assert result == {"median": 55.0, "p95": 90.0}
