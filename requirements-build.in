@@ -1,0 +1,8 @@
+-c requirements.txt
+accelerate
+datasets
+huggingface_hub
+peft
+tavily-python
+torch
+transformers

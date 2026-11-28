@@ -1,7 +1,8 @@
 import pathlib
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
 
 WEB_DIR = pathlib.Path(__file__).resolve().parent.parent / "web"
 
@@ -9,7 +10,7 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.middleware("http")
-async def security_headers(request: Request, call_next):
+async def security_headers(request: Request, call_next: RequestResponseEndpoint) -> Response:
     resp = await call_next(request)
     # media-src blob: lets the page play back its own recording.
     resp.headers["Content-Security-Policy"] = (
@@ -22,7 +23,7 @@ async def security_headers(request: Request, call_next):
 
 
 @app.get("/api/health")
-async def health():
+async def health() -> dict[str, bool]:
     return {"ok": True}
 
 

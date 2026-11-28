@@ -7,3 +7,17 @@ select = ["E", "F", "W", "I", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "models: needs downloaded model files (skipped in CI)",
+    "e2e: needs the model servers running (skipped in CI)",
+]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["server", "tests"]
+explicit_package_bases = true
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["chdb.*", "ptts.*", "faster_whisper.*", "qrcode.*"]
+ignore_missing_imports = true

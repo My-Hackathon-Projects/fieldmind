@@ -1,0 +1,12 @@
+chdb
+fastapi
+faster-whisper
+httpx
+pandas
+ptts
+pyarrow
+python-dotenv
+python-multipart
+qrcode
+scikit-learn
+uvicorn[standard]
