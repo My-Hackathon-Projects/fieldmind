@@ -317,7 +317,9 @@ power") were removed from that list on 29 November 2026 because each occurred on
 comment; this flags one more test-well entry and changes no event count.
 
 **How the threshold was chosen.** On four training well slots (F-5, F-7, F-9 and F-14): the highest
-event recall of the model alone with at most 0.5 false-alarm events per report-day. Repeating the
+event recall of the model alone with at most 0.5 false-alarm events per report-day, a tie going to
+the higher threshold. Event recall ties from 0.25 down, so the tie-break, not the budget, chose
+0.25 (see Calibration). Repeating the
 choice on our own probabilities gives 0.25 again [calibration.threshold_reproduced]. These
 wells are training wells, so the choice is in-sample for the model (see Calibration).
 
@@ -464,11 +466,13 @@ occur only in test-well text: that check has no exceptions.
 On the four validation wells the probability looks almost perfectly
 calibrated (expected calibration error 0.008), but these are training wells: the model has seen
 those entries, so this is in-sample. On the test wells the error is 0.087: confident alerts are
-right 71% of the time, not 95%, and 211 crew problems sit below 0.05. On the validation wells the
-threshold table is flat (event recall 181 of 181 at every threshold from 0.25 down), so the rule
-picked 0.25 at the edge of its false-alarm budget with in-sample numbers: 15 false-alarm events
-over 334 report-days there, against 74 over 244 on the test wells for the model at 0.25. A
-threshold chosen on wells the model never trained on needs one more training
+right 71% of the time, not 95%, and 211 crew problems sit below 0.05. On the validation wells
+event recall ties at 181 of 181 at every threshold from 0.25 down, and the rule sends a tie to the
+higher threshold, so it picked 0.25 by that tie-break, not by the false-alarm budget: 0.25 uses
+0.045 false-alarm events per report-day (15 over 334) of the 0.5 allowed, and the budget would
+first bind at 0.02 (0.569) [calibration.threshold_table]. The same threshold gives the model 74
+false-alarm events over 244 report-days on the test wells (0.30 per report-day). A threshold
+chosen on wells the model never trained on needs one more training
 ([changes-required.md](changes-required.md) item 4).
 
 **False alarms.** The shipped detector raises 0.49 false-alarm events per
