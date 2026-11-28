@@ -23,6 +23,7 @@ from server.voice.base import (
     check_suffix,
     wav_bytes,
 )
+from server.voice.spoken import spoken
 
 API_URL = "https://api.gradium.ai/api"
 STT_PATH = "/speech/asr"
@@ -68,7 +69,7 @@ class GradiumClient:
 
     def speak(self, text: str) -> bytes:
         request = self._client.build_request("POST", TTS_PATH, json={
-            "text": text, "voice_id": self._voice_id, "output_format": OUTPUT_FORMAT,
+            "text": spoken(text), "voice_id": self._voice_id, "output_format": OUTPUT_FORMAT,
             "only_audio": True})
         audio = self._send("text to speech", request).content
         if not audio.startswith(WAV_MAGIC):

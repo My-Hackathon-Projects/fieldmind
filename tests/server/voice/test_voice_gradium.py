@@ -63,6 +63,17 @@ def test_speech_requests_wav_for_the_configured_voice() -> None:
         "only_audio": True}
 
 
+def test_shorthand_is_sent_as_spoken_words() -> None:
+    seen: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, content=WAV, headers={"content-type": "audio/wav"})
+
+    client(handler).speak("POOH at 1.50 sg")
+    assert seen[0]["text"] == "pull out of hole at 1 point five zero specific gravity"
+
+
 def test_a_rejected_key_is_reported_without_the_key() -> None:
     with pytest.raises(VoiceError, match="rejected the API key") as raised:
         client(lambda request: httpx.Response(401, text=f"bad key {KEY}")).speak("hi")

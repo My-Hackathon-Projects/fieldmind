@@ -17,6 +17,7 @@ from server.prompts import GLOSSARY_FILE, read_glossary
 from server.settings import ROOT
 from server.timing import elapsed_ms
 from server.voice.base import LANGUAGE, Transcript, VoiceError, check_suffix, wav_bytes
+from server.voice.spoken import spoken
 
 log = logging.getLogger(__name__)
 
@@ -95,7 +96,7 @@ class PhononTTS:
             if self._speaker is None:
                 self._speaker = self._load()
             speaker = self._speaker
-        return speaker(text)
+        return speaker(spoken(text))
 
     def _load(self) -> Callable[[str], bytes]:
         try:

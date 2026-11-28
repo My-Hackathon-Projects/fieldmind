@@ -151,6 +151,24 @@ def test_a_phonon_synthesis_failure_is_a_voice_error(monkeypatch: pytest.MonkeyP
         tts.speak("hello")
 
 
+def test_phonon_speaks_shorthand_as_words(monkeypatch: pytest.MonkeyPatch) -> None:
+    said: list[str] = []
+
+    class RecordingSynth:
+        sample_rate = 24000
+
+        def __init__(self, **_options: object) -> None:
+            pass
+
+        def synth(self, text: str) -> list[float]:
+            said.append(text)
+            return [0.0]
+
+    monkeypatch.setattr(ptts, "TTS", RecordingSynth)
+    PhononTTS("Everly", VOICE_CATALOG, TIMEOUT_S).speak('Circ B/U, M/U 8 1/2" BHA')
+    assert said == ["circulate bottoms up, make up eight and a half inch bottom hole assembly"]
+
+
 @pytest.mark.models
 @pytest.mark.skipif(os.environ.get("HF_HUB_OFFLINE") != "1" or not VOICE_CATALOG.exists(),
                     reason="needs the voice models and HF_HUB_OFFLINE=1 (source tools/offline.sh)")
