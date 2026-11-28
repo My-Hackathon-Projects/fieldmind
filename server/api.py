@@ -9,11 +9,12 @@ from datetime import date
 from typing import Annotated, Any, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from pipeline.data.labels import PROBLEM
 from server.auth import require_token
-from server.prompts import Source
+from server.prompts import ACTIVITY, Source, load_prompts
 from server.schemas import (
     AskRequest,
     AskResponse,
@@ -21,6 +22,8 @@ from server.schemas import (
     ClassifyResponse,
     EntryOut,
     HealthResponse,
+    OnDeviceModel,
+    OnDeviceResponse,
     SourceOut,
     SpeakRequest,
     StatsResponse,
@@ -48,6 +51,9 @@ FIELD_ROW = 1
 FIELD_HOURS = 0.0
 # The crew's problem type comes from the report system, which a spoken field entry never passes.
 FIELD_PROBLEM_TYPE = ""
+MODELS_PATH = "/models"
+GGUF_SUFFIX = ".gguf"
+GGUF_MEDIA_TYPE = "application/octet-stream"
 
 
 class EntryStore(Protocol):
@@ -109,6 +115,32 @@ def _record(services: Services, entry: Entry) -> None:
     services.retriever.add(entry)
 
 
+def _model_file(task: str) -> str:
+    return f"{task}{GGUF_SUFFIX}"
+
+
+def model_url(task: str) -> str:
+    return f"{MODELS_PATH}/{_model_file(task)}"
+
+
+def model_files(settings: Settings) -> APIRouter:
+    """Exactly the two classifier files, for the phone to run them; nothing else in models/."""
+    files = {_model_file(ACTIVITY): settings.activity_model,
+             _model_file(PROBLEM): settings.problem_model}
+    # Public on the LAN like the app shell: wllama sizes the download with a HEAD request that
+    # carries no headers, so it cannot send the pairing token.
+    router = APIRouter(prefix=MODELS_PATH)
+
+    @router.api_route("/{name}", methods=["GET", "HEAD"])
+    def model_file(name: str) -> FileResponse:
+        path = files.get(name)
+        if path is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, f"{MODELS_PATH}/{name} is not served")
+        return FileResponse(path, media_type=GGUF_MEDIA_TYPE)
+
+    return router
+
+
 @public.get("/health")
 async def health(services: ServicesDep) -> HealthResponse:
     servers = await services.llm.health()
@@ -126,6 +158,15 @@ def protected(token: str) -> APIRouter:
     @router.get("/stats")
     def stats(services: ServicesDep) -> StatsResponse:
         return StatsResponse(rows=[StatsRow(**row) for row in services.store.stats()])
+
+    @router.get("/ondevice")
+    def ondevice(services: ServicesDep) -> OnDeviceResponse:
+        prompts = load_prompts(services.settings.data_dir)
+        return OnDeviceResponse(
+            problem=OnDeviceModel(url=model_url(PROBLEM), system=prompts.problem_system,
+                                  labels=list(prompts.problem_labels)),
+            activity=OnDeviceModel(url=model_url(ACTIVITY), system=prompts.activity_system,
+                                   labels=list(prompts.activity_labels)))
 
     @router.post("/classify")
     async def classify(body: ClassifyRequest, services: ServicesDep) -> ClassifyResponse:

@@ -90,3 +90,14 @@ class HealthResponse(BaseModel):
     ok: bool
     servers: dict[str, bool]
     voice: str
+
+
+class OnDeviceModel(BaseModel):
+    url: str
+    system: str
+    labels: list[str]
+
+
+class OnDeviceResponse(BaseModel):
+    problem: OnDeviceModel
+    activity: OnDeviceModel

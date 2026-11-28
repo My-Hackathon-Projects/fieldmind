@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from server.api import EntrySearch, EntryStore, Models, Services, protected, public
+from server.api import EntrySearch, EntryStore, Models, Services, model_files, protected, public
 from server.llm import LlmClient, ModelError, ModelUnavailable
 from server.pairing import pairing_banner
 from server.prompts import load_prompts
@@ -53,6 +53,7 @@ def build_app(settings: Settings, lifespan: Lifespan | None = None) -> FastAPI:
     _add_error_handlers(app)
     app.include_router(public)
     app.include_router(protected(settings.token))
+    app.include_router(model_files(settings))
     app.mount("/", StaticFiles(directory=str(settings.web_dir), html=True), name="web")
     return app
 

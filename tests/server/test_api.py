@@ -1,6 +1,8 @@
 import asyncio
+import json
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -8,8 +10,8 @@ from fastapi.testclient import TestClient
 
 from server.app import create_app
 from server.llm import ModelError, ModelUnavailable
-from server.prompts import Source
-from server.settings import load_settings
+from server.prompts import Source, load_prompts
+from server.settings import Settings, load_settings
 from server.store import Entry
 from server.voice.base import Transcript, VoiceError
 
@@ -123,18 +125,27 @@ class FakeVoice:
 
 
 class Api:
-    def __init__(self, llm: FakeLlm | None = None, voice: FakeVoice | None = None) -> None:
+    def __init__(self, llm: FakeLlm | None = None, voice: FakeVoice | None = None,
+                 settings: Settings = SETTINGS) -> None:
         self.store = FakeStore()
         self.retriever = FakeRetriever()
         self.llm = llm or FakeLlm()
         self.voice = voice or FakeVoice()
-        self.client = TestClient(create_app(SETTINGS, self.store, self.retriever, self.llm,
+        self.client = TestClient(create_app(settings, self.store, self.retriever, self.llm,
                                             self.voice, self.voice))
 
 
 @pytest.fixture
 def api() -> Api:
     return Api()
+
+
+def asgi_scope(method: str, path: str, headers: list[tuple[bytes, bytes]]) -> dict[str, Any]:
+    """A request scope sent straight to the app, so the path reaches it exactly as written."""
+    return {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+            "method": method, "scheme": "http", "path": path, "raw_path": path.encode(),
+            "root_path": "", "query_string": b"", "server": ("testserver", 80),
+            "client": ("testclient", 50000), "headers": headers}
 
 
 def upload(name: str = "speech.wav", content_type: str = "audio/wav",
@@ -352,12 +363,9 @@ def test_stt_stops_reading_a_chunked_body_past_the_size_limit() -> None:
         if message["type"] == "http.response.start":
             statuses.append(message["status"])
 
-    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-             "method": "POST", "scheme": "http", "path": "/api/stt", "raw_path": b"/api/stt",
-             "root_path": "", "query_string": b"", "server": ("testserver", 80),
-             "client": ("testclient", 50000), "headers": [
-                 (b"authorization", f"Bearer {TOKEN}".encode()),
-                 (b"content-type", f"multipart/form-data; boundary={boundary}".encode())]}
+    scope = asgi_scope("POST", "/api/stt", [
+        (b"authorization", f"Bearer {TOKEN}".encode()),
+        (b"content-type", f"multipart/form-data; boundary={boundary}".encode())])
 
     async def upload_forever() -> None:
         await api.client.app(scope, receive, send)
@@ -427,3 +435,89 @@ def test_ask_numbers_the_sources_oldest_first(api: Api, monkeypatch: pytest.Monk
     assert [source["id"] for source in body["sources"]] == expected
     by_id = {entry.id: entry for entry in dated}
     assert [source.entry for source in api.llm.sources] == [by_id[i] for i in expected]
+
+
+GGUF = {"activity": b"GGUF activity weights", "problem": b"GGUF problem weights"}
+
+
+@pytest.fixture
+def model_api(tmp_path: Path) -> Api:
+    paths = {task: tmp_path / f"fm-{task}-q8_0.gguf" for task in GGUF}
+    for task, path in paths.items():
+        path.write_bytes(GGUF[task])
+    (tmp_path / "other.gguf").write_bytes(b"not for the phone")
+    labels = {"labels": ["drilling_drill", "drilling_trip", "other"]}
+    (tmp_path / "labels.json").write_text(json.dumps(labels))
+    return Api(settings=replace(SETTINGS, activity_model=paths["activity"],
+                                problem_model=paths["problem"], data_dir=tmp_path))
+
+
+@pytest.mark.parametrize("task", GGUF)
+def test_the_classifier_files_are_served_without_a_token(model_api: Api, task: str) -> None:
+    resp = model_api.client.get(f"/models/{task}.gguf")
+    head = model_api.client.head(f"/models/{task}.gguf")
+
+    assert resp.status_code == 200
+    assert resp.content == GGUF[task]
+    assert resp.headers["accept-ranges"] == "bytes"
+    assert head.status_code == 200
+    assert head.headers["content-length"] == str(len(GGUF[task]))
+
+
+def test_a_range_request_gets_only_those_bytes(model_api: Api) -> None:
+    resp = model_api.client.get("/models/problem.gguf", headers={"Range": "bytes=5-11"})
+
+    assert resp.status_code == 206
+    assert resp.content == GGUF["problem"][5:12]
+    assert resp.headers["content-range"] == f"bytes 5-11/{len(GGUF['problem'])}"
+
+
+@pytest.mark.parametrize("path", [
+    "/models/", "/models", "/models/other.gguf", "/models/fm-problem-q8_0.gguf",
+    "/models/labels.json", "/models/../models/other.gguf", "/models/%2e%2e/README.md",
+    "/models/..%2fother.gguf", "/models/activity.gguf/x", "/models/ACTIVITY.gguf"])
+def test_no_other_file_is_reachable_under_models(model_api: Api, path: str) -> None:
+    assert model_api.client.get(path).status_code == 404, path
+
+
+@pytest.mark.parametrize("path", ["/models/../models/other.gguf", "/models/../README.md",
+                                  "/models/./../server/settings.py"])
+def test_a_raw_dot_dot_path_under_models_is_not_found(model_api: Api, path: str) -> None:
+    statuses: list[int] = []
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: MutableMapping[str, Any]) -> None:
+        if message["type"] == "http.response.start":
+            statuses.append(message["status"])
+
+    async def fetch() -> None:
+        await model_api.client.app(asgi_scope("GET", path, []), receive, send)
+
+    asyncio.run(fetch())
+
+    assert statuses == [404]
+
+
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong-token"}])
+def test_ondevice_needs_the_pairing_token(model_api: Api, headers: dict[str, str]) -> None:
+    resp = model_api.client.get("/api/ondevice", headers=headers)
+
+    assert resp.status_code == 401
+    assert resp.headers["www-authenticate"] == "Bearer"
+
+
+def test_ondevice_names_the_model_files_with_the_prompts_and_labels_the_laptop_uses(
+        model_api: Api, tmp_path: Path) -> None:
+    prompts = load_prompts(tmp_path)
+
+    body = model_api.client.get("/api/ondevice", headers=AUTH).json()
+
+    assert body == {
+        "problem": {"url": "/models/problem.gguf", "system": prompts.problem_system,
+                    "labels": ["problem", "ok"]},
+        "activity": {"url": "/models/activity.gguf", "system": prompts.activity_system,
+                     "labels": ["drilling_drill", "drilling_trip", "other"]}}
+    for model in body.values():
+        assert model_api.client.get(model["url"]).status_code == 200
