@@ -13,7 +13,8 @@ function stopTracks(stream) {
 const MAX_RECORDING_MS = 60000;
 
 // Tap once to record and tap again to stop: easier than holding, for example with gloves on.
-export function tapToSpeak(button, { onRecording, onBlob, onError }) {
+// canStart() is asked before each recording; false leaves the button idle.
+export function tapToSpeak(button, { onRecording, onBlob, onError, canStart = () => true }) {
   const idleLabel = button.textContent;
   let recorder = null;
   let starting = false;
@@ -78,6 +79,6 @@ export function tapToSpeak(button, { onRecording, onBlob, onError }) {
   button.addEventListener("click", () => {
     if (starting) return;
     if (recorder) stop();
-    else start();
+    else if (canStart()) start();
   });
 }

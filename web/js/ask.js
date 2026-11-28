@@ -1,6 +1,8 @@
-import { UNREACHABLE, postJson, request } from "./api.js";
+import { LAPTOP_EVENT, UNREACHABLE, isLaptopReachable, postJson, request } from "./api.js";
 import { bindDictation } from "./dictation.js";
-import { entryItem, formatMs, showError, showStatus } from "./ui.js";
+import {
+  ASK_AWAY, SPEECH_AWAY, entryItem, formatMs, showError, showStatus,
+} from "./ui.js";
 
 const CITATION = /\[(\d+)\]/g;
 const MAX_TTS_CHARS = 1200;
@@ -108,8 +110,13 @@ export function initAsk() {
   const send = byId("ask-send");
   const message = byId("ask-message");
   const audio = byId("ask-audio");
+  const away = byId("ask-away");
 
   bindDictation(byId("ask-speak"), textbox, message);
+  away.hidden = isLaptopReachable();
+  window.addEventListener(LAPTOP_EVENT, (event) => {
+    away.hidden = event.detail.reachable;
+  });
 
   send.addEventListener("click", async () => {
     const question = textbox.value.trim();
@@ -130,10 +137,12 @@ export function initAsk() {
       await speak(audio, result.answer);
       showStatus(message, answered);
     } catch (err) {
-      const prefix = answered ? `${answered} The spoken answer failed: ` : "";
-      const reason = err.status === UNREACHABLE
-        ? "Answers need the laptop. Connect to its Wi-Fi and ask again." : err.message;
-      showError(message, new Error(prefix + reason));
+      if (err.status === UNREACHABLE) {
+        showStatus(message, answered ? `${answered} ${SPEECH_AWAY}` : ASK_AWAY);
+      } else {
+        const prefix = answered ? `${answered} The spoken answer failed: ` : "";
+        showError(message, new Error(prefix + err.message));
+      }
     } finally {
       send.disabled = false;
     }

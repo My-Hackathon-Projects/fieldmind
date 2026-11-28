@@ -1,4 +1,4 @@
-import { SERVER_DOWN_EVENT, UNPAIRED_EVENT, getJson, isPaired } from "./api.js";
+import { LAPTOP_EVENT, SERVER_DOWN_EVENT, UNPAIRED_EVENT, getJson, isPaired } from "./api.js";
 
 const HEALTH_POLL_MS = 30000;
 const byId = (id) => document.getElementById(id);
@@ -9,7 +9,7 @@ function setBadge(badge, text, tone, detail = "") {
   badge.title = detail;
 }
 
-async function checkHealth() {
+export async function checkHealth() {
   const badge = byId("health-badge");
   try {
     const health = await getJson("/api/health");
@@ -36,6 +36,7 @@ export function startStatusLine() {
     checkHealth();
   });
   window.addEventListener(SERVER_DOWN_EVENT, checkHealth);
+  window.addEventListener(LAPTOP_EVENT, checkHealth);
   // A copied or old token is rejected by the laptop; show the way to pair again.
   window.addEventListener(UNPAIRED_EVENT, () => {
     byId("pairing").hidden = false;
