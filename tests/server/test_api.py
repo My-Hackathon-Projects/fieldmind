@@ -13,7 +13,7 @@ from server.llm import ModelError, ModelUnavailable
 from server.prompts import Source, load_prompts
 from server.settings import Settings, load_settings
 from server.store import Entry
-from server.voice.base import Transcript, VoiceError
+from server.voice.base import Transcript, UnusableRecording, VoiceError
 
 TOKEN = "test-pairing-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -420,6 +420,15 @@ def test_a_voice_failure_is_a_503_with_its_message(path: str, body: dict[str, An
 
     assert resp.status_code == 503
     assert resp.json() == {"detail": "Phonon is not installed"}
+
+
+def test_a_recording_without_speech_asks_the_user_to_record_again() -> None:
+    api = Api(voice=FakeVoice(UnusableRecording("no speech was heard in the recording")))
+
+    resp = api.client.post("/api/stt", headers=AUTH, files=upload())
+
+    assert resp.status_code == 422
+    assert resp.json() == {"detail": "no speech was heard in the recording"}
 
 
 def test_ask_numbers_the_sources_oldest_first(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:

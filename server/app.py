@@ -22,7 +22,7 @@ from server.retrieval import Retriever
 from server.security import add_security_headers
 from server.settings import Settings, settings
 from server.store import Store
-from server.voice.base import SpeechToText, TextToSpeech, VoiceError
+from server.voice.base import SpeechToText, TextToSpeech, UnusableRecording, VoiceError
 from server.voice.select import voice_backends
 
 log = logging.getLogger(__name__)
@@ -50,6 +50,13 @@ def _add_error_handlers(app: FastAPI) -> None:
     async def model_error(request: Request, err: ModelError) -> JSONResponse:
         log.warning("%s", err, extra={"server": err.server, "path": request.url.path})
         return JSONResponse({"detail": str(err)}, status_code=status.HTTP_502_BAD_GATEWAY)
+
+    # The more specific handler wins: no speech is for the user to redo, not an outage.
+    @app.exception_handler(UnusableRecording)
+    async def unusable_recording(request: Request, err: UnusableRecording) -> JSONResponse:
+        log.info("%s", err, extra={"path": request.url.path})
+        return JSONResponse({"detail": str(err)},
+                            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     @app.exception_handler(VoiceError)
     async def voice_error(request: Request, err: VoiceError) -> JSONResponse:
