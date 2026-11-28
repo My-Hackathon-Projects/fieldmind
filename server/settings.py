@@ -14,8 +14,9 @@ Variables (all optional):
                     window (default 30 per 10 s); raise them for load tests such as a latency run
   FM_BODY_READ_S    seconds a client has to send a whole /api/* request body (default 15, enough
                     for the 5 MiB recording limit on a slow Wi-Fi); past it the request gets 408
-  FM_MAX_FIELD_ENTRIES  entries /api/classify may log for a wellbore (default 10000, about half a
-                    year at 50 a day); past it the request gets 507
+  FM_MAX_FIELD_ENTRIES  entries /api/classify may log in the store, all wellbores counted
+                    together (default 10000, about half a year at 50 a day); past it the request
+                    gets 507
 Field entries live in the chDB store next to the reports; `make db` rebuilds the store without
 them.
 Set a fixed FM_TOKEN for a demo: without it every restart makes a new token and the phone has to
