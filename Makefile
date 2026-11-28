@@ -9,9 +9,10 @@ CONVERT_PY ?= tools/.venv-convert/bin/python
 LLAMA_SRC ?= tools/llama.cpp-src
 RETRY_WAIT_S ?= 10
 DOWNLOAD_ATTEMPTS ?= 3
+OFFLINE_ENV = HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HOME=$(CURDIR)/.cache/huggingface
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db baselines glossary gguf run lint typecheck test scan
+.PHONY: install install-build lock raw-data data db baselines glossary gguf run serve serve-eval lint typecheck test scan
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -54,6 +55,12 @@ gguf:
 run:
 	$(PY) -m uvicorn server.app:app --host $(HOST) --port $(PORT) \
 		--ssl-keyfile $(CERTS)/key.pem --ssl-certfile $(CERTS)/cert.pem --workers 1
+
+serve:
+	$(OFFLINE_ENV) $(PY) -m server.serve --host $(HOST)
+
+serve-eval:
+	$(OFFLINE_ENV) $(PY) -m server.serve --host $(HOST) --eval
 
 lint:
 	$(PY) -m ruff check .
