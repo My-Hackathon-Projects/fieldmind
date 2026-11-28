@@ -3,6 +3,7 @@ CERTS ?= certs
 PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 PYTEST_ARGS ?=
 DATASET = bengsoon/volve_daily_drilling_report
+DATASET_REVISION = f0cbe11bfebb23f007b57a52cb903d9075db777c
 DISTIL ?= $(if $(wildcard tools/bin/distil),tools/bin/distil,distil)
 CONVERT_PY ?= tools/.venv-convert/bin/python
 LLAMA_SRC ?= tools/llama.cpp-src
@@ -29,7 +30,8 @@ lock:
 	$(COMPILE) -o requirements-build.txt requirements-build.in
 
 raw-data:
-	$(PY) -m huggingface_hub.cli.hf download $(DATASET) --repo-type dataset --local-dir data/raw/volve_ddr
+	$(PY) -m huggingface_hub.cli.hf download $(DATASET) --repo-type dataset \
+		--revision $(DATASET_REVISION) --local-dir data/raw/volve_ddr
 
 data:
 	$(PY) -m pipeline.data.prepare
