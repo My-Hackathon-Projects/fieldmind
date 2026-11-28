@@ -1,7 +1,7 @@
 # FieldMind: architecture and build guide
 
-**Big Berlin Hack, 28–29 Nov 2026 · Track: Going Offline (distil labs) · Submission: Sun 29 Nov, 14:00 CET**
-**Companion to:** `idea.md` (the why). This file is the how. It is meant to be the only document you need open while building.
+**Big Berlin Hack, 28 to 29 Nov 2026 · Track: Going Offline (distil labs) · Submission: Sun 29 Nov, 14:00 CET**
+**Companion to:** `idea.md` (the why). This file is the how. It was written as the plan before the build. Where the code now exists, this file points to it. Results are in `training-log.md` and `evaluation.md`.
 Every external fact links to its source in section 18.
 
 **How to read the labels in this document**
@@ -11,8 +11,6 @@ Every external fact links to its source in section 18.
 | ✅ Verified | Checked against the official docs, model card or dataset page |
 | ⚠️ Check | Could not be confirmed from a public page, or the vendor changes it often. The section says how to check it in one minute |
 | 🧪 Test early | Works on paper; try it on your own devices first |
-
-The data script below has **not** been run end to end yet. It was written against the verified column list and prints every distribution it relies on, so you will see at once if a field looks different.
 
 ---
 
@@ -46,7 +44,8 @@ The data script below has **not** been run end to end yet. It was written agains
 | Part | Runs on | Why |
 | --- | --- | --- |
 | The app the user touches (record a question, see the answer, hear it, log an entry) | **Phone**, as a Progressive Web App in Safari or Chrome | Phones are what crews carry. A PWA works on iOS and Android with one codebase, installs to the home screen and needs no app store. |
-| Speech to text, the two distil-trained classifiers, the answer model, text to speech, the database | **Laptop** ("FieldMind Edge"), macOS or Linux | See "why not everything on the phone" below. |
+| The two distil-trained classifiers | **Laptop** first. On the **phone** (iPhone 17) for the final pitch, a P0 goal (GitHub issue #36) | Every student is 2B parameters or smaller, so the classifier fits a phone. |
+| Speech to text, the answer model, text to speech, the database | **Laptop** ("FieldMind Edge"), an Apple M5 Pro with 24 GB RAM | See "why not everything on the phone" below. |
 | The link between them | A **local Wi-Fi network with no internet** (a travel router with no WAN cable, or an Android hotspot with mobile data off) | Proves "offline" visibly: the phone is in airplane mode with Wi-Fi on, the laptop has no route to the internet. |
 | Fallback | The same web app opened **on the laptop itself** at `https://localhost:8443` | Works even if the phone, router or certificates fail. |
 
@@ -55,11 +54,11 @@ This mirrors how rigs really work: an edge server on the rig's own network, with
 ### Why not everything on the phone (verified constraints)
 
 1. **ClickHouse chDB has no iOS or Android build.** It ships for macOS and Linux on x86_64 and ARM64 only. ✅ If ClickHouse is one of our 4 partner technologies, it must run on the laptop.
-2. **The answer model (Gemma 3 4B, 2.49 GB at Q4_K_M) plus Whisper plus two classifiers** is too heavy for a mid-range phone to run together, and too risky to build natively in 2 days.
-3. **distil labs officially supports only vLLM for local serving** (GPU). ✅ We use a documented open-source conversion to run on a CPU laptop (section 8). Doing the same on a phone adds a third unknown.
+2. **The answer model (Gemma 3 4B, 2.49 GB at Q4_K_M) plus Whisper** is too heavy to run next to the classifier on a phone, and too risky to build natively in 2 days.
+3. **distil labs officially supports only vLLM for local serving** (GPU). ✅ We merge the adapter and convert it to GGUF (section 8). That same GGUF file is what llama.cpp needs on iOS.
 4. **A 2-person team has about 30 hours.** A native iOS plus Android app is not realistic. A PWA is.
 
-**Stretch (only if everything else is done by Sunday 10:00):** run the 0.6B classifier directly on the phone. llama.cpp has official iOS (XCFramework) and Android examples, and the GGUF we build in section 8 is the file it needs. Do not plan around this.
+**Phone classifier (P0, GitHub issue #36):** run the classifier directly on the iPhone 17. llama.cpp has an official iOS XCFramework, and the Q8_0 GGUF from section 8 is the file it needs. The demo runs on the laptop first (about 2 minutes), then on the phone for the final pitch. The laptop still runs speech, the answer model and chDB.
 
 ### The two rules this architecture is built to satisfy
 
@@ -75,13 +74,13 @@ This mirrors how rigs really work: an edge server on the rig's own network, with
 ```mermaid
 flowchart LR
     subgraph RIG["Rig / site network, no internet"]
-        P["Phone (PWA)<br/>Safari or Chrome<br/>airplane mode + Wi-Fi"]
+        P["Phone (iPhone 17, PWA)<br/>on-device classifier (P0)<br/>airplane mode + Wi-Fi"]
         R["Wi-Fi router<br/>no WAN cable"]
         subgraph L["Laptop: FieldMind Edge"]
             API["FastAPI server<br/>HTTPS :8443<br/>pairing token"]
             STT["faster-whisper<br/>speech to text"]
             C1["llama-server :8081<br/>activity classifier<br/>(distil-trained Qwen3-0.6B)"]
-            C2["llama-server :8082<br/>problem classifier<br/>(distil-trained Qwen3-0.6B)"]
+            C2["llama-server :8082<br/>problem classifier<br/>(distil-trained Qwen3.5-0.8B)"]
             G["llama-server :8083<br/>Gemma 3 4B answers"]
             TTS["Gradium Phonon<br/>text to speech"]
             DB[("ClickHouse chDB<br/>reports + labels")]
@@ -104,19 +103,20 @@ Everything on the right binds to `127.0.0.1` except the FastAPI server. The phon
 ```mermaid
 flowchart TB
     subgraph BUILD["BUILD TIME (internet allowed)"]
-        HF["Hugging Face:<br/>bengsoon/volve_daily_drilling_report"] --> PREP["scripts/01_prepare.py<br/>explode entries, clean, label,<br/>split by wellbore"]
-        TAV["Tavily search:<br/>drilling glossary"] --> GLOS["data/glossary.json<br/>(hand-checked)"]
+        HF["Hugging Face:<br/>bengsoon/volve_daily_drilling_report"] --> PREP["pipeline/data/prepare.py<br/>clean, label, add earlier entries,<br/>hold out whole wells"]
+        TAV["Tavily search:<br/>drilling glossary"] --> GLOS["server/glossary.json<br/>(hand-checked)"]
         PREP --> SEED["distil/activity/*.jsonl<br/>distil/problem/*.jsonl"]
         GLOS --> JD["job_description.json<br/>label definitions"]
-        SEED --> DL["distil labs cloud:<br/>teacher eval, synthetic data,<br/>fine-tune Qwen3-0.6B"]
+        SEED --> DL["distil labs cloud:<br/>GLM-5.3 teacher, synthetic data,<br/>fine-tune Qwen3 / Qwen3.5 students"]
         JD --> DL
         DL --> TAR["model.tar<br/>LoRA adapter + model_client.py"]
-        TAR --> MERGE["scripts/03_merge_lora.py<br/>PEFT merge"] --> GGUF["llama.cpp convert + quantize<br/>models/*.gguf"]
+        TAR --> MERGE["pipeline/inference/merge_lora.py<br/>PEFT merge"] --> GGUF["make gguf: convert + Q8_0<br/>models/*.gguf"]
         PREP --> PARQ["data/activities.parquet"]
         AIK["Aikido scan of GitHub repo"]
     end
     subgraph RUN["RUN TIME (no internet)"]
-        GGUF --> SRV["llama-server"]
+        GGUF --> SRV["llama-server (laptop)"]
+        GGUF --> PHONE["llama.cpp on iPhone 17 (P0)"]
         PARQ --> CH[("chDB")]
         SRV --> APP["FastAPI + PWA"]
         CH --> APP
@@ -140,7 +140,7 @@ sequenceDiagram
     S-->>A: text
     A-->>W: text (user can correct it)
     W->>A: POST /api/classify {text}
-    A->>C1: chat completion, grammar = label list
+    A->>C1: entry + up to 2 earlier entries, grammar = label list
     A->>C2: chat completion, grammar = problem | ok
     C1-->>A: drilling_trip
     C2-->>A: problem
@@ -167,7 +167,7 @@ sequenceDiagram
     A->>D: rows allowed by filters (wellbore / problem only)
     A->>I: top 8 most similar entries
     A->>G: prompt = question + 8 numbered entries, "cite [n], answer only from these"
-    G-->>A: 2–4 sentence answer with [n] citations
+    G-->>A: 2 to 4 sentence answer with [n] citations
     A-->>W: answer + cited entries (date, wellbore, depth)
     W->>A: POST /api/tts {answer}
     A->>T: synthesise WAV (24 kHz)
@@ -180,13 +180,13 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-    TEST["Held-out test set<br/>(wellbores first drilled in 2016,<br/>never seen in training)"] --> K["Keyword rules"]
+    TEST["Held-out test set<br/>(whole wells: F-11 slot and F-10,<br/>3,038 entries, never seen in training)"] --> K["Keyword rules"]
     TEST --> TF["TF-IDF + logistic regression"]
-    TEST --> B["Base Qwen3-0.6B<br/>same prompt, same grammar"]
-    TEST --> F["FieldMind<br/>distil-trained Qwen3-0.6B"]
-    TEST --> T["Teacher GPT-OSS-120B<br/>(distil teacher evaluation)"]
-    K & TF & B & F & T --> M["scripts/04_eval.py<br/>accuracy, macro-F1, problem F1,<br/>latency on laptop CPU"]
-    M --> CHART["results.md + one bar chart"]
+    TEST --> B["Base students<br/>same prompt, same grammar"]
+    TEST --> F["FieldMind<br/>Qwen3-0.6B (activity)<br/>Qwen3.5-0.8B (problem)"]
+    TEST --> T["Teacher GLM-5.3 and frontier models<br/>GPT-6.1 Terra, Kimi K3.1 Pro,<br/>Claude Sonnet 5.5 (zero-shot)"]
+    K & TF & B & F & T --> M["distil metrics on a locked 400-row sample<br/>+ pipeline/evaluation/local_eval.py<br/>accuracy, macro-F1, problem F1, laptop latency"]
+    M --> CHART["training-log.md + evaluation.md"]
 ```
 
 ---
@@ -198,9 +198,9 @@ flowchart LR
 | Item | Minimum | Recommended | Why |
 | --- | --- | --- | --- |
 | Laptop OS | macOS 12+ or Linux (x86_64 or ARM64) | Apple Silicon Mac | chDB does not support Windows. ✅ On Windows, use WSL2 (Ubuntu) and accept the extra network step. |
-| Laptop RAM | 16 GB | 16–32 GB | Two Q8 classifiers (~0.6 GB each), Gemma 3 4B Q4_K_M (2.49 GB), Whisper small (~0.5 GB), plus Python |
+| Laptop | Apple M5 Pro, 24 GB RAM (our laptop) | n/a | Two Q8_0 classifiers (about 600 MB for the 0.6B), Gemma 3 4B Q4_K_M (2.49 GB), Whisper small (about 0.5 GB), plus Python |
 | Free disk | 15 GB | 25 GB | Models, Python packages, llama.cpp build, HF cache for the merge step |
-| Phones | Any iPhone (iOS 16+) or Android with Chrome | One of each | Test both early |
+| Phones | Any iPhone (iOS 16+) or Android with Chrome for the PWA | iPhone 17, which also runs the classifier (issue #36) | Test both early |
 | Router | Any Wi-Fi router or travel router (e.g. a GL.iNet), **no WAN cable** | Same | A network with no internet that both devices join |
 
 ### 3.2 Network setup (🧪 Test early)
@@ -210,7 +210,7 @@ flowchart LR
 3. Prove there is no internet: on the laptop run `ping -c 2 1.1.1.1` and show it fails. On the phone, turn on airplane mode, then turn Wi-Fi back on and join the router.
 4. Laptop firewall: allow incoming connections only to the Python process (macOS asks the first time; on Linux `sudo ufw allow from 192.168.8.0/24 to any port 8443 proto tcp`).
 
-Alternatives, in order: an Android phone's hotspot with mobile data switched off (Android allows a hotspot without data; iPhone Personal Hotspot needs cellular, so don't rely on it), or the laptop-only fallback at `https://localhost:8443`.
+Alternatives, in order: an Android phone's hotspot with mobile data switched off (Android allows a hotspot without data; iPhone Personal Hotspot needs cellular, so do not rely on it), or the laptop-only fallback at `https://localhost:8443`.
 
 ### 3.3 HTTPS on the phone (needed for the microphone)
 
@@ -240,7 +240,7 @@ mkcert -CAROOT                                     # folder that holds rootCA.pe
 | Hugging Face | Downloading the dataset and models (Qwen3 and the ggml-org GGUFs are not gated) | Free | not needed unless a model is gated |
 | Tavily (app.tavily.com) | Build-time glossary search | Free, 1,000 credits a month | `.env` → `TAVILY_API_KEY` |
 | Aikido (app.aikido.dev, sign in with GitHub) | Security scan | Free Developer plan, no card | Nothing in the repo |
-| GitHub | Public repo | Free | — |
+| GitHub | Public repo | Free | none |
 
 ---
 
@@ -248,74 +248,19 @@ mkcert -CAROOT                                     # folder that holds rootCA.pe
 
 ```text
 fieldmind/
-├── README.md                  # setup, run, results, every API/framework/tool used (rule)
-├── LICENSE                    # MIT for our code
-├── NOTICE                     # Volve / Equinor attribution, model licences
-├── .gitignore                 # data/, models/, certs/, .env, *.gguf, *.tar
-├── .env.example               # names of the env vars, no values
-├── requirements.in            # runtime deps (unpinned list)
-├── requirements.txt           # pinned with hashes (pip-compile)
-├── requirements-build.in      # build-only deps (datasets, torch, peft, tavily)
-├── requirements-build.txt
-├── Makefile                   # make data | baselines | serve | eval | scan
-├── scripts/
-│   ├── 00_glossary_tavily.py  # build time, needs internet
-│   ├── 01_prepare.py          # Volve → cleaned entries, splits, distil files
-│   ├── 02_baselines.py        # keyword + TF-IDF
-│   ├── 03_merge_lora.py       # distil LoRA → merged HF model
-│   ├── 04_eval.py             # all contestants on the same test set
-│   └── 05_load_chdb.py        # parquet → chDB
-├── distil/
-│   ├── activity/              # config.yaml, job_description.json, train.jsonl, test.jsonl
-│   └── problem/
-├── server/
-│   ├── app.py                 # FastAPI routes, auth, static files
-│   ├── settings.py            # env vars, paths, ports
-│   ├── llm.py                 # calls to llama-server
-│   ├── speech.py              # faster-whisper + Phonon
-│   ├── store.py               # chDB + TF-IDF retrieval
-│   └── prompts.py             # system prompts copied from model_client.py
-├── web/
-│   ├── index.html
-│   ├── app.js
-│   ├── style.css
-│   ├── manifest.webmanifest
-│   ├── sw.js                  # caches the app shell
-│   └── icon-512.png
-├── docs/
-│   ├── architecture.md        # this file
-│   └── results.md             # benchmark table + chart
-├── data/                      # git-ignored, created by scripts
-├── models/                    # git-ignored
-└── certs/                     # git-ignored
+├── README.md, LICENSE, NOTICE, .env.example, .gitignore
+├── requirements*.in, requirements*.txt   # pinned with hashes (make lock)
+├── Makefile                   # make data | baselines | glossary | gguf | run | lint | typecheck | test | scan
+├── pipeline/                  # data/ (prep, glossary, distil export), evaluation/ (baselines, local eval), inference/ (merge, llama-server)
+├── distil/activity/, distil/problem/   # config.yaml, job_description.json, train.jsonl, test.jsonl
+├── server/main.py             # FastAPI app: security headers, /api/health, static files
+├── web/                       # the PWA (index.html, mic-test.js so far)
+├── tests/
+├── docs/                      # idea.md, architecture.md, training-log.md, evaluation.md
+└── data/, models/, certs/     # git-ignored, created by the scripts
 ```
 
-`.gitignore` (copy as is):
-
-```gitignore
-.env
-.venv/
-__pycache__/
-data/
-models/
-certs/
-*.gguf
-*.tar
-*.safetensors
-*.pem
-*.wav
-```
-
-`.env.example`:
-
-```bash
-FM_TOKEN=                 # leave empty: the server generates one at start-up
-FM_LLM_KEY=change-me      # shared secret between FastAPI and the local llama-servers
-FM_WHISPER=small.en       # or base.en on a slow laptop
-FM_VOICE=Easton           # a Phonon voice name
-TAVILY_API_KEY=           # build time only
-HF_HUB_OFFLINE=1          # set to 1 at run time so nothing tries to download
-```
+The ignore list is in `.gitignore` and the environment variable names are in `.env.example`. The server modules in section 11 (`settings.py`, `llm.py`, `speech.py`, `store.py`, `app.py`) and the PWA files in section 12 are still the plan and are not built yet.
 
 ---
 
@@ -330,254 +275,42 @@ HF_HUB_OFFLINE=1          # set to 1 at run time so nothing tries to download
 | Report columns | `docName`, `nameWell`, `nameWellbore`, `name`, `dTimStart`, `dTimEnd`, `versionKind`, `createDate`, `wellAlias`, `wellboreAlias`, `wellboreInfo`, `statusInfo`, `fluid`, `porePressure`, `surveyStation`, `activity`, `lithShowInfo` |
 | Activity fields (a list per report) | `comments`, `dTimStart`, `dTimEnd`, `md`, `phase`, `proprietaryCode`, `state`, `stateDetailActivity` |
 | Real example | `"MU BAKER WINDOWMASTER WHIPSTOCK + MILLING ASSEMBLY & ASSOCIATED BHA. CONTINUE TIH WITH DP."` → `proprietaryCode: "drilling -- trip"`, `state: "ok"`, `stateDetailActivity: "success"`, `md: "500"` (well 15/9-19 A, July 1997) |
-| Expected volume | About 23,400 activity entries (the TADI paper counts 23,447 from 1,759 reports) |
+| Volume | 23,447 activity entries from 1,759 reports (matches the TADI paper) |
 | Numbers | Stored as strings. Volve uses sentinel values such as `-999.99` and `-999.25` for "missing", so convert and drop negatives |
-| Licence | The card says CC BY 4.0. The source data is under the **Equinor Open Data Licence** (based on CC BY 4.0, forbids selling the data). Attribute Equinor and the Volve licence partners, don't sell it, and don't commit the data. |
+| Licence | The card says CC BY 4.0. The source data is under the **Equinor Open Data Licence** (based on CC BY 4.0, forbids selling the data). Attribute Equinor and the Volve licence partners, do not sell it, and do not commit the data. |
 
-**Why this dataset:** real reports written by real crews; labels already exist in every entry (activity code and state), so no hand-labelling; open licence; the 2016 campaign gives a natural held-out test set.
+**Why this dataset:** real reports written by real crews; labels already exist in every entry (activity code and state), so no hand-labelling; open licence; the newest wells give a natural held-out test set.
 
 ### 5.2 Install the build environment
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -U pip pip-tools
-cat > requirements-build.in <<'EOF'
-datasets
-pandas
-pyarrow
-scikit-learn
-torch
-transformers
-peft
-tavily-python
-python-dotenv
-EOF
-pip-compile --generate-hashes -o requirements-build.txt requirements-build.in
-pip install --require-hashes -r requirements-build.txt
-```
+`make install-build` installs the pinned build dependencies from `requirements-build.txt`, and `make raw-data` downloads the dataset to `data/raw/`.
 
-### 5.3 `scripts/01_prepare.py`
+### 5.3 Data preparation: `pipeline/data/`
 
-What it does, in order: download → one row per activity entry → clean → labels → split by wellbore → remove leaks → write files for chDB, baselines and distil.
-
-```python
-"""Build every dataset FieldMind needs from the public Volve daily drilling reports.
-
-Run:  python scripts/01_prepare.py
-Out:  data/activities.parquet, data/train.csv, data/test.csv, data/labels.json,
-      distil/activity/{train,test}.jsonl, distil/problem/{train,test}.jsonl
-"""
-import json
-import pathlib
-import re
-
-import pandas as pd
-from datasets import load_dataset
-
-DATA = pathlib.Path("data")
-DISTIL = pathlib.Path("distil")
-TOP_K = 15                 # most common activity codes kept; the rest become "other"
-SEEDS_PER_LABEL = 40       # real examples per label given to distil as seeds
-DISTIL_TEST_ROWS = 400     # locked test rows uploaded to distil
-SEED = 7
-
-
-def slug(code: str) -> str:
-    """'drilling -- trip' -> 'drilling_trip' (single token-friendly label)."""
-    return re.sub(r"[^a-z0-9]+", "_", str(code).lower()).strip("_") or "unknown"
-
-
-def clean_text(t) -> str:
-    return re.sub(r"\s+", " ", str(t or "")).strip()
-
-
-# 1. Download and explode: one row per activity entry -----------------------
-ds = load_dataset("bengsoon/volve_daily_drilling_report", split="all")
-rows = []
-for rep in ds:
-    for a in rep["activity"] or []:
-        rows.append({
-            "doc": rep["docName"],
-            "well": rep["nameWell"],
-            "wellbore": rep["nameWellbore"],
-            "t_start": a.get("dTimStart"),
-            "t_end": a.get("dTimEnd"),
-            "md_m": a.get("md"),
-            "phase": a.get("phase"),
-            "code_raw": a.get("proprietaryCode"),
-            "state": a.get("state"),
-            "state_detail": a.get("stateDetailActivity"),
-            "comment": clean_text(a.get("comments")),
-        })
-df = pd.DataFrame(rows)
-print(f"reports={len(ds)} entries={len(df)}  (expect about 23,000 entries)")
-print(df["code_raw"].value_counts().head(40).to_string())
-print(pd.crosstab(df["state"].fillna("NA"), df["state_detail"].fillna("NA")))
-
-# 2. Clean ------------------------------------------------------------------
-df = df[df["comment"].str.len() >= 8].copy()
-df["md_m"] = pd.to_numeric(df["md_m"], errors="coerce")
-df.loc[df["md_m"] < 0, "md_m"] = None                     # -999.25 style sentinels
-ts = pd.to_datetime(df["t_start"], errors="coerce", utc=True)
-te = pd.to_datetime(df["t_end"], errors="coerce", utc=True)
-df["hours"] = ((te - ts).dt.total_seconds() / 3600).round(2)
-df.loc[(df["hours"] < 0) | (df["hours"] > 24), "hours"] = None
-df["date"] = df["doc"].str.extract(r"(\d{4})_(\d{2})_(\d{2})$").agg("-".join, axis=1)
-df["year"] = pd.to_numeric(df["date"].str[:4], errors="coerce")
-df["code_raw"] = df["code_raw"].fillna("unknown")
-
-# Problem label: the crew marked the step as failed, or the detail is not "success".
-# CHECK the crosstab printed above; adjust if other non-problem detail values exist.
-fail = df["state"].fillna("").str.lower().eq("fail")
-detail_bad = ~df["state_detail"].fillna("success").str.lower().isin(["success", ""])
-df["problem"] = (fail | detail_bad).map({True: "problem", False: "ok"})
-print(df["problem"].value_counts())
-
-# 3. Split by wellbore: wellbores first drilled in 2016 are the test set ----
-first_year = df.groupby("wellbore")["year"].min()
-test_wb = sorted(first_year[first_year >= 2016].index)
-if len(test_wb) < 2:   # safety net: newest ~20% of wellbores
-    n = max(2, round(len(first_year) * 0.2))
-    test_wb = sorted(first_year.sort_values().index[-n:])
-df["split"] = df["wellbore"].isin(test_wb).map({True: "test", False: "train"})
-print("test wellbores:", test_wb)
-
-# 4. Remove leaks: identical comments may not appear in both splits ----------
-key = df["comment"].str.lower()
-test_keys = set(key[df["split"] == "test"])
-df = df[(df["split"] == "test") | ~key.isin(test_keys)]
-df = df.drop_duplicates(subset=["split", "comment"])
-
-# 5. Activity labels: top K codes from TRAIN only, everything else "other" --
-top = df[df["split"] == "train"]["code_raw"].value_counts().head(TOP_K).index
-mapping = {c: slug(c) for c in top}
-df["label"] = df["code_raw"].map(mapping).fillna("other")
-labels = sorted(set(mapping.values())) + ["other"]
-print(df.groupby(["split", "label"]).size().unstack(0).to_string())
-
-# 6. Write files --------------------------------------------------------------
-DATA.mkdir(exist_ok=True)
-df.to_parquet(DATA / "activities.parquet", index=False)
-cols = ["comment", "label", "problem", "wellbore", "date"]
-df[df["split"] == "train"][cols].to_csv(DATA / "train.csv", index=False)
-df[df["split"] == "test"][cols].to_csv(DATA / "test.csv", index=False)
-(DATA / "labels.json").write_text(json.dumps(
-    {"labels": labels, "code_to_label": mapping}, indent=2))
-
-
-def to_jsonl(frame: pd.DataFrame, target: str, path: pathlib.Path) -> None:
-    with path.open("w") as f:
-        for text, ans in zip(frame["comment"], frame[target]):
-            f.write(json.dumps({"messages": [
-                {"role": "user", "content": text},
-                {"role": "assistant", "content": ans}]}) + "\n")
-
-
-def balanced(frame, target, per_label):
-    return (frame.groupby(target, group_keys=False)
-                 .apply(lambda g: g.sample(min(len(g), per_label), random_state=SEED)))
-
-
-train, test = df[df["split"] == "train"], df[df["split"] == "test"]
-for task, target, per in [("activity", "label", SEEDS_PER_LABEL), ("problem", "problem", 100)]:
-    out = DISTIL / task
-    out.mkdir(parents=True, exist_ok=True)
-    to_jsonl(balanced(train, target, per), target, out / "train.jsonl")
-    to_jsonl(test.sample(min(len(test), DISTIL_TEST_ROWS), random_state=SEED), target, out / "test.jsonl")
-print("done")
-```
-
-**Why each choice:**
+`make data` runs `pipeline/data/prepare.py`. It cleans the entries, maps activity codes to labels (`pipeline/data/labels.py`), holds out whole wells (`pipeline/data/split.py`), adds the earlier entries as context (`pipeline/data/context.py`) and writes the distil files (`pipeline/data/distil_export.py`). The settings are in `pipeline/config.py`.
 
 | Choice | Why |
 | --- | --- |
-| Split by wellbore, newest campaign as test | Entries from the same well repeat phrases. A random split would leak and inflate every score. Matches the 2016 test split already used by `bengsoon/volve_alpaca`. |
-| Top 15 codes + `other` | Rare codes have too few examples to score fairly. Macro-F1 still weights each kept code equally. |
-| Labels chosen from train only | Using test data to choose labels is a leak. |
-| ~40 seeds per label, not all ~18,000 rows | distil labs is built to grow a small, clean seed set with a teacher model. Fewer seeds also make the "small data in, strong model out" story clearer. If the first run underperforms, raise `SEEDS_PER_LABEL` to 150. |
-| 400 locked test rows to distil | The docs suggest "a few hundred" test rows. We score the full test set ourselves in section 13. |
-| `problem` from `state` and `stateDetailActivity` | These are the crew's own flags. Check the printed crosstab before training. |
+| Hold out whole wells (the F-11 slot with its sidetracks, and F-10), 3,038 test entries | Entries from the same well repeat phrases. A random split would leak and inflate every score. |
+| Top 15 codes plus `other`, chosen from train only | Rare codes have too few examples to score fairly, and choosing labels with test data is a leak. |
+| Each model input is the entry plus up to two earlier entries from the same report | Crews flag a whole problem period, not one line, so one line alone often cannot show it. |
+| Iteration 1: real crew labels capped per label (6,338 activity, 5,341 problem rows). Iteration 2: all 19,490 real labelled training entries | The crews' convention is in their labels, not in any definition we can write. A data-mix sweep (real only, synthetic only, real plus synthetic, `pipeline/evaluation/mix_sweep.py`) is measuring the best ratio. |
+| A locked 400-row sample per task goes to distil | distil scores the teacher and the students on it. Local runs can score the full test set. |
+| `problem` from `state` and `stateDetailActivity` | These are the crew's own flags. |
 
-**Check after running:** entries ≈ 23k; at least 2 test wellbores; every label has at least ~20 test rows (otherwise lower `TOP_K`); `problem` is a minority class (if it's below ~3% of rows, also report precision and recall, not just F1).
-
-### 5.4 `scripts/00_glossary_tavily.py` (build time, Tavily partner)
+### 5.4 Glossary: `pipeline/data/glossary.py` (build time, Tavily partner)
 
 Daily reports are full of abbreviations (POOH, RIH, TIH, BHA, MU, LOT, FIT, WOW, BOP). The glossary is used in three places: the label definitions in `job_description.json`, the Whisper vocabulary hint, and the answer prompt so Gemma can expand them. Tavily finds the public definitions; a human checks them; the checked JSON is committed. **Tavily never runs at run time.**
 
-```python
-"""Build time only: collect public definitions of drilling abbreviations.
-Output is reviewed by hand and saved as data/glossary.json (then copied to server/)."""
-import json
-import os
-
-from dotenv import load_dotenv
-from tavily import TavilyClient
-
-load_dotenv()
-client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
-TERMS = ["POOH", "RIH", "TIH", "BHA", "MU", "LD", "LOT", "FIT", "WOW", "BOP",
-         "overpull", "lost circulation", "kick", "stuck pipe", "bottoms up"]
-out = {}
-for term in TERMS:
-    res = client.search(f'"{term}" meaning drilling daily report abbreviation', max_results=3)
-    out[term] = [{"title": r["title"], "url": r["url"], "snippet": r["content"][:400]}
-                 for r in res["results"]]
-json.dump(out, open("data/glossary_raw.json", "w"), indent=2)
-print("Now write data/glossary.json as {term: short definition} by hand from glossary_raw.json")
-```
-
-About 15 searches, well inside the free 1,000 monthly credits.
+`make glossary` runs `pipeline/data/glossary.py`, which searches every term in `server/glossary.json` and writes the evidence to `data/glossary_raw.json` for checking the definitions.
 
 ---
 
 ## 6. Step 2: baselines (run these first)
 
-Run the cheap baselines **before** training, because they decide the story. If TF-IDF already scores ~0.95 macro-F1 on activity codes, make problem detection the headline.
+Run the cheap baselines **before** training, because they decide the story.
 
-`scripts/02_baselines.py`:
-
-```python
-"""Keyword rules and TF-IDF + logistic regression on the wellbore-held-out test set."""
-import json
-import re
-
-import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score
-from sklearn.pipeline import make_pipeline
-
-train = pd.read_csv("data/train.csv")
-test = pd.read_csv("data/test.csv")
-results = {}
-
-# Keyword rules for problems (the heuristic approach used in prior Volve work)
-PROBLEM_WORDS = re.compile(
-    r"overpull|stuck|pack.?off|losses|lost circ|kick|influx|gain|fail|broke|leak|"
-    r"repair|wait on|w\.o\.|fish|twist.?off|washout|tight", re.I)
-kw = test["comment"].map(lambda t: "problem" if PROBLEM_WORDS.search(t) else "ok")
-results["keyword_problem_f1"] = f1_score(test["problem"], kw, pos_label="problem")
-
-# Majority class for activity (floor)
-majority = train["label"].mode()[0]
-results["majority_activity_macro_f1"] = f1_score(
-    test["label"], [majority] * len(test), average="macro")
-
-# TF-IDF + logistic regression, trained on ALL training entries
-for target in ["label", "problem"]:
-    clf = make_pipeline(
-        TfidfVectorizer(ngram_range=(1, 2), min_df=2, sublinear_tf=True),
-        LogisticRegression(max_iter=2000, class_weight="balanced"))
-    clf.fit(train["comment"], train[target])
-    pred = clf.predict(test["comment"])
-    results[f"tfidf_{target}_acc"] = accuracy_score(test[target], pred)
-    results[f"tfidf_{target}_macro_f1"] = f1_score(test[target], pred, average="macro")
-    if target == "problem":
-        results["tfidf_problem_f1"] = f1_score(test[target], pred, pos_label="problem")
-
-print(json.dumps(results, indent=2))
-json.dump(results, open("data/baselines.json", "w"), indent=2)
-```
+`make baselines` runs `pipeline/evaluation/baseline_report.py` (the rules and models are in `pipeline/evaluation/baselines.py`) and writes `data/baselines.json`. The scores are in `docs/training-log.md`.
 
 ---
 
@@ -602,66 +335,25 @@ Classification is a **question-answering** task whose answer is one label. Each 
 | --- | --- | --- |
 | `config.yaml` | yes | task, student, teacher, generation settings |
 | `job_description.json` | yes | `task_description`: what to do, **every label with a definition**, and "Answer with the label only." This is the only place the teacher and student read labels from. Optional: `synthetic_data_generation_instructions`, `llm_as_a_judge_instructions` |
-| `train.jsonl` | optional (we give seeds) | one row per line: `{"messages":[{"role":"user","content":"<log entry>"},{"role":"assistant","content":"<label>"}]}` |
+| `train.jsonl` | optional (we give real rows) | one row per line: `{"messages":[{"role":"user","content":"<log entry>"},{"role":"assistant","content":"<label>"}]}` |
 | `test.jsonl` | optional (we give 400) | same format, locked; no row may equal a train row |
 
-Our script in 5.3 already writes the JSONL files in this format.
+`pipeline/data/distil_export.py` writes the JSONL files in this format. The user message holds the earlier entries, then the entry to classify.
 
-### 7.3 `distil/activity/job_description.json`
+### 7.3 Job descriptions
 
-Write the definitions from the glossary and the code names. Keep one line per label. Template (replace the label names with the ones in `data/labels.json`):
+The label definitions, synthetic data instructions and judge instructions are in `distil/activity/job_description.json` and `distil/problem/job_description.json`. The teacher rounds on the definitions are recorded in `docs/training-log.md`.
 
-```json
-{
-  "task_description": "You read one free-text activity entry from an offshore daily drilling report (North Sea, Equinor Volve field). Classify the operation it describes into exactly one label.\n\nLabels:\n- drilling_drill: making new hole with the bit (drilling ahead, rotating, sliding).\n- drilling_trip: running pipe or tools into the hole (RIH, TIH) or pulling out (POOH), making up or laying down the BHA.\n- drilling_circulating_conditioning: circulating, bottoms up, conditioning mud.\n- ... one line per label from data/labels.json ...\n- other: any operation that does not fit the labels above.\n\nCommon abbreviations: POOH = pull out of hole, RIH/TIH = run/trip in hole, BHA = bottom hole assembly, MU = make up, LD = lay down, DP = drill pipe, WOW = waiting on weather.\n\nAnswer with the label only.",
-  "synthetic_data_generation_instructions": "Write realistic single activity entries as a North Sea drilling supervisor would type them: terse, abbreviations, depths in metres (e.g. 2840 m MD), tonnes for overpull, often upper case, one to three sentences.",
-  "llm_as_a_judge_instructions": "Accept only the exact label string."
-}
-```
+### 7.4 `config.yaml`
 
-`distil/problem/job_description.json` is the same with two labels:
-
-```json
-{
-  "task_description": "You read one free-text activity entry from an offshore daily drilling report. Decide whether the entry describes a problem: equipment failure, stuck or tight pipe, overpull, losses, kick or influx, leak, repair, fishing, unplanned waiting, or any step that did not succeed. Otherwise it is ok.\n\nLabels:\n- problem: something went wrong or caused unplanned time.\n- ok: normal planned operation.\n\nAnswer with the label only.",
-  "synthetic_data_generation_instructions": "Write realistic single activity entries as a North Sea drilling supervisor would type them, including subtle problems mentioned in passing.",
-  "llm_as_a_judge_instructions": "Accept only the exact label string."
-}
-```
-
-### 7.4 `config.yaml` (✅ keys from the config reference)
-
-```yaml
-base:
-  task: question-answering          # classification = QA with a label as the answer
-  student_model_name: Qwen3-0.6B    # in the supported list; converts cleanly to GGUF
-  teacher_model_name: openai.gpt-oss-120b
-tuning:
-  num_train_epochs: 4
-  lora_r: 64
-synthgen:
-  train_generation_target: 10000
-  mutators:
-    - name: label
-      description: which label the activity entry has
-      values:
-        - "an activity entry whose correct label is drilling_drill"
-        - "an activity entry whose correct label is drilling_trip"
-        # ... one line per label in data/labels.json, including other
-evaluation:
-  llm_as_a_judge_model_name: openai.gpt-oss-120b
-```
-
-For the problem model, the mutator values are `"an activity entry whose correct label is problem"` and `"... ok"`.
-
-**Why these choices:**
+The settings are in `distil/activity/config.yaml` and `distil/problem/config.yaml`.
 
 | Setting | Why |
 | --- | --- |
-| `Qwen3-0.6B` | Tiny (≈0.8 GB at Q8), fast on CPU, and llama.cpp supports Qwen3 conversion. Backup student: `Llama-3.2-1B-Instruct` (needs a Hugging Face token because Llama is gated). Newer `Qwen3.5-0.8B` is also listed, but llama.cpp support for converting it is unverified, so don't use it this weekend. |
-| `openai.gpt-oss-120b` teacher | An open-weight teacher allowed for distillation. Its teacher evaluation also gives us the "big cloud model" score for the chart. Proprietary models (Claude, GPT-5, Gemini) are allowed for teacher evaluation only. |
-| Label mutator | Spreads synthetic examples evenly over labels, so rare problem codes get enough data. ⚠️ To follow the real label mix instead, the docs say to set `target_distribution: match_seed`; check the "Classifying into labels" page for exactly where that key goes. Even spread is the better default for macro-F1. |
-| Default 10,000 synthetic rows | Default. Use `--dry-run` (below) to see the price first; drop to 3,000 if credits are tight. |
+| Teacher and judge `zai.glm-5.3-low-thinking` | Writes and validates the synthetic rows and judges answers. Proprietary and other frontier models (GPT-6.1 Terra, Kimi K3.1 Pro, Claude Sonnet 5.5) were scored zero-shot on the same 400 rows for comparison. |
+| Students Qwen3-0.6B and Qwen3.5-0.8B | Qwen3-0.6B is the best activity model (accuracy 0.64, macro-F1 0.60). Qwen3.5-0.8B is the best problem model so far (accuracy 0.885, F1 0.44). Qwen3-1.7B and Qwen3.5-2B are being tested. Nothing above 2B, because the classifier must fit a phone. |
+| Mutators | Steer what each synthetic row is about (labels, context, problem cases). The values and weights are explained in `docs/evaluation.md`. |
+| `train_generation_target: 1500` | About 1,500 synthetic rows per task. |
 
 ### 7.5 Run it ✅
 
@@ -679,13 +371,12 @@ distil slm status <slm-id>                                           # wait for 
 distil slm logs <slm-id>
 distil slm metrics <slm-id>                                          # student vs base vs teacher
 distil slm download-predictions <slm-id>                             # per-row predictions (keep for 8.5)
-distil slm download --destination ./models/activity <slm-id>
-cd models/activity && tar -xf model.tar && cd -
+make gguf TASK=activity SLM=<slm-id>                                 # download, merge, GGUF (section 8)
 ```
 
 The distil onboarding guide also shows an explicit generation step (`distil dataset generate-synthetic-data-train --output json <dataset-id>`, then train on the new dataset id). By default `should_expand_dataset: auto` lets `slm create-from-dataset` do it; if the docs or the hackathon guide say otherwise on Saturday, use the explicit step.
 
-**Gate:** the docs treat teacher accuracy above ~85% as a sign the task is well defined. If the teacher scores lower, the label definitions are unclear: merge confusing labels, sharpen definitions, and re-run the teacher evaluation before training.
+**Gate:** the docs treat teacher accuracy above about 85% as a sign the task is well defined. Our teacher stayed far below that after two rounds of definitions, because the crews' convention is not learnable from a written definition. So the students train on real crew labels (`docs/training-log.md`).
 
 Run status checks in a loop in a second terminal, not by hand: `watch -n 30 distil slm status <slm-id>`.
 
@@ -699,64 +390,25 @@ distil's documented local server is **vLLM**, which needs an NVIDIA GPU. ✅ "Ol
 
 - **If a team laptop has an NVIDIA GPU:** use the documented route and skip to 8.4:
   `vllm serve Qwen/Qwen3-0.6B --served-model-name base --enable-lora --lora-modules model=./models/activity/model-adapter --max-lora-rank 64 --api-key EMPTY` (add the Qwen family flags from the local deployment page).
-- **On a Mac or CPU laptop (the expected case):** merge the LoRA into the base model and run it with llama.cpp. This uses standard, documented open-source tools (PEFT and llama.cpp), but it is **our** route, not distil's, so section 8.5 proves it gives the same answers.
+- **On the Mac (our case):** merge the LoRA into the base model and run it with llama.cpp. This uses standard, documented open-source tools (PEFT and llama.cpp), but it is **our** route, not distil's, so section 8.5 proves it gives the same answers.
 
 ### 8.1 Install llama.cpp ✅
 
-```bash
-# macOS
-brew install llama.cpp                      # gives llama-server, llama-quantize, llama-cli
-# Linux
-git clone https://github.com/ggml-org/llama.cpp && cd llama.cpp
-cmake -B build && cmake --build build --config Release -j && cd ..
-# (binaries are in llama.cpp/build/bin)
+`brew install llama.cpp` gives `llama-server` and `llama-quantize`. The `gguf` target in the `Makefile` expects the converter source in `tools/llama.cpp-src` and its Python environment in `tools/.venv-convert`.
 
-# Both: the converter script lives in the repo
-git clone https://github.com/ggml-org/llama.cpp llama.cpp-src 2>/dev/null || true
-pip install -r llama.cpp-src/requirements/requirements-convert_hf_to_gguf.txt
-```
+### 8.2 Merge: `pipeline/inference/merge_lora.py`
 
-### 8.2 `scripts/03_merge_lora.py`
-
-```python
-"""Merge a distil LoRA adapter into its base model so llama.cpp can convert it.
-Usage: python scripts/03_merge_lora.py models/activity/model-adapter models/activity/merged
-"""
-import sys
-
-import torch
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
-BASE = "Qwen/Qwen3-0.6B"          # must match student_model_name
-adapter, out = sys.argv[1], sys.argv[2]
-
-base = AutoModelForCausalLM.from_pretrained(BASE, torch_dtype=torch.bfloat16)
-merged = PeftModel.from_pretrained(base, adapter).merge_and_unload()
-merged.save_pretrained(out, safe_serialization=True)
-AutoTokenizer.from_pretrained(BASE).save_pretrained(out)
-print("merged →", out)
-```
-
-⚠️ If `adapter_config.json` inside `model-adapter/` names a different `base_model_name_or_path`, use that value for `BASE`.
+`pipeline/inference/merge_lora.py` merges the LoRA adapter into its base model. It reads the base model name from `adapter_config.json` and uses a local copy in `models/hf/` when there is one. Qwen3.5-0.8B does convert to GGUF: the script merges it as a vision-language class.
 
 ### 8.3 Convert and quantise
 
-```bash
-for T in activity problem; do
-  python scripts/03_merge_lora.py models/$T/model-adapter models/$T/merged
-  python llama.cpp-src/convert_hf_to_gguf.py models/$T/merged \
-         --outfile models/fm-$T-f16.gguf --outtype f16
-  llama-quantize models/fm-$T-f16.gguf models/fm-$T-q8_0.gguf Q8_0
-done
-```
+`make gguf TASK=activity SLM=<slm-id>` (and the same for `problem`) downloads the model, extracts it, merges it, converts it to F16 GGUF and quantises it to `models/fm-<task>-q8_0.gguf`.
 
-**Why Q8_0 and not Q4:** a 0.6B model loses noticeably more accuracy at 4 bits than a big one does, and at ~0.8 GB it's already small. Measure both if you have time; ship whichever keeps parity in 8.5.
+**Why Q8_0 and not Q4:** a small model loses noticeably more accuracy at 4 bits than a big one does, and at about 600 MB for the 0.6B, Q8_0 is already small. Q8_0 and F16 agree on every test row (`docs/evaluation.md`).
 
 Also download the **base** model in the same format for the fair comparison (✅ `ggml-org/Qwen3-0.6B-GGUF` has Q8_0 at 805 MB):
 
 ```bash
-pip install -U huggingface_hub
 hf download ggml-org/Qwen3-0.6B-GGUF --include "*Q8_0*" --local-dir models/
 ```
 
@@ -771,7 +423,7 @@ llama-server -m models/gemma-3-4b-it-Q4_K_M.gguf --host 127.0.0.1 --port 8083 -c
 llama-server -m models/Qwen3-0.6B-Q8_0.gguf --host 127.0.0.1 --port 8084 -c 2048 --jinja --api-key "$FM_LLM_KEY"
 ```
 
-`llama-server` exposes an OpenAI-style `/v1/chat/completions`, a `/health` endpoint, `--api-key`, and per-request `grammar` / `json_schema` constraints ✅. Exact model file names: check with `ls models/` after download.
+`llama-server` exposes an OpenAI-style `/v1/chat/completions`, a `/health` endpoint, `--api-key`, and per-request `grammar` / `json_schema` constraints ✅. On the M5 Pro a classifier takes about 121 to 131 ms median per entry.
 
 **Constrained output:** each request to a classifier sends a GBNF grammar that only allows the label strings, so the model can never return anything else. Example for the problem model: `root ::= "problem" | "ok"`.
 
@@ -789,7 +441,7 @@ Qwen3 has a "thinking" mode. If `model_client.py` disables it, send `"chat_templ
 
 ### 8.5 Parity check (do not skip)
 
-Our GGUF must answer like distil's own evaluation. `distil slm download-predictions <slm-id>` gives distil's per-row predictions on the 400 test rows. Run the same rows through `llama-server` (the eval script in section 13 has a `--parity` flag) and require **at least 97% identical labels**. If it's lower: check the system prompt, the thinking flag, then try F16 instead of Q8_0. If it is still low and you have a GPU, use vLLM. Report the parity number in the README; it's a strong "technical execution" point.
+Our GGUF must answer like distil's own evaluation. `distil slm download-predictions <slm-id>` gives distil's per-row predictions on the 400 test rows. `python -m pipeline.evaluation.local_eval --task <task> --model models/fm-<task>-q8_0.gguf --parity <predictions>` runs the same rows through `llama-server`; require **at least 97% identical labels**. If it is lower, check the system prompt, the thinking flag, then try F16 instead of Q8_0. If it is still low and you have a GPU, use vLLM. The result is in `docs/evaluation.md`.
 
 ---
 
@@ -803,8 +455,8 @@ Our GGUF must answer like distil's own evaluation. `distil slm download-predicti
 
 **Why these:**
 
-- **Gemma 3 4B** answers only from retrieved entries, so it needs reading skill, not drilling knowledge. It scored 71.3% on FormationEval versus 57.6% for Llama 3.2 3B. If it's too slow on your laptop (measure: answer in under ~6 s), switch to Gemma 3 1B.
-- **faster-whisper** runs well on CPU with int8 and decodes the phone's WebM/Opus (Chrome) and MP4/AAC (Safari) uploads directly. Use `base.en` on a slow laptop. Gradium's own speech-to-text is a cloud API, so it's not used.
+- **Gemma 3 4B** answers only from retrieved entries, so it needs reading skill, not drilling knowledge. It scored 71.3% on FormationEval versus 57.6% for Llama 3.2 3B. If it is too slow on your laptop (measure: answer in under about 6 s), switch to Gemma 3 1B.
+- **faster-whisper** runs well on CPU with int8 and decodes the phone's WebM/Opus (Chrome) and MP4/AAC (Safari) uploads directly. Use `base.en` on a slow laptop. Gradium's own speech-to-text is a cloud API, so it is not used.
 - **Phonon 31m-en** is the English, Apache-licensed Phonon model (the 40m multilingual one is CC BY-NC). It starts speaking in ~28 ms and has ~100 voices.
 
 ### Pre-download everything, then go offline
@@ -828,7 +480,7 @@ chDB is ClickHouse running inside the Python process: no server, no network port
 
 **Why chDB, not SQLite:** the dashboard questions are analytics ("hours lost per problem type per wellbore", "problems per 100 m drilled"), which is what ClickHouse is built for, and it reads our Parquet file directly.
 
-### 10.1 Schema and load: `scripts/05_load_chdb.py`
+### 10.1 Schema and load: `scripts/05_load_chdb.py` (planned)
 
 ```python
 """Load data/activities.parquet into a local chDB database (data/fieldmind.chdb)."""
@@ -881,45 +533,30 @@ SELECT date, md_m, label, problem, comment
 FROM fm.activity WHERE wellbore = '{wb}' AND problem = 'problem' ORDER BY date;
 ```
 
-**Injection rule (also an Aikido point):** user free text never goes into SQL. Filters such as `wellbore` and `label` are accepted only if they're in an allow-list read from the database at start-up. New entries are written to a temporary JSON file that the server creates, and inserted with `INSERT ... SELECT ... FROM file(<server path>, JSONEachRow)`. Text search happens in Python (section 11), not in SQL.
+**Injection rule (also an Aikido point):** user free text never goes into SQL. Filters such as `wellbore` and `label` are accepted only if they are in an allow-list read from the database at start-up. New entries are written to a temporary JSON file that the server creates, and inserted with `INSERT ... SELECT ... FROM file(<server path>, JSONEachRow)`. Text search happens in Python (section 11), not in SQL.
 
 ---
 
 ## 11. Step 7: the backend API
 
+The modules below are the plan; only `server/main.py` (security headers, `/api/health`, static files) exists so far.
+
 ### 11.1 Runtime dependencies
 
-```bash
-cat > requirements.in <<'EOF'
-fastapi
-uvicorn[standard]
-python-multipart
-httpx
-faster-whisper
-ptts
-chdb
-pandas
-pyarrow
-scikit-learn
-qrcode
-python-dotenv
-EOF
-pip-compile --generate-hashes -o requirements.txt requirements.in
-pip install --require-hashes -r requirements.txt
-```
+Pinned with hashes in `requirements.txt`, compiled from `requirements.in` by `make lock`.
 
 ### 11.2 Endpoints
 
 | Method | Path | Body | Returns | Notes |
 | --- | --- | --- | --- | --- |
-| GET | `/api/health` | — | status of each local model server | no token needed, no data |
+| GET | `/api/health` | none | status of each local model server | no token needed, no data |
 | POST | `/api/stt` | multipart `audio` (≤ 5 MB) | `{text}` | faster-whisper |
 | POST | `/api/classify` | `{text, wellbore?, md_m?, save?}` | `{label, problem, similar:[...], ms}` | both distil models in parallel |
 | POST | `/api/ask` | `{question, wellbore?}` | `{answer, sources:[...], ms}` | retrieval + Gemma |
 | POST | `/api/tts` | `{text}` (≤ 600 chars) | `audio/wav` | Phonon |
-| GET | `/api/stats` | — | problem hours by wellbore and label | chDB |
-| GET | `/api/wellbores` | — | allow-list | chDB |
-| GET | `/` | — | the PWA | static files |
+| GET | `/api/stats` | none | problem hours by wellbore and label | chDB |
+| GET | `/api/wellbores` | none | allow-list | chDB |
+| GET | `/` | none | the PWA | static files |
 
 All `/api/*` routes except `/api/health` require `Authorization: Bearer <token>`.
 
@@ -1091,7 +728,7 @@ def insert(entry: dict) -> None:
           FROM file('{path}', JSONEachRow)""")
 ```
 
-The TF-IDF index covers all ~23k entries in memory (a few MB). New entries are searchable after a restart; that's fine for a demo. **Stretch:** swap TF-IDF for a small local embedding model.
+The TF-IDF index covers all 23,447 entries in memory (a few MB). New entries are searchable after a restart; that is fine for a demo. **Stretch:** swap TF-IDF for a small local embedding model.
 
 ### 11.7 `server/app.py`
 
@@ -1227,12 +864,7 @@ async def _banner():
 
 ### 11.8 Run the server
 
-```bash
-source .venv/bin/activate && set -a && source .env && set +a
-export FM_HOST_IP=192.168.8.10
-uvicorn server.app:app --host 0.0.0.0 --port 8443 \
-        --ssl-keyfile certs/key.pem --ssl-certfile certs/cert.pem --workers 1
-```
+`make run` starts uvicorn on port 8443 with the certificates in `certs/` and one worker. Set `FM_HOST_IP` to the laptop's fixed IP for the pairing banner.
 
 A QR code appears in the terminal. Scan it with the phone camera: it opens the app with the pairing token in the URL fragment (`#t=...`). The fragment is never sent over the network; the page saves it and removes it from the address bar. Only paired devices can call the API, and the token changes on every restart unless `FM_TOKEN` is set.
 
@@ -1424,117 +1056,31 @@ On the phone: open the paired URL → Share → **Add to Home Screen**. It now o
 
 | Metric | For | Why |
 | --- | --- | --- |
-| Accuracy and **macro-F1** | Activity code | Macro-F1 weights rare codes equally, so a model can't win by guessing the common ones |
+| Accuracy and **macro-F1** | Activity code | Macro-F1 weights rare codes equally, so a model cannot win by guessing the common ones |
 | **F1 on `problem`**, plus precision and recall | Problem detection | Problems are the minority class and the point of the product |
 | Median and p95 **latency** per entry on the laptop CPU | Both | "Usable on a rig laptop" needs a number |
-| **Parity** with distil's own predictions | Fine-tuned model | Proves our GGUF conversion didn't change the model |
+| **Parity** with distil's own predictions | Fine-tuned model | Proves our GGUF conversion did not change the model |
 | Hidden problems | Problem model | Entries labelled `ok` that the model flags; hand-check 50 and report how many are real |
 
-### 13.2 Contestants (all on the same held-out wellbores)
+### 13.2 Contestants (all on the same held-out wells)
 
-| # | Contestant | How it's produced |
+| # | Contestant | How it is produced |
 | --- | --- | --- |
-| 1 | Majority class / keyword rules | `02_baselines.py` |
-| 2 | TF-IDF + logistic regression (trained on all ~18k train entries) | `02_baselines.py` |
-| 3 | Base Qwen3-0.6B, same system prompt, same grammar | `04_eval.py` against port 8084 |
-| 4 | **FieldMind** (distil-trained Qwen3-0.6B, Q8_0 GGUF, laptop CPU) | `04_eval.py` against ports 8081/8082 |
-| 5 | Teacher GPT-OSS-120B (cloud) | `distil teacher-evaluation metrics` (on the 400 locked rows) |
+| 1 | Majority class and keyword rules | `pipeline/evaluation/baselines.py` |
+| 2 | TF-IDF + logistic regression, trained on all real training entries | `pipeline/evaluation/baselines.py` |
+| 3 | Base students, same system prompt | `distil slm metrics` |
+| 4 | **FieldMind** (Qwen3-0.6B activity, Qwen3.5-0.8B problem), Q8_0 GGUF on the laptop | `distil slm metrics` and `pipeline/evaluation/local_eval.py` |
+| 5 | Teacher GLM-5.3 and frontier models (GPT-6.1 Terra, Kimi K3.1 Pro, Claude Sonnet 5.5), zero-shot | distil teacher evaluation |
 
-For a like-for-like table, also report rows 1–4 on the **same 400 rows** that distil used, next to the teacher score.
+distil scores a locked 400-row sample per task, and every contestant is reported on those same 400 rows in `docs/training-log.md`.
 
-### 13.3 `scripts/04_eval.py`
+### 13.3 Local scoring: `pipeline/evaluation/local_eval.py`
 
-```python
-"""Score the base and fine-tuned models served by llama-server on the held-out test set.
-Usage: python scripts/04_eval.py [--limit 400] [--parity predictions.jsonl]
-"""
-import argparse
-import asyncio
-import json
-import os
-import statistics
-import time
-
-import httpx
-import pandas as pd
-from sklearn.metrics import accuracy_score, classification_report, f1_score
-
-import sys; sys.path.insert(0, ".")
-from server import prompts  # noqa: E402
-
-LABELS = json.load(open("data/labels.json"))["labels"]
-KEY = os.environ.get("FM_LLM_KEY", "")
-SERVERS = {"base": "http://127.0.0.1:8084", "act": "http://127.0.0.1:8081", "prob": "http://127.0.0.1:8082"}
-p = argparse.ArgumentParser()
-p.add_argument("--limit", type=int, default=0)
-p.add_argument("--parity", help="distil predictions JSONL for the activity model")
-args = p.parse_args()
-
-test = pd.read_csv("data/test.csv")
-if args.limit:
-    test = test.sample(args.limit, random_state=7)
-
-
-async def ask(client, base, system, text, labels):
-    body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
-            "temperature": 0, "max_tokens": 12,
-            "grammar": "root ::= " + " | ".join(f'"{l}"' for l in labels),
-            "chat_template_kwargs": {"enable_thinking": prompts.THINKING}}
-    t0 = time.perf_counter()
-    r = await client.post(f"{base}/v1/chat/completions", json=body)
-    r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"].strip(), (time.perf_counter() - t0) * 1000
-
-
-async def run(name, base, system, target, labels):
-    sem = asyncio.Semaphore(2)
-    async with httpx.AsyncClient(timeout=120, headers={"Authorization": f"Bearer {KEY}"}) as c:
-        async def one(t):
-            async with sem:
-                return await ask(c, base, system, t, labels)
-        out = await asyncio.gather(*(one(t) for t in test["comment"]))
-    pred = [o[0] for o in out]
-    lat = [o[1] for o in out]
-    res = {"model": name, "task": target, "n": len(pred),
-           "acc": accuracy_score(test[target], pred),
-           "macro_f1": f1_score(test[target], pred, average="macro"),
-           "p50_ms": statistics.median(lat), "p95_ms": sorted(lat)[int(0.95 * len(lat)) - 1]}
-    if target == "problem":
-        res["problem_f1"] = f1_score(test[target], pred, pos_label="problem")
-    print(json.dumps(res))
-    print(classification_report(test[target], pred, zero_division=0))
-    return res, pred
-
-
-async def main():
-    results = []
-    # Base model gets the SAME system prompts (they contain the label definitions).
-    results.append((await run("base-qwen3-0.6b", SERVERS["base"], prompts.ACTIVITY_SYSTEM, "label", LABELS))[0])
-    r, act_pred = await run("fieldmind", SERVERS["act"], prompts.ACTIVITY_SYSTEM, "label", LABELS)
-    results.append(r)
-    results.append((await run("base-qwen3-0.6b", SERVERS["base"], prompts.PROBLEM_SYSTEM, "problem", ["problem", "ok"]))[0])
-    results.append((await run("fieldmind", SERVERS["prob"], prompts.PROBLEM_SYSTEM, "problem", ["problem", "ok"]))[0])
-    json.dump(results, open("data/eval_results.json", "w"), indent=2)
-
-    if args.parity:   # compare with distil's own predictions on identical inputs
-        theirs = {}
-        for line in open(args.parity):
-            row = json.loads(line)
-            # ⚠️ inspect one line of the file first; adjust these keys to its real field names
-            theirs[row["input"]] = row["prediction"]
-        mine = dict(zip(test["comment"], act_pred))
-        common = [k for k in theirs if k in mine]
-        same = sum(theirs[k] == mine[k] for k in common)
-        print(f"parity: {same}/{len(common)} = {same / max(1, len(common)):.1%}")
-
-asyncio.run(main())
-```
-
-For the parity check, run with `--limit 0` so every test row is included (the 400 distil rows are a subset of `data/test.csv`).
+`pipeline/evaluation/local_eval.py` runs a test split through `llama-server` and scores it, with an optional parity check against distil's predictions for the same rows.
 
 ### 13.4 How to present it
 
-One bar chart, macro-F1 for activity and F1 for problem, five bars each, with the laptop latency written under FieldMind. Put the table in `docs/results.md`. Say plainly what the test set is: "wellbores first drilled in 2016 that the model never saw". If TF-IDF is close to FieldMind on activity codes, say so and lead with problem detection, where context matters more. Honesty here earns the 40% technical score.
+One bar chart, macro-F1 for activity and F1 for problem, with the laptop latency written under FieldMind. The tables are in `docs/training-log.md` and `docs/evaluation.md`. Say plainly what the test set is: "whole wells the model never saw". Where another method ties FieldMind, say so. Honesty here earns the 40% technical score.
 
 Context only (not comparable, different data): SLB reported 94% agreement on a private 13-class DDR task with a fine-tuned on-prem 7B; a 2017 LSTM reached 82.7% on event/symptom/action labels; there is no published classification score on Volve, so ours would be the first.
 
@@ -1570,14 +1116,7 @@ Context only (not comparable, different data): SLB reported 94% agreement on a p
 
 ### 14.3 Local checks before every push
 
-```bash
-pip install pip-audit bandit
-pip-audit -r requirements.txt                 # known CVEs in pinned deps
-bandit -r server scripts -ll                  # Python security lint
-brew install gitleaks && gitleaks detect -v   # secrets in git history (Linux: GitHub releases)
-```
-
-Put them in `make scan`. Run before the final submission.
+`make scan` runs pip-audit on the pinned dependencies, bandit on `server/` and gitleaks on the git history. Run it before every push and before the final submission.
 
 ---
 
@@ -1593,7 +1132,7 @@ Put them in `make scan`. Run before the final submission.
 | Public GitHub repo with full source | Everything except data, models and certs (git-ignored, re-created by scripts) | Repo |
 | README with setup and documentation of every API, framework and tool | README sections: Setup, Run, Results, "Tools and APIs used" table (copy 15.2 + section 9 table) | README |
 | 2-minute video demo | Recorded Sunday morning (16.3) | Loom link |
-| Submit by Sun 14:00 | Freeze code at 12:00, submit by 13:30 | — |
+| Submit by Sun 14:00 | Freeze code at 12:00, submit by 13:30 | n/a |
 
 ### 15.2 Going Offline track
 
@@ -1601,14 +1140,14 @@ Put them in `make scan`. Run before the final submission.
 | --- | --- |
 | Train with distil labs | Section 7: two models (activity, problem) |
 | Use the trained model in the demo | `/api/classify` calls both on every log entry |
-| Show results against the base model on held-out examples | Section 13: base Qwen3-0.6B vs FieldMind, same prompt, same grammar, held-out wellbores |
+| Show results against the base model on held-out examples | Section 13: base students vs FieldMind, same prompt, same grammar, held-out wells |
 | Scoring: technical execution 40%, usefulness 30%, creativity 30% | Parity check + honest benchmark + full offline stack (40%); real crew data and a real user flow (30%); voice on a rig, offline proof on stage (30%) |
 
 ### 15.3 Partner technologies
 
 | Partner | What it does in FieldMind | Network at run time | Side challenge |
 | --- | --- | --- | --- |
-| **distil labs** | Trains the activity and problem classifiers from ~40 seeds per label | None (model runs locally) | Track prize |
+| **distil labs** | Trains the activity and problem classifiers from real crew labels and synthetic rows | None (model runs locally) | Track prize |
 | **Gradium** (Phonon 31m-en) | Reads answers aloud on device | None | "Best use of voice": the brief mentions Gradium's realtime voice API ⚠️ ask on Discord whether on-device Phonon qualifies |
 | **ClickHouse** (chDB) | Stores all entries and labels; dashboard analytics | None (in-process) | Best build with ClickHouse |
 | **Aikido** | Security scanning of the repo, PR gating | Build time | Most Secure Build (€1,000), screenshot required |
@@ -1631,38 +1170,40 @@ If a judge asks "why is Tavily not used at run time?": "Because the whole point 
 
 | When | A | B |
 | --- | --- | --- |
-| Sat 0–2 h | Create repo; `01_prepare.py`; check the printed distributions | Repo skeleton, `.gitignore`, `.env.example`, FastAPI with `/api/health`, HTTPS on the phone |
-| Sat 2–3 h | `02_baselines.py` → decide the headline | Tavily glossary → hand-check → `glossary.json` |
-| Sat 3–4 h | Job descriptions + configs → `distil dataset create` → teacher evaluation for both tasks | `05_load_chdb.py`; `/api/stats`, `/api/wellbores`; Dashboard tab |
-| Sat 4–5 h | If teacher ≥ 85%: start both `slm create-from-dataset`. If not: fix definitions, re-run | `/api/stt` + Log tab push-to-talk on the phone |
-| Sat 5–10 h | While training: run `04_eval.py` for the **base** model; write `results.md` skeleton | `/api/ask` with Gemma + retrieval; `/api/tts` with Phonon; Ask tab |
-| Sat 10–12 h | Download models → merge → GGUF → parity check | Connect Aikido, first scan, fix findings |
+| Sat 0 to 2 h | Create repo; `make data`; check the printed distributions | Repo skeleton, `.gitignore`, `.env.example`, FastAPI with `/api/health`, HTTPS on the phone |
+| Sat 2 to 3 h | `make baselines` → decide the headline | Tavily glossary → hand-check → `glossary.json` |
+| Sat 3 to 4 h | Job descriptions + configs → `distil dataset create` → teacher evaluation for both tasks | `05_load_chdb.py`; `/api/stats`, `/api/wellbores`; Dashboard tab |
+| Sat 4 to 5 h | Start both `slm create-from-dataset` | `/api/stt` + Log tab push-to-talk on the phone |
+| Sat 5 to 10 h | While training: score the baselines and frontier models on the same 400 rows | `/api/ask` with Gemma + retrieval; `/api/tts` with Phonon; Ask tab |
+| Sat 10 to 12 h | `make gguf` → parity check | Connect Aikido, first scan, fix findings |
 | Sat evening | Full eval on all contestants; chart | `/api/classify` end to end with the real models; PWA install on both phones |
-| Sun 0–3 h | Hidden-problems hand check (50 entries); README results | Full offline rehearsal ×3; latency fixes; final Aikido scan + screenshot |
-| Sun 3–4 h | Record the 2-minute video together | |
-| Sun by 13:30 | Final push, check README links, submit | |
+| Sun 0 to 3 h | Hidden-problems hand check (50 entries); README results; classifier on the iPhone 17 | Full offline rehearsal ×3; latency fixes; final Aikido scan + screenshot |
+| Sun 3 to 4 h | Record the 2-minute video together | none |
+| Sun by 13:30 | Final push, check README links, submit | none |
 
-If distil training fails or is slow: keep going with the base model in the app, and fall back to the TF-IDF model for the live problem badge, but the track **requires** the distil model in the demo, so start training as early as possible and re-submit the job immediately if it fails.
+If distil training fails or is slow, keep going with the base model in the app and fall back to the TF-IDF model for the live problem badge. The track **requires** the distil model in the demo, so start training as early as possible and re-submit the job at once if it fails.
 
 ### 16.3 Demo runbook (live and in the video)
 
-1. Laptop: show `ping 1.1.1.1` failing. Phone: show airplane mode on, Wi-Fi joined to the router.
+1. Laptop: show `ping 1.1.1.1` failing. Phone: show airplane mode on, Wi-Fi joined to the router. The laptop part takes about 2 minutes.
 2. **Log tab.** Hold the mic and say: "Pulled out of hole, overpull 25 tonnes at 2,840 metres, worked pipe free, circulated bottoms up." → transcript → `drilling_trip` + red **problem** badge in well under a second → three similar past problem entries from other wells.
-3. **Ask tab.** Say: "When did we have lost circulation before, and what fixed it?" → a 3-sentence answer citing real dates and wellbores → it's **spoken** by Phonon.
+3. **Ask tab.** Say: "When did we have lost circulation before, and what fixed it?" → a 3-sentence answer citing real dates and wellbores → it is **spoken** by Phonon.
 4. **Dashboard tab.** Hours lost to problems per wellbore, from chDB.
-5. Show the chart: FieldMind vs base vs TF-IDF vs keywords vs the 120B teacher, on wells it never saw, plus laptop latency.
-6. Close: "Small model, trained in an afternoon from 40 examples per label, running on a laptop with no internet. The knowledge stays on the rig."
+5. Show the chart: FieldMind vs base vs TF-IDF vs keywords vs the GLM-5.3 teacher and frontier models, on wells it never saw, plus laptop latency.
+6. Final pitch: the same classifier runs on the iPhone 17 with no connection.
+7. Close: "A small model, trained on the crews' own labels, running on a laptop and a phone with no internet. The knowledge stays on the rig."
 
 ### 16.4 Fallbacks
 
 | Failure | Fallback |
 | --- | --- |
-| Phone can't connect or the mic is blocked | Open `https://localhost:8443` on the laptop (localhost is a secure context) |
+| Phone cannot connect or the mic is blocked | Open `https://localhost:8443` on the laptop (localhost is a secure context) |
 | Speech-to-text mishears | The transcript is editable; type the entry |
 | Gemma too slow | `gemma-3-1b-it` GGUF, or show retrieved entries without a generated answer |
 | Phonon fails | Play the answer through the laptop's `say` command (macOS) and say so honestly; keep a pre-recorded Phonon WAV of the demo answer |
 | GGUF parity is low | Serve with vLLM on any GPU machine on the same router, or show distil's own metrics for the score and keep the GGUF for speed |
 | Live demo dies | The 2-minute video is the backup; play it |
+| Classifier does not run on the phone in time | Show it on the laptop only, which is the first part of the demo anyway |
 
 ---
 
@@ -1675,8 +1216,8 @@ If distil training fails or is slow: keep going with the base model in the app, 
 | TF-IDF already near-perfect on activity codes | Medium | Lead with problem detection and hidden problems; report it honestly |
 | distil credits or queue time | Medium | Start teacher evaluation by Sat +3 h; use `--dry-run` to see cost; lower `train_generation_target` |
 | distil CLI or format changed again | Medium | `distil update`; follow the hackathon guide; the rule of thumb is "QA task, messages JSONL, labels in task_description" |
-| Our GGUF route differs from distil's vLLM route | Low–medium | Parity check (8.5) |
-| Problem class very rare | Medium | Balanced seeds (100 per class), report precision and recall |
+| Our GGUF route differs from distil's vLLM route | Low to medium | Parity check (8.5) |
+| Problem class very rare | Medium | Report precision and recall; pick the training mix with the data-mix sweep |
 | Phone certificate trouble | Medium | Test early; laptop fallback |
 | Laptop too slow for Gemma 4B + Whisper | Medium | Gemma 1B, Whisper `base.en`, keep answers short |
 | Licence question from judges | Low | NOTICE file, no data in repo, non-commercial demo, credit Equinor on a slide |

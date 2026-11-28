@@ -1,8 +1,8 @@
 # FieldMind: drilling know-how that works without the cloud
 
-**Big Berlin Hack (Tech: Europe), 28–29 Nov 2026 · Track: Going Offline (distil labs)**
-**Team:** Rishabh Tiwari (captain) + 1 · **Submission deadline:** Sun 29 Nov, 14:00 CET
-**Document status:** idea and plan. Every number below links to the page it came from.
+**Big Berlin Hack (Tech: Europe), 28 to 29 Nov 2026 · Track: Going Offline (distil labs)**
+**Team:** two people · **Submission deadline:** Sun 29 Nov, 14:00 CET
+**Document status:** the idea and plan, written before the build, with facts updated since. External numbers link to the page they came from. Our own results are in `training-log.md` and `evaluation.md`.
 
 ---
 
@@ -28,9 +28,9 @@ Give the people who keep critical infrastructure running (drilling, then mining,
 
 ### What success looks like on Sunday
 
-- A judge turns off the Wi-Fi, pastes or speaks a drilling log line, and gets the correct activity label and problem flag in under a second.
+- A judge turns off the Wi-Fi, pastes or speaks a drilling log line, and gets the correct activity label and problem flag in under a second, first on the laptop, then on an iPhone 17 (the phone classifier is a P0 goal, GitHub issue #36).
 - A judge asks "When did we lose circulation before, and what worked?" and gets a short answer citing specific report dates, read aloud.
-- One chart shows our model beating keyword rules, TF-IDF and the base model, and coming close to a large cloud model, on wells it never saw in training.
+- One chart shows our model against keyword rules, TF-IDF, the base model and large frontier models, on wells it never saw in training.
 
 ---
 
@@ -50,8 +50,8 @@ Give the people who keep critical infrastructure running (drilling, then mining,
 
 | Fact | Source |
 | --- | --- |
-| Trouble time consumed **24–27% of drilling budgets** on Gulf of Mexico gas wells drilled 1993–2002. Planners typically add a **25% allowance** for it. | [Offshore magazine, James K. Dodson Co. study (2004)](https://www.offshore-mag.com/drilling-completion/article/16756938/gulf-of-mexico-trouble-time-creates-major-drilling-expenses) |
-| Main causes: rig equipment failure (~21%), weather (~13–14%), **lost circulation (~13%)**, **stuck pipe (~11%)**. | Same source |
+| Trouble time consumed **24 to 27% of drilling budgets** on Gulf of Mexico gas wells drilled 1993 to 2002. Planners typically add a **25% allowance** for it. | [Offshore magazine, James K. Dodson Co. study (2004)](https://www.offshore-mag.com/drilling-completion/article/16756938/gulf-of-mexico-trouble-time-creates-major-drilling-expenses) |
+| Main causes: rig equipment failure (~21%), weather (~13 to 14%), **lost circulation (~13%)**, **stuck pipe (~11%)**. | Same source |
 | Industry stuck-pipe costs were estimated at **over $250 million per year**. BP alone exceeded $30 million per year, and a BP task force cut its cost per well by more than 70% by learning from past incidents. | [Oil & Gas Journal, "Task Force Reduces Stuck-Pipe Costs" (1991)](https://www.ogj.com/drilling-production/article/17238426/task-force-reduces-stuck-pipe-costs) |
 
 The BP task force result is the core of our argument: **learning systematically from past incidents cuts their cost dramatically.** FieldMind makes that learning instant and available on the rig.
@@ -62,7 +62,7 @@ SLB used AI to read DDR comments and found **"hidden" risks in entries labelled 
 
 ### Connectivity: be honest about it
 
-Connectivity offshore has improved a lot. Modern rigs use Starlink (20–40 ms latency, up to 350 Mbps, versus 600 ms or more on traditional VSAT) ([Seadrill, June 2025](https://www.seadrill.com/wp-content/uploads/2025/06/Seadrill-Starlink-Brochure.pdf)). North Sea fields often have fibre-backed 4G ([Offshore magazine, 2025](https://www.offshore-mag.com/equipment-engineering/article/55278112/tampnet-full-wireless-coverage-enables-offshore-digital-transformation)). Contractors run hybrid links with several backups ([Speedcast, Nov 2025](https://www.speedcast.com/newsroom/press-releases/2025/speedcast-integrates-new-global-high-throughput-service-from-starlink-as-part-of-cosl-drillings-hybrid-solution/)).
+Connectivity offshore has improved a lot. Modern rigs use Starlink (20 to 40 ms latency, up to 350 Mbps, versus 600 ms or more on traditional VSAT) ([Seadrill, June 2025](https://www.seadrill.com/wp-content/uploads/2025/06/Seadrill-Starlink-Brochure.pdf)). North Sea fields often have fibre-backed 4G ([Offshore magazine, 2025](https://www.offshore-mag.com/equipment-engineering/article/55278112/tampnet-full-wireless-coverage-enables-offshore-digital-transformation)). Contractors run hybrid links with several backups ([Speedcast, Nov 2025](https://www.speedcast.com/newsroom/press-releases/2025/speedcast-integrates-new-global-high-throughput-service-from-starlink-as-part-of-cosl-drillings-hybrid-solution/)).
 
 **So do not pitch "rigs have no internet."** Pitch the reasons that still hold:
 
@@ -90,7 +90,7 @@ Connectivity offshore has improved a lot. Modern rigs use Starlink (20–40 ms l
 1. **Works with no connection.** Every feature in the demo works with Wi-Fi off.
 2. **Keeps data on the device.** No report text, question or answer leaves the laptop.
 3. **Shows its evidence.** Every answer cites the report date, well and depth it came from, and users can open the original text.
-4. **Never invents numbers.** If the reports don't say it, the answer says "not in the reports".
+4. **Never invents numbers.** If the reports do not say it, the answer says "not in the reports".
 5. **Fast.** Labelling a log line takes under 1 second; an answer to a question takes a few seconds.
 6. **Hands-free option.** Ask by voice and hear the answer, for people wearing gloves or working on the rig floor.
 7. **Plain language in, plain language out.** Questions in the engineer's own words; no query syntax.
@@ -107,7 +107,7 @@ Connectivity offshore has improved a lot. Modern rigs use Starlink (20–40 ms l
 
 | Item | Detail | Source |
 | --- | --- | --- |
-| What | Real daily drilling reports from the Volve field, North Sea, which produced 2008–2016. The full Volve release has ~40,000 files. | [Equinor Volve data sharing](https://www.equinor.com/en/energy/volve-data-sharing) |
+| What | Real daily drilling reports from the Volve field, North Sea, which produced 2008 to 2016. The full Volve release has ~40,000 files. | [Equinor Volve data sharing](https://www.equinor.com/en/energy/volve-data-sharing) |
 | Reports | **1,759 DDRs** (WITSML XML), **26 wellbores, 11 wells** | [Volve drilling-complication project](https://github.com/Anatoly5ms/drilling_complication_prognostication) |
 | Log entries | **23,447 activity entries**, each with a timestamp, a free-text comment, a two-level **activity code** (30+ codes, e.g. `drilling -- drill`, `cementing -- casing`, `interruption -- repair`, `well_control -- kick`) and a **state** field that marks problems | [TADI paper (2026)](https://arxiv.org/html/2605.00060v1) |
 | Ready-made version | `bengsoon/volve_alpaca` on Hugging Face: 1,596 train / 163 test, **test = the 2016 drilling campaigns**. Built for summarisation, not classification. | [README](https://huggingface.co/datasets/bengsoon/volve_alpaca/raw/main/README.md) |
@@ -123,7 +123,7 @@ The labels already exist in every log entry: the activity code and the problem s
 
 | Dataset | Why not |
 | --- | --- |
-| [Petrobras 3W](https://github.com/ricardovvargas/3w_dataset) (1,984 files, MIT licence) | Sensor time series (8 process variables) with no text, so a text model can't use it |
+| [Petrobras 3W](https://github.com/ricardovvargas/3w_dataset) (1,984 files, MIT licence) | Sensor time series (8 process variables) with no text, so a text model cannot use it |
 | [PetroBench](https://arxiv.org/pdf/2605.28032) (1,200 exam-style questions) | Tests textbook knowledge, not report understanding; no dataset location or licence given |
 | [FormationEval](https://arxiv.org/html/2601.02158v2) (505 multiple-choice questions) | Mostly petrophysics and geology, not drilling operations. Useful only as context (see below) |
 
@@ -133,31 +133,31 @@ The labels already exist in every log entry: the activity code and the problem s
 
 ### Task A (headline): activity code
 
-- **Input:** one log entry's free-text comment, for example "Observed overpull 25 t at 2,840 m. Worked pipe free, circulated bottoms up." (illustrative; replace it with a real entry after parsing).
-- **Output:** one activity code. Keep the ~15 most common codes and merge the rest into `other`.
+- **Input:** one log entry's free-text comment plus up to two earlier entries from the same report, for example "Observed overpull 25 t at 2,840 m. Worked pipe free, circulated bottoms up." (illustrative).
+- **Output:** one activity code: the 15 most common codes plus `other` (16 labels).
 - **Metric:** macro-F1 (every class counts equally, so rare problem codes matter).
 
 ### Task B: problem detection
 
-- **Input:** the same comment.
+- **Input:** the same input as Task A.
 - **Output:** `problem` or `ok`.
 - **Metric:** F1 on `problem`. Also report "hidden problems": entries marked OK that the model flags, with a hand-checked sample of about 50.
 
 ### The test set
 
-- **Split by wellbore, never randomly.** All 2016-campaign wellbores go to test, matching the Hugging Face split. Everything earlier is used for training and teacher context. Entries from the same well are near-duplicates, so a random split would inflate scores.
+- **Hold out whole wells, never split randomly.** The test set is the F-11 slot (with its sidetracks) and F-10: 3,038 entries. distil scores a locked 400-row sample per task. Entries from the same well are near-duplicates, so a random split would inflate scores.
 
 ### What we compare against
 
-| Contestant | What it is | Why it's there |
+| Contestant | What it is | Why it is there |
 | --- | --- | --- |
 | Keyword rules | Regex on terms like "overpull", "losses", "kick" | The heuristic approach used in the [TADI paper](https://arxiv.org/html/2605.00060v1) |
-| TF-IDF + logistic regression | Classic ML trained on all ~18,000 training entries | The honest non-LLM baseline |
-| Base Qwen3-0.6B | Same prompt, no fine-tune | The track's required comparison |
-| **FieldMind** | Qwen3-0.6B (or Llama 3.2 1B) trained with distil labs | Ours, offline |
-| Cloud LLM | GPT-OSS-120B, or Gemini if Google DeepMind counts as a partner | The "big model" to get close to |
+| TF-IDF + logistic regression | Classic ML trained on all real training entries | The honest non-LLM baseline |
+| Base students | Qwen3-0.6B and Qwen3.5-0.8B, same prompt, no fine-tune | The track's required comparison |
+| **FieldMind** | Qwen3-0.6B (activity) and Qwen3.5-0.8B (problem) trained with distil labs | Ours, offline |
+| Teacher and frontier models | GLM-5.3 (`zai.glm-5.3-low-thinking`, the teacher), GPT-6.1 Terra, Kimi K3.1 Pro, Claude Sonnet 5.5, zero-shot on the same 400 rows | The big models to beat |
 
-**Risk to check first:** TF-IDF may already score very high on activity codes, because the same crews wrote the comments and chose the codes. Run it first. If it's near the cloud model, make **problem detection and hidden problems** the headline, since those need context.
+The scores are in `training-log.md`.
 
 ### Published numbers for context (not like-for-like)
 
@@ -165,8 +165,8 @@ The labels already exist in every log entry: the activity code and the problem s
 | --- | --- | --- | --- |
 | [SLB, DDR risk extraction](https://ai.slb.com/blog/extract-drill-risk-genai) | Private DDRs, 13 risk classes, 342 validation remarks | 94% match with engineers (~96% after review); a fine-tuned on-prem 7B beat cloud models | "Industry already found small local models win here. We do it with a 0.6B on a laptop." |
 | [Sequence mining in drilling reports (2017)](https://arxiv.org/pdf/1712.01476) | 9,670 reports from 303 wells, one unnamed field | LSTM 82.7% accuracy on event / symptom / action | Shows the task is learnable; different labels |
-| [FormationEval (2026)](https://arxiv.org/html/2601.02158v2) | 505 petroleum geoscience questions | Llama 3.2 3B only 57.6%, barely above chance (25%); Gemma 3 4B 71.3%; top models ~99% | "Off-the-shelf small models don't know this domain. That's why we fine-tune." |
-| [PetroBench (2026)](https://arxiv.org/pdf/2605.28032) | 1,200 petroleum engineering questions | Frontier models score 61.9–73.8% overall; **drilling is the weakest discipline** | "Even the biggest models struggle with drilling." |
+| [FormationEval (2026)](https://arxiv.org/html/2601.02158v2) | 505 petroleum geoscience questions | Llama 3.2 3B only 57.6%, barely above chance (25%); Gemma 3 4B 71.3%; top models ~99% | "Off-the-shelf small models do not know this domain. That is why we fine-tune." |
+| [PetroBench (2026)](https://arxiv.org/pdf/2605.28032) | 1,200 petroleum engineering questions | Frontier models score 61.9 to 73.8% overall; **drilling is the weakest discipline** | "Even the biggest models struggle with drilling." |
 | [TADI (2026)](https://arxiv.org/html/2605.00060v1) | Volve DDRs, agentic GPT system | No accuracy reported for classifying DDR text | "We publish the first measured score for this on Volve." |
 
 There is **no published baseline for activity-code classification on Volve**, so our result would be the first public number.
@@ -177,9 +177,9 @@ There is **no published baseline for activity-code classification on Volve**, so
 
 | Component | Model / tool | Runs | Licence / notes |
 | --- | --- | --- | --- |
-| **Log-entry classifier** (core) | **Qwen3-0.6B** student trained with **distil labs** (classification task). Backup run: Llama 3.2 1B. Teacher for synthetic data: GPT-OSS-120B (distil's recommended default). | Laptop, offline, via llama.cpp (GGUF) | distil supports students from 135M to 8B and 5 task types ([model list](https://deepwiki.com/distil-labs/distil-cli-skill/3.3-model-selection), [task types](https://deepwiki.com/distil-labs/distil-cli-skill/4-task-types)). distil reports 3–4B students matching 70–120B teachers on 9 of 10 benchmarks ([paper](https://ceur-ws.org/Vol-4200/keynote2.pdf)) |
+| **Log-entry classifier** (core) | Students trained with **distil labs** (classification task): **Qwen3-0.6B**, the best activity model (accuracy 0.64, macro-F1 0.60), and **Qwen3.5-0.8B**, the best problem model so far (accuracy 0.885, F1 0.44). Qwen3-1.7B and Qwen3.5-2B are being tested; nothing above 2B, because the classifier must fit a phone. Teacher and judge: GLM-5.3 (`zai.glm-5.3-low-thinking`). Training data: iteration 1 used real crew labels capped per label (6,338 activity, 5,341 problem rows); iteration 2 trains on all 19,490 real labelled training entries; a data-mix sweep is measuring the best ratio. | Laptop, offline, Q8_0 GGUF (about 600 MB for 0.6B) served by llama-server, about 121 to 131 ms median per entry. iPhone 17 via llama.cpp (P0) | distil supports students from 135M to 8B and 5 task types ([model list](https://deepwiki.com/distil-labs/distil-cli-skill/3.3-model-selection), [task types](https://deepwiki.com/distil-labs/distil-cli-skill/4-task-types)). distil reports 3 to 4B students matching 70 to 120B teachers on 9 of 10 benchmarks ([paper](https://ceur-ws.org/Vol-4200/keynote2.pdf)) |
 | **Answer writer** ("what happened and what worked?") | **Gemma 3 4B**, stock, given the retrieved report text only | Laptop, offline, via llama.cpp | Picked because it scored 71.3% on FormationEval versus 57.6% for Llama 3.2 3B. Stretch: distil open-book QA fine-tune |
-| **Speech to text** (spoken questions) | **whisper.cpp** (small.en, or large-v3-turbo on a strong laptop). Alternative: [Kyutai STT 1B](https://huggingface.co/kyutai/stt-1b-en_fr) (English/French, 0.5 s delay, CC-BY 4.0) | Laptop, offline | Gradium's own speech-to-text is cloud-only, so we don't use it |
+| **Speech to text** (spoken questions) | **whisper.cpp** (small.en, or large-v3-turbo on a strong laptop). Alternative: [Kyutai STT 1B](https://huggingface.co/kyutai/stt-1b-en_fr) (English/French, 0.5 s delay, CC-BY 4.0) | Laptop, offline | Gradium's own speech-to-text is cloud-only, so we do not use it |
 | **Text to speech** (answers read aloud) | **Gradium Phonon**, `phonon:40m-en` or `phonon:31m-en` | Laptop, offline | Open weights, **Apache 2.0**, 31M parameters, 64.5 MB (q8), ~100 voices ([model card](https://huggingface.co/gradium/phonon-31m-en)). Runs with `pip install ptts` or Ollama (`ollama run phonon`, Apple Silicon) ([Ollama](https://ollama.com/library/phonon:31m-en)). German, French, Spanish and Portuguese variants exist |
 | **Report database and search** | **ClickHouse chDB** (ClickHouse embedded in Python) | Laptop, offline, in-process | Holds reports, entries, labels and depths. SQL filters by well, depth, section and label; optional local embeddings for similarity |
 | **Parsing** | Python `lxml` for WITSML XML | Laptop | |
@@ -209,20 +209,21 @@ There is **no published baseline for activity-code classification on Volve**, so
 ### Demo for judges (at the table)
 
 1. Turn off the Wi-Fi in front of them.
-2. Hand them a card of real log lines. They paste or read one aloud, and the label and problem flag appear instantly.
+2. Hand them a card of real log lines. They paste or read one aloud, and the label and problem flag appear instantly. The laptop part takes about 2 minutes.
 3. They ask: "When did we lose circulation before, and what worked?" The answer cites report dates and is read aloud.
-4. Show the hero chart: keyword rules, TF-IDF, base model, FieldMind and the cloud model, on wells never seen in training.
+4. Show the hero chart: keyword rules, TF-IDF, base model, FieldMind and the frontier models, on wells never seen in training.
+5. Final pitch: the same classifier runs on the iPhone 17 with no connection.
 
 ### 5-minute stage outline
 
 | Time | Beat |
 | --- | --- |
-| 0:00–0:40 | Macondo: 11 dead. A delayed kick response had happened at the same well six weeks earlier. It was on record. Nobody connected it. |
-| 0:40–1:10 | Every rig writes reports like these every day. That knowledge is locked in text, the data is confidential, and a safety tool can't depend on a satellite link. |
-| 1:10–2:40 | Live demo with Wi-Fi off: paste a log line, ask a question, hear the answer. |
-| 2:40–3:40 | The chart: 0.6B model trained in an afternoon with distil labs, against rules, TF-IDF, the base model and a 120B cloud model, on unseen wells. Plus the hidden-problem count. |
-| 3:40–4:20 | How it works: distil labs, ClickHouse chDB, Gradium Phonon, whisper, all local. |
-| 4:20–5:00 | Drilling first, then mines, power grids and remote maintenance. "Critical engineering knowledge, anywhere, even offline." |
+| 0:00 to 0:40 | Macondo: 11 dead. A delayed kick response had happened at the same well six weeks earlier. It was on record. Nobody connected it. |
+| 0:40 to 1:10 | Every rig writes reports like these every day. That knowledge is locked in text, the data is confidential, and a safety tool cannot depend on a satellite link. |
+| 1:10 to 2:40 | Live demo with Wi-Fi off: paste a log line, ask a question, hear the answer. Then the classifier on the iPhone 17. |
+| 2:40 to 3:40 | The chart: small models trained with distil labs, against rules, TF-IDF, the base model, the GLM-5.3 teacher and frontier models, on unseen wells. Plus the hidden-problem count. |
+| 3:40 to 4:20 | How it works: distil labs, ClickHouse chDB, Gradium Phonon, whisper, all local. |
+| 4:20 to 5:00 | Drilling first, then mines, power grids and remote maintenance. "Critical engineering knowledge, anywhere, even offline." |
 
 ---
 
@@ -233,34 +234,29 @@ There is **no published baseline for activity-code classification on Volve**, so
 1. Ask on Discord: does distil labs count as one of the 4 partner technologies? Does on-device Phonon count for Gradium's challenge?
 2. Get the Volve DDR XML files via Equinor's Databricks Marketplace listing (see the user guide on the [Volve page](https://www.equinor.com/en/energy/volve-data-sharing)), or a mirror. Save the licence and attribution text.
 3. Parse all 1,759 reports into one table: wellbore, date, depth, comment, activity code, state. Check the count against the 23,447 entries reported by TADI.
-4. Look at the code distribution. Keep the ~15 most common codes and merge the rest into `other`. Mark the 2016-campaign wellbores as test.
+4. Look at the code distribution. Keep the 15 most common codes and merge the rest into `other`. Hold out whole wells as the test set.
 5. Run the keyword and TF-IDF baselines. Note the scores. If TF-IDF is near-perfect on codes, switch the headline to problem detection.
 6. Use Tavily to collect public IADC code definitions and drilling glossaries. Write one plain description per class (distil needs `classes_description`).
-7. Pick ~10 seed entries per class from **training** wells only, and save the training-well comments as `unstructured.csv` for the teacher.
+7. Pick seed entries from **training** wells only (40 per activity label, 100 per problem class).
 8. Create accounts: distil labs ($200 free credits), ClickHouse, Aikido, Tavily.
-9. On both laptops, install and time llama.cpp (Qwen3-0.6B, Gemma 3 4B), whisper.cpp, Phonon and chDB. Targets: classifier under 1 second per entry; answer under 10 seconds.
+9. On the laptop (Apple M5 Pro, 24 GB RAM), install and time llama.cpp (Qwen3-0.6B, Gemma 3 4B), whisper.cpp, Phonon and chDB. Targets: classifier under 1 second per entry; answer under 10 seconds.
 
 ### Saturday 28 Nov
 
-10. **10:45–11:30:** launch distil training run 1 (Qwen3-0.6B, classification) and the backup run (Llama 3.2 1B).
-11. **11:30–15:00, Person B:** load everything into chDB; search screen with filters for well, depth, section, label and problem.
-12. **11:30–15:00, Person A:** run the base model and the cloud model on the test set; finish the eval script (macro-F1, problem F1, per-class table, speed).
-13. **15:00–18:00, Person B:** the "ask" box (chDB retrieval, then Gemma 3 4B answer with citations); Phonon read-out; whisper for spoken questions.
-14. **When the model is ready (~afternoon):** download the GGUF, run the eval, add misclassified examples to the seeds, start run 2 overnight.
-15. **18:00–23:00:** label every entry with the model; problem-time dashboard; hidden-problem list; "paste a new log line" box.
+10. **10:45 to 11:30:** launch distil training run 1 (Qwen3-0.6B and Qwen3.5-0.8B).
+11. **11:30 to 15:00, Person B:** load everything into chDB; search screen with filters for well, depth, section, label and problem.
+12. **11:30 to 15:00, Person A:** score the base models, the teacher and the frontier models on the test set; finish the eval script (macro-F1, problem F1, per-class table, speed).
+13. **15:00 to 18:00, Person B:** the "ask" box (chDB retrieval, then Gemma 3 4B answer with citations); Phonon read-out; whisper for spoken questions.
+14. **When the model is ready (~afternoon):** download the GGUF, run the eval, start run 2 on every real training entry.
+15. **18:00 to 23:00:** label every entry with the model; problem-time dashboard; hidden-problem list; "paste a new log line" box.
 
 ### Sunday 29 Nov
 
-16. **08:00–10:00:** swap in the run-2 model; final eval; the hero chart; hand-check ~50 hidden-problem flags.
-17. **10:00–11:00:** Aikido scan and fixes (screenshot for submission); README with setup, the eval table, the Volve attribution, the download script and a "what runs offline" table.
-18. **11:00–13:30:** record the 2-minute video with Wi-Fi visibly off; rehearse the judge demo and the 5-minute pitch three times.
+16. **08:00 to 10:00:** swap in the run-2 model; final eval; the hero chart; hand-check ~50 hidden-problem flags; the classifier on the iPhone 17.
+17. **10:00 to 11:00:** Aikido scan and fixes (screenshot for submission); README with setup, the eval table, the Volve attribution, the download script and a "what runs offline" table.
+18. **11:00 to 13:30:** record the 2-minute video with Wi-Fi visibly off; rehearse the judge demo and the 5-minute pitch three times.
 19. **Before 14:00:** submit the public repo, video and write-up; opt in to side challenges.
 20. **15:30:** live demos. **16:30:** awards.
-
-### Who does what
-
-- **Person A (model and eval):** parsing, splits, baselines, distil runs, eval, chart, hidden-problem check.
-- **Person B (app):** chDB, search UI, ask box, voice in and out, dashboard, Aikido, README.
 
 ---
 
@@ -271,10 +267,11 @@ There is **no published baseline for activity-code classification on Volve**, so
 | TF-IDF already scores near-perfect on activity codes | Headline becomes problem detection and hidden problems; report all baselines honestly |
 | Some activity codes are noisy (TADI notes codes can be unreliable) | Merge rare codes; report per-class scores; spot-check with Tavily-collected definitions |
 | Licence questions about Volve | Attribution everywhere; no data in the repo; non-commercial demo |
-| Judges outside oil and gas don't relate | Open with Macondo and the universal line about critical workers; mention mining and power grids |
+| Judges outside oil and gas do not relate | Open with Macondo and the universal line about critical workers; mention mining and power grids |
 | "Rigs have Starlink now" | Agree, then make the confidentiality, reliability-in-emergencies and remote-site argument |
 | Answer model invents facts | It only sees retrieved report text; must cite dates; says "not in the reports" otherwise |
-| Laptop too slow for the 4B answer model | Fall back to a 1–3B model, or show retrieved reports without generated summaries |
+| Laptop too slow for the 4B answer model | Fall back to a 1 to 3B model, or show retrieved reports without generated summaries |
+| Classifier does not run on the phone in time | Show it on the laptop, which is the first part of the demo anyway |
 | Over-claiming safety impact | Say "helps engineers learn from past events", never "prevents blowouts" |
 
 ---
