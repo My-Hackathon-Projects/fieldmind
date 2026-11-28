@@ -38,7 +38,7 @@ flowchart LR
 | Part | State |
 | --- | --- |
 | HTTPS web app skeleton with a phone mic test | Done |
-| Lint and test gates (`make lint`, `make test`) | Done |
+| Hash-pinned dependencies, lint, type check, tests and CI | Done |
 | Data pipeline: Volve reports to labelled entries, split by wellbore | Planned ([M2](../../milestone/2)) |
 | distil-trained activity and problem classifiers | Planned ([M3](../../milestone/3)) |
 | Offline app: speech in, classify, ask, speech out, dashboard | Planned ([M4](../../milestone/4)) |
@@ -52,9 +52,12 @@ Requires macOS or Linux and Python 3.11.
 
 ```bash
 python3.11 -m venv .venv
-.venv/bin/pip install fastapi "uvicorn[standard]" httpx -r requirements-dev.txt
-make lint test
+make install                  # runtime and dev tools, hash-checked
+make lint typecheck test      # the same checks CI runs
 ```
+
+`make install-build` adds the training and data tools (torch, transformers, datasets). Dependencies
+are listed in the `requirements*.in` files and locked with `make lock`.
 
 Run the app over HTTPS (certificates from [mkcert](https://github.com/FiloSottile/mkcert) in `certs/`):
 
@@ -79,9 +82,11 @@ Then open `https://localhost:8443`.
 
 ## Data and licences
 
-Volve data © Equinor and the Volve licence partners, under the Equinor Open Data Licence. The data is
-not included in this repository and is not for sale; scripts download it from
+The code is [MIT licensed](LICENSE). Volve data © Equinor and the Volve licence partners, under the
+Equinor Open Data Licence. The data is not included in this repository and is not for sale; scripts
+download it from
 [bengsoon/volve_daily_drilling_report](https://huggingface.co/datasets/bengsoon/volve_daily_drilling_report).
+Every model and its licence is listed in [NOTICE](NOTICE).
 
 ## Repository layout
 
