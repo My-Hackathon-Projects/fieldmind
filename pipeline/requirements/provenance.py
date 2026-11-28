@@ -46,6 +46,10 @@ LINEAGE_COLUMNS = {"Parent": "parent", "What it is": "what", "Cost $": "cost_usd
 ROW_LABEL, ID_COLUMN = "#", "Id"
 NOT_RECORDED = "not recorded"
 VERSION_LINE = re.compile(r"^version: .+$", re.MULTILINE)
+DISTIL = "distil"
+DISTIL_LOCAL = Path("tools") / "bin" / "distil"
+SLM_SHOW = ("slm", "show", "--output", "json")
+PLATFORM_FIELDS = ("dataset_id", "created_at", "status")
 ADAPTER_FILES = ("adapter_model.safetensors", "adapter_config.json")
 
 
@@ -150,7 +154,34 @@ def diff_summary(diff: GgufDiff) -> dict[str, Any]:
             "differing_metadata": list(diff.differing_metadata)}
 
 
-def model_record(model: ShippedModel, root: Path) -> dict[str, Any]:
+def distil_cli(root: Path) -> str:
+    local = root / DISTIL_LOCAL
+    return str(local) if local.is_file() else DISTIL
+
+
+def platform_record(model: ShippedModel, root: Path, run: Runner,
+                    previous: dict[str, Any] | None) -> dict[str, Any] | None:
+    """What distil labs itself says about the training (read-only, costs nothing).
+
+    Without the CLI or a login, the record from the previous manifest is kept.
+    """
+    done = run([distil_cli(root), *SLM_SHOW, model.slm_id])
+    command = " ".join([DISTIL, *SLM_SHOW, model.slm_id])
+    if done.returncode == 0:
+        try:
+            data = json.loads(done.stdout)
+        except json.JSONDecodeError as err:
+            raise ValueError(f"{command} did not print JSON: {done.stdout[:200]}") from err
+        if data.get("id") != model.slm_id:
+            raise ValueError(f"{command} describes {data.get('id')}, not {model.slm_id}")
+        return {"command": command, **{key: data.get(key) for key in PLATFORM_FIELDS}}
+    if previous is not None and isinstance(previous.get("platform"), dict):
+        return dict(previous["platform"])
+    return None
+
+
+def model_record(model: ShippedModel, root: Path, run: Runner,
+                 previous: dict[str, Any] | None = None) -> dict[str, Any]:
     chain = model.chain()
     archive_names = tuple(f"model-adapter/{name}" for name in ADAPTER_FILES)
     in_tar = tar_member_digests(root / chain[0].path, archive_names)
@@ -166,6 +197,7 @@ def model_record(model: ShippedModel, root: Path) -> dict[str, Any]:
         "base_model": adapter["base_model_name_or_path"],
         "lora": {"r": adapter["r"], "target_modules": adapter["target_modules"]},
         "lineage": lineage((root / model.run_log).read_text(), model.slm_id),
+        "platform": platform_record(model, root, run, previous),
         "configs": [file_record(root, path) for path in model.configs()],
         "chain": steps,
         "adapter_matches_tar": extracted == in_tar,
@@ -234,7 +266,10 @@ def carried_rebuild(previous: dict[str, Any],
 
 
 def build(root: Path, run: Runner, rebuild_dir: Path | None) -> dict[str, Any]:
-    models = [model_record(model, root) for model in SHIPPED]
+    manifest_path = root / MANIFEST
+    previous = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
+    earlier = {m.get("slm_id"): m for m in previous.get("models", [])}
+    models = [model_record(model, root, run, earlier.get(model.slm_id)) for model in SHIPPED]
     manifest: dict[str, Any] = {
         "about": "Identifiers and sha256 digests only, no secrets. Paths are relative to the "
                  "repository root; models/ and distil/runs/ are git-ignored and stay local.",
@@ -243,8 +278,6 @@ def build(root: Path, run: Runner, rebuild_dir: Path | None) -> dict[str, Any]:
         "base_model": {"hub_name": BASE_HUB_NAME, "gguf": file_record(root, BASE_GGUF)},
         "models": models,
     }
-    manifest_path = root / MANIFEST
-    previous = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
     if rebuild_dir is not None:
         manifest["rebuild"] = {"date": date.today().isoformat(),
                                "llama.cpp-src": converter_commit(root, run),

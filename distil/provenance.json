@@ -30,6 +30,12 @@
         "status": "done, 0.6375 / 0.662",
         "parent_id": "not recorded"
       },
+      "platform": {
+        "command": "distil slm show --output json 0fa3da26-cde7-4a80-8df4-ba90bb5d6b80",
+        "dataset_id": "29ec4428-ede3-4631-9d8f-d8e16c214ded",
+        "created_at": "2026-11-28T16:35:44.438949Z",
+        "status": "JOB_SUCCESS"
+      },
       "configs": [
         {
           "path": "distil/activity/config.yaml",
@@ -142,6 +148,12 @@
         "cost_usd": "1.35 (as M1)",
         "status": "done, 0.390 (0.615, 0.286), 0.875",
         "parent_id": "ea6bde64-0f86-429d-9689-da7e9e9bbd36"
+      },
+      "platform": {
+        "command": "distil slm show --output json 2142df14-dfe8-44c9-baca-3550ce79518b",
+        "dataset_id": "ea6bde64-0f86-429d-9689-da7e9e9bbd36",
+        "created_at": "2026-11-28T14:37:23.894607Z",
+        "status": "JOB_SUCCESS"
       },
       "configs": [
         {

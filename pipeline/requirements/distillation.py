@@ -22,6 +22,7 @@ from pipeline.requirements.provenance import (
     BYTE_IDENTICAL,
     IDS_FILE,
     MANIFEST,
+    NOT_RECORDED,
     REBUILD_COMMAND,
     SAME_WEIGHTS,
     SHIPPED,
@@ -115,25 +116,42 @@ def ids_recorded(ctx: Context) -> Result:
                                f"the manifest {cross}", evidence)
 
 
+def training_facts(task: str, record: dict[str, Any], run_log: Path) -> tuple[str, list[str]]:
+    """The cost and Dataset of a training, and what is missing or contradicts the platform."""
+    found = record.get("lineage", {})
+    platform = record.get("platform") or {}
+    cost, logged = found.get("cost_usd"), found.get("parent_id")
+    dataset = logged if logged not in (None, NOT_RECORDED) else platform.get("dataset_id")
+    problems = []
+    if cost in (None, NOT_RECORDED):
+        problems.append(f"{task} training cost is not recorded; fill it in {run_log}")
+    if dataset in (None, NOT_RECORDED):
+        problems.append(f"{task} training Dataset id is not recorded; fill it in {run_log}")
+    elif platform.get("dataset_id") not in (None, dataset):
+        problems.append(f"{run_log} names Dataset {dataset} for the {task} training, distil "
+                        f"labs names {platform['dataset_id']}")
+    return f"{task} training {record.get('slm_id')} cost {cost}, Dataset {dataset}", problems
+
+
 def configs_recorded(ctx: Context) -> Result:
     try:
         records = model_records(load_manifest(ctx.root))
     except ManifestError as err:
         return Result(Status.FAIL, str(err), (str(MANIFEST),))
     files = [c for r in records.values() for c in r.get("configs", [])]
-    no_cost = [task for task, r in records.items() if "cost_usd" not in r.get("lineage", {})]
+    facts = [training_facts(m.task, records[m.task], m.run_log) for m in SHIPPED]
+    problems = [problem for _, found in facts for problem in found]
     changed, missing = rehash(ctx.root, files)
-    evidence = (str(MANIFEST), *(f["path"] for f in files))
-    if no_cost or changed:
-        return Result(Status.FAIL, f"no cost recorded for {no_cost}; changed since the manifest: "
-                                   f"{changed}; run {BUILD_COMMAND}", evidence)
+    evidence = (str(MANIFEST), *(str(m.run_log) for m in SHIPPED), *(f["path"] for f in files))
+    if changed:
+        problems.append(f"changed since the manifest: {', '.join(changed)}; run {BUILD_COMMAND}")
+    if problems:
+        return Result(Status.FAIL, "; ".join(problems), evidence)
     if missing:
         return skip_missing(missing)
-    costs = "; ".join(f"{task} training {r['slm_id']} cost {r['lineage']['cost_usd']}, "
-                      f"trained on Dataset {r['lineage']['parent']} (id "
-                      f"{r['lineage']['parent_id']})" for task, r in records.items())
+    summary = "; ".join(text for text, _ in facts)
     return Result(Status.PASS, f"{len(files)} job descriptions and configs re-hashed and match; "
-                               f"{costs} (from the run logs)", evidence)
+                               f"{summary}", evidence)
 
 
 def adapter_traced(ctx: Context) -> Result:

@@ -18,6 +18,7 @@ from pipeline.requirements.provenance import (
 )
 
 METRICS_FIXTURE = Path(__file__).parent / "metrics.json"
+NOT_LOGGED_IN = CommandResult(1, "", "not logged in")
 ALIGNMENT = 32
 F32 = 0
 FLOAT_BYTES = 4
@@ -140,7 +141,7 @@ def make_shipped_tree(root: Path) -> None:
     (root / "README.md").write_text(
         "# App\n\nTested on an Apple M5 Pro laptop with 24 GB RAM.\n\n"
         + "".join(f"make gguf TASK={m.task} SLM={m.slm_id}\n" for m in SHIPPED))
-    write_manifest(build(root, fake_runner(), None), root)
+    write_manifest(build(root, fake_runner({"distil slm": NOT_LOGGED_IN}), None), root)
 
 
 @pytest.fixture

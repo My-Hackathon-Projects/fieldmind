@@ -71,7 +71,59 @@ def test_configs_pass_with_costs(shipped_root: Path, make_ctx: MakeContext) -> N
     result = distillation.configs_recorded(make_ctx(shipped_root))
 
     assert result.status is Status.PASS
-    assert "cost 1.35" in result.how and "Dataset D3 (id dataset-id)" in result.how
+    assert "cost 1.35, Dataset dataset-id" in result.how
+
+
+def _lineage(root: Path, task: str, **values: Any) -> None:
+    data = manifest(root)
+    record = next(m for m in data["models"] if m["task"] == task)
+    for key, value in values.items():
+        if key == "platform":
+            record["platform"] = value
+        else:
+            record["lineage"][key] = value
+    save(root, data)
+
+
+def test_configs_fail_when_the_cost_is_not_recorded(shipped_root: Path,
+                                                   make_ctx: MakeContext) -> None:
+    _lineage(shipped_root, "activity", cost_usd="not recorded")
+
+    result = distillation.configs_recorded(make_ctx(shipped_root))
+
+    assert result.status is Status.FAIL
+    assert "activity training cost is not recorded; fill it in distil/runs/activity/log.md" in (
+        result.how)
+
+
+def test_configs_take_the_dataset_from_distil_when_the_log_lacks_it(
+        shipped_root: Path, make_ctx: MakeContext) -> None:
+    _lineage(shipped_root, "activity", parent_id="not recorded",
+             platform={"dataset_id": "ds-platform"})
+
+    result = distillation.configs_recorded(make_ctx(shipped_root))
+
+    assert result.status is Status.PASS
+    assert "Dataset ds-platform" in result.how
+
+
+def test_configs_fail_without_any_dataset_id(shipped_root: Path, make_ctx: MakeContext) -> None:
+    _lineage(shipped_root, "problem", parent_id="not recorded")
+
+    result = distillation.configs_recorded(make_ctx(shipped_root))
+
+    assert result.status is Status.FAIL
+    assert "problem training Dataset id is not recorded" in result.how
+
+
+def test_configs_fail_when_the_log_and_distil_disagree(shipped_root: Path,
+                                                      make_ctx: MakeContext) -> None:
+    _lineage(shipped_root, "problem", platform={"dataset_id": "ds-other"})
+
+    result = distillation.configs_recorded(make_ctx(shipped_root))
+
+    assert result.status is Status.FAIL
+    assert "distil labs names ds-other" in result.how
 
 
 def test_configs_fail_when_a_config_changed(shipped_root: Path, make_ctx: MakeContext) -> None:

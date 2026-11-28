@@ -11,6 +11,7 @@ from pipeline.requirements.provenance import (
     build,
     carried_rebuild,
     lineage,
+    platform_record,
     read_ids,
 )
 
@@ -24,9 +25,10 @@ LOG = """## Lineage
 """
 
 
-def ok_runner() -> Runner:
+def offline_runner() -> Runner:
+    """No distil login: the platform record is left out."""
     def run(command: object) -> CommandResult:
-        return CommandResult(0, "abc123\n", "")
+        return CommandResult(1, "", "not logged in")
 
     return run
 
@@ -77,14 +79,14 @@ def test_adapter_that_differs_from_its_tar_is_flagged(shipped_root: Path) -> Non
     adapter.write_text(json.dumps({"base_model_name_or_path": "x", "r": 1,
                                    "target_modules": []}))
 
-    assert build(shipped_root, ok_runner(), None)["models"][0]["adapter_matches_tar"] is False
+    assert build(shipped_root, offline_runner(), None)["models"][0]["adapter_matches_tar"] is False
 
 
 def test_build_names_a_missing_file(shipped_root: Path) -> None:
     (shipped_root / "models" / "fm-problem-q8_0.gguf").unlink()
 
     with pytest.raises(FileNotFoundError, match="fm-problem-q8_0.gguf"):
-        build(shipped_root, ok_runner(), None)
+        build(shipped_root, offline_runner(), None)
 
 
 def _rebuild(models: list[dict[str, Any]], digest: str) -> dict[str, Any]:
@@ -100,3 +102,35 @@ def test_an_earlier_rebuild_is_kept_while_the_files_are_unchanged(shipped_root: 
     assert carried_rebuild(_rebuild(models, ""), models) is not None
     assert carried_rebuild(_rebuild(models, "other"), models) is None
     assert carried_rebuild({}, models) is None
+
+
+def answering(returncode: int, stdout: str) -> Runner:
+    def run(command: object) -> CommandResult:
+        return CommandResult(returncode, stdout, "")
+
+    return run
+
+
+def test_platform_record_reads_the_training_from_distil(tmp_path: Path) -> None:
+    model = SHIPPED[0]
+    shown = json.dumps({"id": model.slm_id, "dataset_id": "ds-9", "status": "JOB_SUCCESS",
+                        "created_at": "2026-11-28T16:35:44Z", "source": "dataset"})
+
+    record = platform_record(model, tmp_path, answering(0, shown), None)
+
+    assert record == {"command": f"distil slm show --output json {model.slm_id}",
+                      "dataset_id": "ds-9", "created_at": "2026-11-28T16:35:44Z",
+                      "status": "JOB_SUCCESS"}
+
+
+def test_platform_record_keeps_the_earlier_one_without_a_login(tmp_path: Path) -> None:
+    earlier = {"platform": {"dataset_id": "ds-9"}}
+
+    assert platform_record(SHIPPED[0], tmp_path, answering(1, ""), earlier) == {
+        "dataset_id": "ds-9"}
+    assert platform_record(SHIPPED[0], tmp_path, answering(1, ""), None) is None
+
+
+def test_platform_record_refuses_another_model(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="describes other"):
+        platform_record(SHIPPED[0], tmp_path, answering(0, '{"id": "other"}'), None)
