@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
+from pipeline.config import ROOT
 from pipeline.data.distil_export import read_rows
 
 NEAR_DUPLICATE = 0.9
@@ -21,9 +22,20 @@ NEAR_DUPLICATE = 0.9
 SIMILARITY_SLACK = 1e-9
 FINGERPRINT_CHARS = 16
 BLOCK_ROWS = 500
-ENTRY_MARK = re.compile(r"entry to classify:\n", re.IGNORECASE)
+# Some generated rows put the entry on the same line as the mark, write it in capitals, or garble
+# it ("Entry to classiffy:", "Entry to provide classify:").
+ENTRY_MARK = re.compile(r"entry to [^\n:]*:\s*", re.IGNORECASE)
 EARLIER_LINE = re.compile(r"^\d+\.\s(.*)$")
 WORD = r"[a-z0-9]+"
+
+
+# The uploads behind the shipped students: activity slm 0fa3da26 trained on this mix, problem slm
+# 2142df14 on every real training row (distil/runs/*/log.md). The iteration-1 capped uploads and the
+# 1,500-row generations were not downloaded, so they cannot be checked here.
+SHIPPED_UPLOADS = (ROOT / "data" / "mixes" / "activity" / "real-all-syn-500" / "train.jsonl",
+                   ROOT / "distil" / "problem" / "train_real.jsonl")
+OVERLAP_KINDS = ("normalised_duplicates", "near_duplicates", "context_lines",
+                 "context_near_duplicates")
 
 
 @dataclass(frozen=True)
@@ -85,3 +97,31 @@ def near_duplicates(queries: Sequence[str], corpus: Sequence[str],
             row = start + int(offset)
             found[queries[row]] = (corpus[int(closest[offset])], float(best[offset]))
     return found
+
+
+def uploads() -> list[Path]:
+    """Every file uploaded to distil labs to train a student, or generated there for training,
+    that exists on this machine."""
+    return sorted([*(ROOT / "distil").glob("*/train*.jsonl"),
+                   *(ROOT / "distil" / "runs").glob(
+                       "*/synthetic-data-generation-train/*/output/train.jsonl"),
+                   *(ROOT / "data" / "mixes").glob("*/*/train.jsonl")])
+
+
+def overlap(test_comments: Sequence[str], text: TrainingText) -> dict[str, dict[str, str]]:
+    """Test entries that a training upload repeats after normalisation or nearly, as an entry or
+    as an earlier-entry line: for each kind, fingerprint to a description of the pair."""
+    distinct = sorted(set(test_comments))
+    entries = {normalise(e): e for e in text.entries}
+    earlier = {normalise(e): e for e in text.earlier}
+
+    def repeated(seen: dict[str, str]) -> dict[str, str]:
+        return {fingerprint(c): f"{c!r} = {seen[normalise(c)]!r}" for c in distinct
+                if normalise(c) in seen}
+
+    def near(corpus: set[str]) -> dict[str, str]:
+        return {fingerprint(c): f"{c!r} ~ {twin!r} ({score:.3f})"
+                for c, (twin, score) in near_duplicates(distinct, sorted(corpus)).items()}
+
+    return {"normalised_duplicates": repeated(entries), "near_duplicates": near(text.entries),
+            "context_lines": repeated(earlier), "context_near_duplicates": near(text.earlier)}

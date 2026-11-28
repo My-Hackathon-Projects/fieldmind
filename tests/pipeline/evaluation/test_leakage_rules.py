@@ -31,6 +31,9 @@ def test_split_input_reads_the_model_input_format() -> None:
     assert split_input(model_input("RIH.", [])) == ([], "RIH.")
     assert split_input("EARLIER ENTRIES IN THIS REPORT:\n1. A\n\nENTRY TO CLASSIFY:\nB") == (
         ["A"], "B")
+    assert split_input("Earlier entries in this report:\nnone\n\nEntry to classify: B") == ([], "B")
+    assert split_input("1. A\n\nEntry to classiffy:\nB") == (["A"], "B")
+    assert split_input("1. A\n\nEntry to provide classify:\nB") == (["A"], "B")
     assert split_input("free text") == ([], "free text")
 
 

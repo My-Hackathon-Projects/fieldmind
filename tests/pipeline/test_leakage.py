@@ -19,11 +19,14 @@ from pipeline.config import ROOT
 from pipeline.data.distil_export import read_rows
 from pipeline.data.split import TEST, TRAIN
 from pipeline.evaluation.leakage import (
+    ENTRY_MARK,
+    OVERLAP_KINDS,
+    SHIPPED_UPLOADS,
     TrainingText,
-    fingerprint,
-    near_duplicates,
     normalise,
+    overlap,
     training_text,
+    uploads,
 )
 from pipeline.evaluation.problem_alerts import VALIDATION_SLOTS, validation_entries
 
@@ -43,14 +46,6 @@ pytestmark = [pytest.mark.data,
               pytest.mark.skipif(not ACTIVITIES.exists(), reason="needs make data")]
 
 
-def uploads() -> list[Path]:
-    """Every file uploaded to distil labs to train a student, or generated there for training."""
-    return sorted([*(ROOT / "distil").glob("*/train*.jsonl"),
-                   *(ROOT / "distil" / "runs").glob(
-                       "*/synthetic-data-generation-train/*/output/train.jsonl"),
-                   *(ROOT / "data" / "mixes").glob("*/*/train.jsonl")])
-
-
 @cache
 def entries() -> pd.DataFrame:
     return pd.read_parquet(ACTIVITIES)
@@ -59,6 +54,11 @@ def entries() -> pd.DataFrame:
 @cache
 def uploaded() -> TrainingText:
     return training_text(uploads())
+
+
+@cache
+def found_overlap() -> dict[str, dict[str, str]]:
+    return overlap(list(split(TEST)["comment"]), uploaded())
 
 
 def split(name: str) -> pd.DataFrame:
@@ -88,8 +88,14 @@ def test_the_upload_files_exist() -> None:
     for task in TASKS:
         assert f"distil/{task}/train.jsonl" in names
         assert f"distil/{task}/train_real.jsonl" in names
-    assert any(name.startswith("data/mixes/") for name in names)
+    assert set(SHIPPED_UPLOADS) <= set(uploads()), "an upload behind a shipped model is missing"
     assert any("synthetic-data-generation-train" in name for name in names)
+
+
+def test_every_upload_row_has_an_entry_to_classify() -> None:
+    for path in uploads():
+        for row in read_rows(path):
+            assert ENTRY_MARK.search(row.user), f"{path.name}: {row.user[:80]!r}"
 
 
 def test_no_test_entry_or_input_is_repeated_exactly_in_any_training_upload() -> None:
@@ -101,23 +107,10 @@ def test_no_test_entry_or_input_is_repeated_exactly_in_any_training_upload() -> 
     assert not set(test["input"]) & uploaded().inputs
 
 
-def test_normalised_repeats_of_test_entries_are_only_the_known_generic_lines() -> None:
-    by_text = {normalise(e): e for e in uploaded().entries}
-    found = {fingerprint(c): f"{c!r} = {by_text[normalise(c)]!r}" for c in split(TEST)["comment"]
-             if normalise(c) in by_text}
-    assert_pinned("normalised_duplicates", found)
-
-
-def test_near_duplicates_of_test_entries_are_only_the_known_set() -> None:
-    pairs = near_duplicates(sorted(set(split(TEST)["comment"])), sorted(uploaded().entries))
-    assert_pinned("near_duplicates",
-                  {fingerprint(c): f"{c!r} ~ {twin!r} ({score:.3f})"
-                   for c, (twin, score) in pairs.items()})
-
-
-def test_earlier_entry_lines_that_repeat_a_test_entry_are_only_the_known_set() -> None:
-    found = {fingerprint(c): repr(c) for c in set(split(TEST)["comment"]) & uploaded().earlier}
-    assert_pinned("context_lines", found)
+@pytest.mark.parametrize("kind", OVERLAP_KINDS)
+def test_test_entries_repeated_in_training_uploads_are_only_the_known_set(kind: str) -> None:
+    """Normalised and near-identical repeats, as an entry or as an earlier-entry line."""
+    assert_pinned(kind, found_overlap()[kind])
 
 
 def test_seed_and_real_rows_come_from_training_wells_only() -> None:

@@ -406,8 +406,16 @@ change.
 
 `tests/pipeline/test_leakage.py` reads the real prepared data and every training upload (the
 `distil/<task>/train*.jsonl` files, the generation outputs under `distil/runs` and the mixes in
-`data/mixes`) and is skipped where the data is absent, as in CI. It checks that:
+`data/mixes`) and is skipped where the data is absent, as in CI. The uploads behind both shipped
+students are required by name: `data/mixes/activity/real-all-syn-500/train.jsonl` (activity, slm
+0fa3da26) and `distil/problem/train_real.jsonl` (problem, slm 2142df14). Three uploads are not
+on this machine and so are not checked: the iteration-1 uploads of real rows capped per label
+(that file was later rebuilt with every real row), and the outputs of the two 1,500-row
+generations (G2 on the seeds, G3 on the capped real rows); none of them is behind a shipped model.
+It checks that:
 
+- every upload row has an entry to classify that the parser finds (some generated rows garble the
+  mark, for example "Entry to classiffy:");
 - no test-well entry is repeated, exactly or ignoring case, in any training upload, and no full
   model input either;
 - the seed rows and real training rows come from training wells only, and the 400 scored rows from
