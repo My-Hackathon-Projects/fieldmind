@@ -3,9 +3,11 @@ from pathlib import Path
 
 import pytest
 
+from pipeline.data.context import model_input
 from pipeline.data.distil_export import Row, read_rows
 from pipeline.evaluation.mix_sweep import (
     Mix,
+    build,
     build_mix,
     generated_rows,
     report_table,
@@ -17,9 +19,46 @@ REAL = [Row(f"real {i}", "ok") for i in range(10)]
 SYNTHETIC = [Row(f"syn {i}", "problem") for i in range(6)]
 
 
+TEST = [Row(model_input("POOH from 3255 m to 1756 m.", ["Pumped slug."]), "ok")]
+
+
 def test_generated_rows_are_the_ones_not_in_the_real_set() -> None:
     dataset = REAL[:4] + SYNTHETIC[:2]
-    assert generated_rows(dataset, REAL) == SYNTHETIC[:2]
+    assert generated_rows(dataset, REAL, TEST) == SYNTHETIC[:2]
+
+
+@pytest.mark.parametrize("user", [
+    TEST[0].user,
+    model_input("pooh  from 3255 M to\t1756 m.", ["Pumped slug."]),
+    model_input("POOH from 3255 m to 1756 m.", ["Circulated hole clean."]),
+    "POOH from 3255 m to 1756 m.",
+])
+def test_generated_rows_that_match_a_test_row_are_dropped(
+        user: str, capsys: pytest.CaptureFixture[str]) -> None:
+    dataset = [Row(user, "problem"), *SYNTHETIC[:2]]
+    assert generated_rows(dataset, REAL, TEST) == SYNTHETIC[:2]
+    assert "dropped 1 generated rows" in capsys.readouterr().err
+
+
+def write_task(distil: Path, real: list[Row]) -> None:
+    write_rows(real, distil / "problem" / "train_real.jsonl")
+    write_rows(TEST, distil / "problem" / "test.jsonl")
+
+
+def test_a_real_training_row_that_matches_a_test_row_stops_the_build(tmp_path: Path) -> None:
+    leaked = Row(model_input("POOH FROM 3255 m to 1756 m. ", ["Pumped slug."]), "ok")
+    write_task(tmp_path / "distil", [*REAL, leaked])
+    with pytest.raises(ValueError, match="1 real training rows"):
+        build("problem", None, tmp_path / "distil", tmp_path / "mixes")
+    assert not (tmp_path / "mixes").exists()
+
+
+def test_the_build_writes_the_real_only_mixes_without_a_generated_set(tmp_path: Path) -> None:
+    real = [Row(f"real {i}", "ok") for i in range(5000)]
+    write_task(tmp_path / "distil", real)
+    build("problem", None, tmp_path / "distil", tmp_path / "mixes")
+    assert sorted(p.name for p in (tmp_path / "mixes" / "problem").iterdir()) == [
+        "real-1500", "real-5000"]
 
 
 def test_read_rows_skips_a_leading_system_message(tmp_path: Path) -> None:
