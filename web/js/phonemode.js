@@ -1,5 +1,5 @@
 import { UNREACHABLE, getJson } from "./api.js";
-import { loadClassifier } from "./ondevice.js";
+import { loadClassifier, modelInput } from "./ondevice.js";
 import { showError, showStatus } from "./ui.js";
 
 const SWITCH_KEY = "fieldmind.ondevice";
@@ -8,6 +8,9 @@ const ON = "on";
 const MS_PER_S = 1000;
 const PERCENT = 100;
 const BYTES_PER_MB = 1024 * 1024;
+// The first entry pays for reading the long instructions once (about 6 s on an iPhone 17);
+// later entries reuse them (under 1 s). A warm-up entry pays it before the user is told "Ready".
+const WARM_UP_ENTRY = "Rigged up and held a toolbox talk.";
 
 // The prompt and labels are kept from the last visit, so the model also starts without the laptop.
 async function problemModel() {
@@ -55,8 +58,10 @@ export function initPhoneMode(toggle, status, progress) {
           if (toggle.checked) showProgress(status, progress, step);
         },
       });
+      showStatus(status, "Preparing the model on this phone...");
+      const warm = await loaded.classify(modelInput(WARM_UP_ENTRY, []));
       classifier = loaded;
-      const seconds = (loaded.loadMs / MS_PER_S).toFixed(1);
+      const seconds = ((loaded.loadMs + warm.ms) / MS_PER_S).toFixed(1);
       showStatus(status, `Ready on this phone (loaded in ${seconds} s)`);
     } catch (err) {
       toggle.checked = false;

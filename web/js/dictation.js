@@ -1,4 +1,4 @@
-import { transcribe } from "./api.js";
+import { UNREACHABLE, transcribe } from "./api.js";
 import { holdToSpeak } from "./recorder.js";
 import { formatMs, showError, showStatus } from "./ui.js";
 
@@ -14,7 +14,10 @@ export function bindDictation(button, textbox, message) {
         textbox.value = [textbox.value.trim(), text.trim()].filter(Boolean).join(" ");
         showStatus(message, `Transcribed in ${formatMs(ms)}. Edit the text if needed.`);
       } catch (err) {
-        showError(message, err);
+        showError(message, err.status === UNREACHABLE
+          ? new Error("Voice needs the laptop. Without it, use the microphone key on the "
+            + "phone's keyboard to dictate.")
+          : err);
       }
     },
     onError(err) {
