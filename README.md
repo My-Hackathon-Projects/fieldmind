@@ -111,11 +111,11 @@ request per label, and it has not been re-timed since.
 
 ## Run it yourself
 
-Requires macOS (tested) or Linux, Python 3.11 and [Homebrew](https://brew.sh). Only the downloads
+Requires macOS (tested) or Linux, Python 3.12 and [Homebrew](https://brew.sh). Only the downloads
 need internet; `make serve` runs offline.
 
 ```bash
-python3.11 -m venv .venv
+python3.12 -m venv .venv
 make install install-build
 make lint typecheck test
 make raw-data data baselines db

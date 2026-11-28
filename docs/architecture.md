@@ -1190,7 +1190,7 @@ If a judge asks "why is Tavily not used at run time?": "Because the whole point 
 ### 16.1 Setup (no product code)
 
 - [ ] All accounts (3.4). `distil signup`. Ask about hackathon credits.
-- [ ] Install Python 3.11+, llama.cpp, mkcert. Download Qwen3-4B-Instruct-2507, base Qwen3-0.6B GGUF, Whisper `small.en`, Phonon (section 9).
+- [ ] Install Python 3.12+, llama.cpp, mkcert. Download Qwen3-4B-Instruct-2507, base Qwen3-0.6B GGUF, Whisper `small.en`, Phonon (section 9).
 - [ ] Router + fixed IP + mkcert on both phones. Test the mic on a 5-line test page over HTTPS. (test early)
 - [ ] Post the Discord questions (17.2).
 
