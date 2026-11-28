@@ -176,7 +176,7 @@ const cache = {{ match: async () => "cached", put: async () => {{}} }};
 const caches = {{ open: async () => cache }};
 const fetch = async (request) => {{ fetched.push(new URL(request.url).pathname); return "fresh"; }};
 vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"),
-  {{ self, caches, fetch, URL, console }});
+  {{ self, caches, fetch, URL, console, AbortSignal }});
 const serve = async (path) => {{
   let answer;
   const pending = [];
@@ -197,9 +197,36 @@ const vendorFetches = fetched.length;
 served.shell = await serve("/js/main.js");
 process.stdout.write(JSON.stringify({{ served, vendorFetches, fetched }}));
 """
+    # Online, app files come fresh from the laptop so a page never mixes two versions of its code.
     assert json.loads(_node(script)) == {
-        "served": {"wasm": "cached", "compat": "cached", "shell": "cached"},
+        "served": {"wasm": "cached", "compat": "cached", "shell": "fresh"},
         "vendorFetches": 0, "fetched": ["/js/main.js"]}
+
+
+@needs_node
+def test_service_worker_serves_the_cached_app_when_the_laptop_is_unreachable() -> None:
+    script = f"""
+import {{ readFileSync }} from "node:fs";
+import vm from "node:vm";
+const listeners = {{}};
+const self = {{
+  location: {{ origin: "http://phone" }},
+  addEventListener: (type, fn) => {{ listeners[type] = fn; }},
+}};
+const cache = {{ match: async () => "cached", put: async () => {{}} }};
+const caches = {{ open: async () => cache }};
+const fetch = async () => {{ throw new TypeError("Load failed"); }};
+vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"),
+  {{ self, caches, fetch, URL, console, AbortSignal }});
+let answer;
+listeners.fetch({{
+  request: {{ method: "GET", url: "http://phone/js/main.js" }},
+  respondWith: (promise) => {{ answer = promise; }},
+  waitUntil: () => {{}},
+}});
+process.stdout.write(JSON.stringify(await answer));
+"""
+    assert json.loads(_node(script)) == "cached"
 
 
 @needs_node

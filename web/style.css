@@ -31,7 +31,8 @@ html {
 body {
   margin: 0 auto;
   max-width: 760px;
-  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+  /* iOS blurs a band of content below the status bar in a home-screen app. */
+  padding: calc(var(--gap) + env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
     max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
   background: var(--bg);
   color: var(--text);

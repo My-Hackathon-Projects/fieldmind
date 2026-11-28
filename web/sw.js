@@ -1,4 +1,6 @@
-const CACHE = "fieldmind-shell-v3";
+const CACHE = "fieldmind-shell-v4";
+// Long enough for the laptop on a busy Wi-Fi, short enough that offline starts stay quick.
+const SHELL_TIMEOUT_MS = 4000;
 const VENDOR = "/vendor/";
 const SHELL = [
   "/",
@@ -36,19 +38,20 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Serve the cached shell at once so the app starts without the laptop, then refresh the copy.
-// Only the shell is handled; /api/, /models/ and every other request go straight to the network.
+// The shell comes from the laptop whenever it answers, so every file of a page is from one
+// version (a cached old module next to a new one stops the app from starting). Without the
+// laptop the cached copy starts the app. /api/, /models/ and other requests are not handled.
 async function fromShell(event) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(event.request, { ignoreSearch: true });
-  const fresh = fetch(event.request).then((response) => {
+  try {
+    const response = await fetch(event.request, { signal: AbortSignal.timeout(SHELL_TIMEOUT_MS) });
     if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
     return response;
-  });
-  if (!cached) return fresh;
-  event.waitUntil(
-    fresh.catch((err) => console.warn(`Shell refresh failed for ${event.request.url}`, err)));
-  return cached;
+  } catch (err) {
+    const cached = await cache.match(event.request, { ignoreSearch: true });
+    if (cached) return cached;
+    throw err;
+  }
 }
 
 // The vendored runtime changes only together with CACHE, so a refresh would download its 10 to
