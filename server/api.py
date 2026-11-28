@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from pipeline.data.labels import PROBLEM
-from pipeline.paths import inside
+from pipeline.paths import inside, owner_only
 from server.auth import require_token
 from server.prompts import ACTIVITY, Source, load_prompts
 from server.question import Question, parse_question
@@ -136,10 +136,18 @@ def model_url(task: str, path: Path) -> str:
     return f"{MODELS_PATH}/{_model_file(task)}?v={stat.st_size:x}-{stat.st_mtime_ns:x}"
 
 
+def _served_file(path: Path, folder: Path) -> Path:
+    """The resolved path, refused when it leads outside folder or when another account could
+    replace it or, while it is missing, create it."""
+    resolved = inside(path, folder)
+    owner_only(next(part for part in (resolved, *resolved.parents) if part.exists()))
+    return resolved
+
+
 def model_files(settings: Settings) -> APIRouter:
     """Exactly the two classifier files, for the phone to run them; nothing else in models/."""
-    files = {_model_file(ACTIVITY): inside(settings.activity_model, settings.models_dir),
-             _model_file(PROBLEM): inside(settings.problem_model, settings.models_dir)}
+    files = {_model_file(ACTIVITY): _served_file(settings.activity_model, settings.models_dir),
+             _model_file(PROBLEM): _served_file(settings.problem_model, settings.models_dir)}
     # Public on the LAN like the app shell: wllama sizes the download with a HEAD request that
     # carries no headers, so it cannot send the pairing token.
     router = APIRouter(prefix=MODELS_PATH)

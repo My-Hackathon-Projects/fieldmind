@@ -1,5 +1,6 @@
 import asyncio
 import json
+import stat
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
 from pathlib import Path
@@ -642,4 +643,27 @@ def test_a_model_file_outside_the_models_folder_is_refused_at_start(tmp_path: Pa
     settings = replace(SETTINGS, models_dir=tmp_path / "models", activity_model=outside,
                        problem_model=outside, data_dir=tmp_path)
     with pytest.raises(ValueError, match="outside"):
+        Api(settings=settings)
+
+
+def test_a_model_file_other_accounts_can_change_is_refused_at_start(tmp_path: Path) -> None:
+    model = tmp_path / "fm-activity-q8_0.gguf"
+    model.write_bytes(GGUF["activity"])
+    model.chmod(model.stat().st_mode | stat.S_IWGRP)
+    settings = replace(SETTINGS, models_dir=tmp_path, activity_model=model,
+                       problem_model=tmp_path / "fm-problem-q8_0.gguf", data_dir=tmp_path)
+
+    with pytest.raises(PermissionError, match="writable by other accounts"):
+        Api(settings=settings)
+
+
+def test_a_missing_model_file_in_a_folder_others_can_write_is_refused_at_start(
+        tmp_path: Path) -> None:
+    models = tmp_path / "models"
+    models.mkdir()
+    models.chmod(models.stat().st_mode | stat.S_IWGRP)
+    settings = replace(SETTINGS, models_dir=models, activity_model=models / "activity.gguf",
+                       problem_model=models / "problem.gguf", data_dir=tmp_path)
+
+    with pytest.raises(PermissionError, match="writable by other accounts"):
         Api(settings=settings)
