@@ -180,7 +180,7 @@ const self = {{
 const cache = {{ match: async () => "cached", put: async () => {{}} }};
 const caches = {{ open: async () => cache }};
 const fetch = async (target) => {{
-  fetched.push(new URL(target.url ?? target).pathname);
+  fetched.push(new URL(target.url ?? target, "http://phone").pathname);
   return "fresh";
 }};
 vm.runInNewContext(readFileSync({json.dumps(str(WEB / "sw.js"))}, "utf8"),

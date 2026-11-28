@@ -41,14 +41,14 @@ self.addEventListener("activate", (event) => {
 // The shell comes from the laptop whenever it answers, so every file of a page is from one
 // version (a cached old module next to a new one stops the app from starting). Without the
 // laptop the cached copy starts the app. /api/, /models/ and other requests are not handled.
-async function fromShell(event, url) {
+async function fromShell(event, path) {
   const cache = await caches.open(CACHE);
   try {
-    const response = await fetch(url.href, { signal: AbortSignal.timeout(SHELL_TIMEOUT_MS) });
-    if (response.ok) event.waitUntil(cache.put(url.href, response.clone()));
+    const response = await fetch(path, { signal: AbortSignal.timeout(SHELL_TIMEOUT_MS) });
+    if (response.ok) event.waitUntil(cache.put(path, response.clone()));
     return response;
   } catch (err) {
-    const cached = await cache.match(url.href, { ignoreSearch: true });
+    const cached = await cache.match(path, { ignoreSearch: true });
     if (cached) return cached;
     throw err;
   }
@@ -56,24 +56,25 @@ async function fromShell(event, url) {
 
 // The vendored runtime changes only together with CACHE, so a refresh would download its 10 to
 // 17 MB wasm files again on every start for nothing.
-async function fromVendor(event, url) {
+async function fromVendor(event, path) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(url.href, { ignoreSearch: true });
+  const cached = await cache.match(path, { ignoreSearch: true });
   if (cached) return cached;
-  const response = await fetch(url.href);
-  if (response.ok) event.waitUntil(cache.put(url.href, response.clone()));
+  const response = await fetch(path);
+  if (response.ok) event.waitUntil(cache.put(path, response.clone()));
   return response;
 }
 
-// The worker only ever fetches the app's own shell files from the laptop that served it, by a URL
-// checked here. A request to any other origin is refused; /api/ and /models/ on the laptop pass
-// straight to the network without the worker.
+// The worker only ever fetches the app's own shell files, and only by a path taken from the SHELL
+// list itself, so nothing from the request reaches fetch. A request to any other origin is
+// refused; /api/ and /models/ on the laptop pass straight to the network without the worker.
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) {
     event.respondWith(Response.error());
     return;
   }
-  if (event.request.method !== "GET" || !SHELL.includes(url.pathname)) return;
-  event.respondWith(url.pathname.startsWith(VENDOR) ? fromVendor(event, url) : fromShell(event, url));
+  const path = SHELL.find((entry) => entry === url.pathname);
+  if (event.request.method !== "GET" || path === undefined) return;
+  event.respondWith(path.startsWith(VENDOR) ? fromVendor(event, path) : fromShell(event, path));
 });
