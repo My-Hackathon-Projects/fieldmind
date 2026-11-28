@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -7,10 +8,12 @@ from typing import Any
 import pytest
 
 from pipeline.inference.merge_lora import (
+    LOCAL_BASE_FILES,
     PINNED_BASES,
     Base,
     base_model_name,
     is_vision_language,
+    load_local_base_files,
     merge,
     model_folders,
     readable_by_converter,
@@ -24,23 +27,54 @@ def test_base_model_name_comes_from_the_adapter_config(tmp_path: Path) -> None:
     assert base_model_name(tmp_path) == "Qwen/Qwen3-0.6B"
 
 
+LOCAL_CONFIG = b'{"architectures": ["Qwen3ForCausalLM"]}'
+LOCAL_FILES = {"Qwen/Qwen3-0.6B": {"config.json": hashlib.sha256(LOCAL_CONFIG).hexdigest()}}
+
+
+def local_copy(local_models: Path, config: bytes = LOCAL_CONFIG) -> Path:
+    local = local_models / "Qwen3-0.6B"
+    local.mkdir(parents=True)
+    (local / "config.json").write_bytes(config)
+    return local
+
+
 def test_a_local_copy_of_the_base_is_preferred(tmp_path: Path) -> None:
-    local = tmp_path / "Qwen3-0.6B"
-    local.mkdir()
-    (local / "config.json").write_text("{}")
-    assert resolve_base("Qwen/Qwen3-0.6B", tmp_path) == Base(
+    local = local_copy(tmp_path)
+    assert resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES) == Base(
         "Qwen/Qwen3-0.6B", str(local.resolve()), None)
-    assert resolve_base("Qwen/Qwen3.5-0.8B", tmp_path) == Base(
+    assert resolve_base("Qwen/Qwen3.5-0.8B", tmp_path, LOCAL_FILES) == Base(
         "Qwen/Qwen3.5-0.8B", "Qwen/Qwen3.5-0.8B", PINNED_BASES["Qwen/Qwen3.5-0.8B"])
 
 
 def test_a_local_copy_others_can_write_is_refused(tmp_path: Path) -> None:
-    local = tmp_path / "Qwen3-0.6B"
-    local.mkdir()
-    (local / "config.json").write_text("{}")
-    local.chmod(0o777)
+    local_copy(tmp_path).chmod(0o777)
     with pytest.raises(PermissionError, match="writable by other accounts"):
-        resolve_base("Qwen/Qwen3-0.6B", tmp_path)
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
+
+
+def test_a_local_copy_that_differs_from_its_pinned_digest_is_refused(tmp_path: Path) -> None:
+    local_copy(tmp_path, b'{"architectures": ["SomethingElse"]}')
+    with pytest.raises(ValueError, match="config.json has sha256 .* not the pinned"):
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
+
+
+def test_a_local_copy_missing_a_pinned_file_is_refused(tmp_path: Path) -> None:
+    local_copy(tmp_path)
+    pinned = {"Qwen/Qwen3-0.6B": {**LOCAL_FILES["Qwen/Qwen3-0.6B"], "model.safetensors": "0" * 64}}
+    with pytest.raises(FileNotFoundError, match="model.safetensors"):
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, pinned)
+
+
+def test_a_local_copy_of_a_base_without_pinned_digests_is_refused(tmp_path: Path) -> None:
+    local_copy(tmp_path)
+    with pytest.raises(ValueError, match="no pinned digests"):
+        resolve_base("Qwen/Qwen3-0.6B", tmp_path, {})
+
+
+def test_every_pinned_local_copy_names_a_pinned_base_and_full_sha256_digests() -> None:
+    assert set(LOCAL_BASE_FILES) <= set(PINNED_BASES)
+    digests = [sha for files in LOCAL_BASE_FILES.values() for sha in files.values()]
+    assert digests and all(len(sha) == 64 and int(sha, 16) >= 0 for sha in digests)
 
 
 def test_a_base_outside_the_allow_list_is_refused(tmp_path: Path) -> None:
@@ -140,3 +174,11 @@ def test_merge_folders_must_stay_inside_models(tmp_path: Path) -> None:
         models / "activity").resolve()
     with pytest.raises(ValueError, match="outside"):
         model_folders(models / ".." / "elsewhere", models / "out", models)
+
+
+
+def test_local_digests_pinned_at_another_commit_are_refused(tmp_path: Path) -> None:
+    record = tmp_path / "local_bases.json"
+    record.write_text(json.dumps({"Qwen/Qwen3-0.6B": {"commit": "0" * 40, "files": []}}))
+    with pytest.raises(ValueError, match="pins Qwen/Qwen3-0.6B at commit 0+, but PINNED_BASES"):
+        load_local_base_files(record)

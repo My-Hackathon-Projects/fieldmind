@@ -3,12 +3,15 @@
 Run: python -m pipeline.inference.merge_lora <model-dir> <out-dir>   (needs make install-build)
 <model-dir> is the extracted `distil slm download` folder holding model-adapter/.
 A base model already in models/hf/<name> is used instead of the Hub, so this works offline.
-Only the bases in PINNED_BASES are accepted, each fetched from the Hub at its pinned commit.
+Only the bases in PINNED_BASES are accepted, each fetched from the Hub at its pinned commit; a
+local copy must match the digests in LOCAL_BASE_FILES.
 """
 
 import argparse
+import hashlib
 import json
 import shutil
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -29,6 +32,29 @@ PINNED_BASES = {
     "Qwen/Qwen3.5-0.8B": "2fc06364715b967f1860aea9cf38778875588b17",
     "Qwen/Qwen3.5-2B": "15852e8c16360a2fea060d615a32b45270f8a8fc",
 }
+# SHA-256 of every file the merge reads from a local copy in models/hf/, with the commit it was
+# downloaded at; see load_local_base_files.
+LOCAL_BASES_FILE = Path(__file__).with_name("local_bases.json")
+
+
+def load_local_base_files(path: Path = LOCAL_BASES_FILE) -> dict[str, dict[str, str]]:
+    """The pinned digests of each local base copy, by base and file name.
+
+    They were taken from the copy the shipped models were built from. It was downloaded at the
+    pinned commit, and its download records hold the Hub's sha256 for the two large files and git
+    blob ids for the rest, all of which match these files. A record whose commit is not the one
+    in PINNED_BASES is refused, so the digests and the pin cannot drift apart.
+    """
+    bases = json.loads(path.read_text())
+    for name, record in bases.items():
+        if record["commit"] != PINNED_BASES.get(name):
+            raise ValueError(f"{path} pins {name} at commit {record['commit']}, but PINNED_BASES "
+                             f"pins it at {PINNED_BASES.get(name)}")
+    return {name: {entry["name"]: entry["sha256"] for entry in record["files"]}
+            for name, record in bases.items()}
+
+
+LOCAL_BASE_FILES = load_local_base_files()
 
 
 @dataclass(frozen=True)
@@ -51,15 +77,38 @@ def base_model_name(adapter_dir: Path) -> str:
     return str(config["base_model_name_or_path"])
 
 
-def resolve_base(name: str, local_models: Path = LOCAL_MODELS) -> Base:
-    """A local copy (models/hf/Qwen3-0.6B for Qwen/Qwen3-0.6B) when present, else the Hub name
-    at its pinned commit; a base outside PINNED_BASES is refused."""
+def sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def check_local_copy(name: str, folder: Path,
+                     local_files: Mapping[str, Mapping[str, str]]) -> None:
+    """Refuse a local copy unless every pinned file of the base has its pinned digest."""
+    pinned = local_files.get(name)
+    if not pinned:
+        raise ValueError(f"{folder} has no pinned digests for {name}; remove it so {name} loads "
+                         f"from the Hub at commit {PINNED_BASES[name]}")
+    for file_name, expected in pinned.items():
+        actual = sha256(folder / file_name)
+        if actual != expected:
+            raise ValueError(f"{folder / file_name} has sha256 {actual}, not the pinned {expected} "
+                             f"of {name} at commit {PINNED_BASES[name]}")
+
+
+def resolve_base(name: str, local_models: Path = LOCAL_MODELS,
+                 local_files: Mapping[str, Mapping[str, str]] = LOCAL_BASE_FILES) -> Base:
+    """A local copy (models/hf/Qwen3-0.6B for Qwen/Qwen3-0.6B) when present and matching its
+    pinned digests, else the Hub name at its pinned commit; a base outside PINNED_BASES is
+    refused."""
     if name not in PINNED_BASES:
         raise ValueError(f"base model {name} is not one of the pinned bases: "
                          f"{', '.join(sorted(PINNED_BASES))}")
     local = local_models / name.split("/")[-1]
     if (local / "config.json").exists():
-        return Base(name, str(owner_only(local)), None)
+        folder = owner_only(local)
+        check_local_copy(name, folder, local_files)
+        return Base(name, str(folder), None)
     return Base(name, name, PINNED_BASES[name])
 
 

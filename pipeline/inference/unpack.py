@@ -5,22 +5,16 @@ The archive's SHA-256 is printed and written next to it as <archive>.sha256.
 """
 
 import argparse
-import hashlib
 import shutil
 import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from pipeline.inference.merge_lora import MODELS_DIR
+from pipeline.inference.merge_lora import MODELS_DIR, sha256
 from pipeline.paths import inside, owner_only
 
 ADAPTER_CONFIG = PurePosixPath("model-adapter") / "adapter_config.json"
 DIGEST_SUFFIX = ".sha256"
-
-
-def sha256(archive: Path) -> str:
-    with archive.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def checked_members(archive: tarfile.TarFile, path: Path) -> list[tarfile.TarInfo]:
