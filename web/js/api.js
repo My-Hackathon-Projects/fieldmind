@@ -2,6 +2,8 @@ const TOKEN_KEY = "fieldmind.token";
 const SERVICE_UNAVAILABLE = 503;
 export const UNREACHABLE = 0;
 export const SERVER_DOWN_EVENT = "fieldmind:server-down";
+export const UNPAIRED_EVENT = "fieldmind:unpaired";
+const UNAUTHORIZED = 401;
 // Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
 const REQUEST_TIMEOUT_MS = 90000;
 
@@ -45,7 +47,7 @@ function describe(detail) {
 
 function errorMessage(path, status, detail) {
   switch (status) {
-    case 401:
+    case UNAUTHORIZED:
       return "Not paired with this laptop, or the pairing changed. Scan the pairing QR code again, "
         + "or paste the pairing address at the top.";
     case 404:
@@ -90,6 +92,9 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
   if (!response.ok) {
     if (response.status === SERVICE_UNAVAILABLE) {
       window.dispatchEvent(new Event(SERVER_DOWN_EVENT));
+    }
+    if (response.status === UNAUTHORIZED) {
+      window.dispatchEvent(new Event(UNPAIRED_EVENT));
     }
     throw new ApiError(errorMessage(path, response.status, await readDetail(response)),
       response.status);

@@ -1,4 +1,4 @@
-import { SERVER_DOWN_EVENT, getJson, isPaired } from "./api.js";
+import { SERVER_DOWN_EVENT, UNPAIRED_EVENT, getJson, isPaired } from "./api.js";
 
 const HEALTH_POLL_MS = 30000;
 const byId = (id) => document.getElementById(id);
@@ -36,6 +36,10 @@ export function startStatusLine() {
     checkHealth();
   });
   window.addEventListener(SERVER_DOWN_EVENT, checkHealth);
+  // A copied or old token is rejected by the laptop; show the way to pair again.
+  window.addEventListener(UNPAIRED_EVENT, () => {
+    byId("pairing").hidden = false;
+  });
   checkHealth();
   setInterval(checkHealth, HEALTH_POLL_MS);
 }
