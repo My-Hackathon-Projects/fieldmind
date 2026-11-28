@@ -4,6 +4,7 @@ CI installs only requirements.txt and requirements-dev.txt, so a module that imp
 from requirements-build.txt at load time passes locally but breaks collection in CI.
 """
 
+import ast
 import re
 import subprocess
 import sys
@@ -82,3 +83,26 @@ def test_modules_import_without_build_only_packages() -> None:
         "Move the import of a build-only package into the function that needs it:\n"
         + result.stdout + result.stderr
     )
+
+
+def imported_top_level_modules() -> set[str]:
+    names: set[str] = set()
+    for package in CHECKED_PACKAGES:
+        for path in (ROOT / package).rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text())):
+                if isinstance(node, ast.Import):
+                    names.update(alias.name.split(".")[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                    names.add(node.module.split(".")[0])
+    return names
+
+
+def test_build_only_imports_have_typed_stubs() -> None:
+    # CI type-checks without the build-only packages installed, so mypy must find their types in
+    # typings/ rather than in a local site-packages that CI does not have.
+    missing = sorted(name for name in imported_top_level_modules() & build_only_modules()
+                     if not (ROOT / "typings" / name).is_dir()
+                     and not (ROOT / "typings" / f"{name}.pyi").is_file())
+    assert not missing, (
+        "Add a typed stub under typings/ for each build-only package the code imports "
+        f"(only the names it uses): {missing}")
