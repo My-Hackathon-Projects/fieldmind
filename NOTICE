@@ -1,0 +1,31 @@
+FieldMind
+Copyright (c) 2026 FieldMind contributors. The code in this repository is MIT licensed (see LICENSE).
+
+This product uses third-party data and models that are NOT included in this repository.
+Scripts download them; each keeps its own licence.
+
+DATA
+
+Volve daily drilling reports
+  Source: Hugging Face dataset bengsoon/volve_daily_drilling_report, derived from the Equinor Volve
+  data release (https://www.equinor.com/en/energy/volve-data-sharing).
+  Volve data (c) Equinor and the Volve licence partners, licensed under the Equinor Open Data Licence.
+  The data may not be sold. It is never committed to this repository.
+
+MODELS
+
+Qwen3-0.6B (Qwen team, Alibaba Cloud)                 Apache License 2.0
+  Base model of the fine-tuned classifiers and of the benchmark baseline.
+Gemma 3 4B and 1B instruct (Google)                   Gemma Terms of Use
+  Answer model, run as GGUF files from ggml-org.
+Gradium Phonon 31m English (gradium/phonon-31m-en)    Apache License 2.0
+  Text to speech. The multilingual 40m model (CC BY-NC) is not used.
+Whisper small.en and base.en (OpenAI), CTranslate2 conversions by Systran    MIT License
+  Speech to text through faster-whisper.
+
+SOFTWARE USED AT RUN TIME (installed, not vendored)
+
+llama.cpp (ggml-org)          MIT License
+faster-whisper (SYSTRAN)      MIT License
+chDB (ClickHouse)             Apache License 2.0
+FastAPI                       MIT License
