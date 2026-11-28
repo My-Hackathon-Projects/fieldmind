@@ -144,3 +144,14 @@ def test_servers_and_api_share_the_keys_and_stop_after_the_api(
     assert events == [f"start [8081, 8082, 8083, 8084] {config.llm_key}",
                       f"api 0.0.0.0 {config.llm_key} {config.token}", "stop"]
     assert config.logs_dir.is_dir()
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
+def test_a_loopback_address_warns_that_no_phone_can_pair(host: str) -> None:
+    warning = serve.loopback_warning(host)
+    assert warning is not None and "FM_HOST_IP" in warning
+
+
+@pytest.mark.parametrize("host", ["192.168.8.10", "0.0.0.0", "laptop.lan"])
+def test_a_lan_address_gives_no_warning(host: str) -> None:
+    assert serve.loopback_warning(host) is None

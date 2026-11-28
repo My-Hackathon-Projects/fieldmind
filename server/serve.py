@@ -6,6 +6,7 @@ Each model server logs to <logs_dir>/<name>.log.
 """
 
 import argparse
+import ipaddress
 import logging
 import os
 import signal
@@ -20,6 +21,7 @@ from pipeline.inference.llama_server import ServerSpec, running_servers
 from server.settings import Settings, settings
 
 APP = "server.app:app"
+LOCALHOST = "localhost"
 DEFAULT_HOST = "127.0.0.1"
 KEY_FILE = "key.pem"
 CERT_FILE = "cert.pem"
@@ -68,6 +70,18 @@ def port_of(url: str) -> int:
     return port
 
 
+def loopback_warning(host: str) -> str | None:
+    """Why a phone cannot pair when the API listens only on this laptop, else None."""
+    try:
+        loopback = host == LOCALHOST or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return None
+    if not loopback:
+        return None
+    return (f"the API listens on {host} only, so no phone can reach it; set FM_HOST_IP in .env "
+            "to the laptop's Wi-Fi address (or run make serve HOST=<address>) to pair a phone")
+
+
 def run_api(config: Settings, host: str) -> None:
     uvicorn.run(APP, host=host, port=config.port, workers=1,
                 ssl_keyfile=str(config.certs_dir / KEY_FILE),
@@ -89,6 +103,8 @@ def serve(config: Settings, with_base: bool, host: str) -> None:
     with running_servers(specs, config.llm_key):
         log.info("model servers ready: %s; logs in %s",
                  ", ".join(f"{s.name} {s.url}" for s in servers), config.logs_dir)
+        if warning := loopback_warning(host):
+            log.warning(warning)
         run_api(config, host)
 
 
