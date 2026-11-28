@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # Third-party files are kept byte for byte as their authors published them.
 VENDORED = ("web/vendor/",)
 BINARY_SUFFIXES = (".png", ".gguf", ".wasm")
-EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿⬀-⯿️‍]")
-DASHES = re.compile("[–—]")
+EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
+DASHES = re.compile("[\u2013\u2014]")
 
 
 def tracked_text_files() -> list[Path]:
