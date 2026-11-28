@@ -14,6 +14,15 @@ def test_scores_match_hand_computed_values() -> None:
     assert "f1" not in scores(y_true, y_pred)
 
 
+def test_prose_answers_count_as_wrong_without_adding_classes() -> None:
+    y_true = ["problem", "ok", "ok", "ok"]
+    y_pred = ["problem", "ok", "The entry describes routine work", "ok"]
+    result = scores(y_true, y_pred, positive="problem")
+    assert result["accuracy"] == 0.75
+    assert result["f1"] == 1.0
+    assert result["macro_f1"] == round((1.0 + 0.8) / 2, 4)
+
+
 @pytest.mark.parametrize(("text", "expected"), [
     ("Overpull 25 t at 2840 m, worked pipe free", "problem"),
     ("Pack-off while circulating", "problem"),

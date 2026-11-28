@@ -1,9 +1,12 @@
 from collections.abc import Sequence
 
 def accuracy_score(y_true: Sequence[str], y_pred: Sequence[str]) -> float: ...
-def f1_score(y_true: Sequence[str], y_pred: Sequence[str], *, average: str = ...,
+def f1_score(y_true: Sequence[str], y_pred: Sequence[str], *, labels: Sequence[str] = ...,
+             average: str = ...,
              pos_label: str = ..., zero_division: float = ...) -> float: ...
-def precision_score(y_true: Sequence[str], y_pred: Sequence[str], *, average: str = ...,
+def precision_score(y_true: Sequence[str], y_pred: Sequence[str], *,
+                    labels: Sequence[str] = ..., average: str = ...,
                     pos_label: str = ..., zero_division: float = ...) -> float: ...
-def recall_score(y_true: Sequence[str], y_pred: Sequence[str], *, average: str = ...,
+def recall_score(y_true: Sequence[str], y_pred: Sequence[str], *,
+                 labels: Sequence[str] = ..., average: str = ...,
                  pos_label: str = ..., zero_division: float = ...) -> float: ...
