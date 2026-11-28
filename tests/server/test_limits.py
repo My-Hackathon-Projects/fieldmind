@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from server.app import create_app
 from server.prompts import Source
+from server.question import Question
 from server.settings import Settings, load_settings
 from server.store import Entry
 from server.voice.base import Transcript
@@ -61,6 +62,10 @@ class FakeStore:
 class FakeRetriever:
     def similar(self, text: str, k: int,
                 wellbore: str | None = None) -> list[tuple[Entry, float]]:
+        return [(ENTRY, 1.0)]
+
+    def ask(self, question: Question, k: int,
+            wellbore: str | None = None) -> list[tuple[Entry, float]]:
         return [(ENTRY, 1.0)]
 
     def add(self, entry: Entry) -> None:
