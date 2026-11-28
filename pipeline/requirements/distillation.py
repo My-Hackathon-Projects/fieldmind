@@ -1,0 +1,224 @@
+"""Proof that the shipped GGUFs are the distil labs trainings, and differ from the base model."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from pipeline.requirements import metrics
+from pipeline.requirements.gguf import compare
+from pipeline.requirements.model import (
+    EVALUATE_HINT,
+    Context,
+    Result,
+    Status,
+    sha256_file,
+    shown,
+    skip_missing,
+)
+from pipeline.requirements.provenance import (
+    ADAPTER_FILES,
+    BASE_GGUF,
+    BUILD_COMMAND,
+    BYTE_IDENTICAL,
+    IDS_FILE,
+    MANIFEST,
+    REBUILD_COMMAND,
+    SAME_WEIGHTS,
+    SHIPPED,
+    read_ids,
+    tar_member_digests,
+)
+
+README = Path("README.md")
+# Hugging Face module name of a LoRA target: the GGUF tensor kind it becomes.
+GGUF_KINDS = {"q_proj": "attn_q.weight", "k_proj": "attn_k.weight", "v_proj": "attn_v.weight",
+              "o_proj": "attn_output.weight"}
+DOWNLOAD_STEPS = ("download", "extract")
+BUILD_STEPS = ("merge", "convert", "quantise")
+
+
+class ManifestError(ValueError):
+    """distil/provenance.json is missing or lacks a record."""
+
+
+def load_manifest(root: Path) -> dict[str, Any]:
+    path = root / MANIFEST
+    if not path.is_file():
+        raise ManifestError(f"{MANIFEST} not found; run {BUILD_COMMAND}")
+    data = json.loads(path.read_text())
+    if not isinstance(data, dict):
+        raise ManifestError(f"{MANIFEST} must hold a JSON object")
+    return data
+
+
+def model_records(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    records = {m.get("task"): m for m in manifest.get("models", []) if isinstance(m, dict)}
+    missing = [model.task for model in SHIPPED if model.task not in records]
+    if missing:
+        raise ManifestError(f"{MANIFEST} has no record for {', '.join(missing)}; "
+                            f"run {BUILD_COMMAND}")
+    return {model.task: records[model.task] for model in SHIPPED}
+
+
+def rehash(root: Path, files: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """Files whose digest no longer matches the manifest, and files that are not present."""
+    changed, missing = [], []
+    for record in files:
+        path = root / record["path"]
+        if not path.is_file():
+            missing.append(record["path"])
+        elif sha256_file(path) != record["sha256"]:
+            changed.append(record["path"])
+    return changed, missing
+
+
+def _traced(ctx: Context, steps: tuple[str, ...], what: str) -> Result:
+    try:
+        records = model_records(load_manifest(ctx.root))
+    except ManifestError as err:
+        return Result(Status.FAIL, str(err), (str(MANIFEST),))
+    files = [s for r in records.values() for s in r["chain"] if s["step"] in steps]
+    changed, missing = rehash(ctx.root, files)
+    evidence = (str(MANIFEST), *(f["path"] for f in files))
+    if changed:
+        return Result(Status.FAIL, f"sha256 differs from {MANIFEST}: {', '.join(changed)}; "
+                                   f"rebuild or run {BUILD_COMMAND}", evidence)
+    if missing:
+        return skip_missing(missing)
+    return Result(Status.PASS, f"{what}: {len(files)} files re-hashed, every sha256 matches "
+                               f"{MANIFEST}", evidence)
+
+
+def ids_recorded(ctx: Context) -> Result:
+    try:
+        records = model_records(load_manifest(ctx.root))
+    except ManifestError as err:
+        return Result(Status.FAIL, str(err), (str(MANIFEST),))
+    readme = (ctx.root / README).read_text()
+    ids_path = ctx.root / IDS_FILE
+    ids = read_ids(ids_path.read_text()) if ids_path.is_file() else None
+    problems = []
+    for model in SHIPPED:
+        if records[model.task].get("slm_id") != model.slm_id:
+            problems.append(f"{MANIFEST} names another {model.task} id; run {BUILD_COMMAND}")
+        if model.slm_id not in readme:
+            problems.append(f"README does not name the {model.task} id {model.slm_id}")
+        if ids is not None and ids.get(model.ids_name) != model.slm_id:
+            problems.append(f"{IDS_FILE} maps {model.ids_name} to {ids.get(model.ids_name)}")
+    evidence = (str(README), str(MANIFEST), str(IDS_FILE))
+    if problems:
+        return Result(Status.FAIL, "; ".join(problems), evidence)
+    shipped = ", ".join(f"{m.task} {m.slm_id} ({m.ids_name})" for m in SHIPPED)
+    cross = (f"and in {IDS_FILE}" if ids is not None
+             else f"({IDS_FILE} not present, so not cross-checked)")
+    return Result(Status.PASS, f"distil labs trainings {shipped} are named in the README, "
+                               f"the manifest {cross}", evidence)
+
+
+def configs_recorded(ctx: Context) -> Result:
+    try:
+        records = model_records(load_manifest(ctx.root))
+    except ManifestError as err:
+        return Result(Status.FAIL, str(err), (str(MANIFEST),))
+    files = [c for r in records.values() for c in r.get("configs", [])]
+    no_cost = [task for task, r in records.items() if "cost_usd" not in r.get("lineage", {})]
+    changed, missing = rehash(ctx.root, files)
+    evidence = (str(MANIFEST), *(f["path"] for f in files))
+    if no_cost or changed:
+        return Result(Status.FAIL, f"no cost recorded for {no_cost}; changed since the manifest: "
+                                   f"{changed}; run {BUILD_COMMAND}", evidence)
+    if missing:
+        return skip_missing(missing)
+    costs = "; ".join(f"{task} training {r['slm_id']} cost {r['lineage']['cost_usd']}, "
+                      f"trained on Dataset {r['lineage']['parent']} (id "
+                      f"{r['lineage']['parent_id']})" for task, r in records.items())
+    return Result(Status.PASS, f"{len(files)} job descriptions and configs re-hashed and match; "
+                               f"{costs} (from the run logs)", evidence)
+
+
+def adapter_traced(ctx: Context) -> Result:
+    result = _traced(ctx, DOWNLOAD_STEPS, "model.tar and the extracted adapter")
+    if result.status is not Status.PASS:
+        return result
+    names = tuple(f"model-adapter/{name}" for name in ADAPTER_FILES)
+    for model in SHIPPED:
+        in_tar = tar_member_digests(ctx.root / model.folder / "model.tar", names)
+        for name, digest in in_tar.items():
+            if sha256_file(ctx.root / model.folder / name) != digest:
+                return Result(Status.FAIL, f"{model.folder / name} differs from the same file "
+                                           "inside model.tar", result.evidence)
+    return Result(Status.PASS, result.how + "; the extracted adapter equals the files inside "
+                                            "each model.tar", result.evidence)
+
+
+def gguf_traced(ctx: Context) -> Result:
+    return _traced(ctx, BUILD_STEPS, "merged weights, f16 GGUF and shipped Q8_0 GGUF")
+
+
+def rebuild_reproduces(ctx: Context) -> Result:
+    try:
+        manifest = load_manifest(ctx.root)
+        records = model_records(manifest)
+    except ManifestError as err:
+        return Result(Status.FAIL, str(err), (str(MANIFEST),))
+    rebuild = manifest.get("rebuild")
+    if not isinstance(rebuild, dict):
+        return Result(Status.FAIL, f"no rebuild recorded; run {REBUILD_COMMAND}",
+                      (str(MANIFEST),))
+    outcomes = {}
+    for result in rebuild.get("results", []):
+        shipped = {s["sha256"] for s in records[result["task"]]["chain"]}
+        stale = any(s["shipped_sha256"] not in shipped for s in result["steps"])
+        outcomes[result["task"]] = "stale" if stale else result["outcome"]
+    good = {BYTE_IDENTICAL, SAME_WEIGHTS}
+    summary = ", ".join(f"{task} {outcome}" for task, outcome in outcomes.items())
+    evidence = (str(MANIFEST), REBUILD_COMMAND)
+    if set(outcomes) != {m.task for m in SHIPPED} or not set(outcomes.values()) <= good:
+        return Result(Status.FAIL, f"rebuild from model.tar: {summary or 'none'}; run "
+                                   f"{REBUILD_COMMAND}", evidence)
+    return Result(Status.PASS, f"merged weights, f16 and Q8_0 rebuilt from model.tar on "
+                               f"{rebuild.get('date')} with merge_lora, convert_hf_to_gguf.py "
+                               f"and llama-quantize: {summary}", evidence)
+
+
+def weights_differ(ctx: Context) -> Result:
+    shipped = {m.task: Path("models") / f"fm-{m.task}-q8_0.gguf" for m in SHIPPED}
+    missing = [str(p) for p in (*shipped.values(), BASE_GGUF) if not (ctx.root / p).is_file()]
+    if missing:
+        return skip_missing(missing)
+    try:
+        records = model_records(load_manifest(ctx.root))
+    except ManifestError as err:
+        return Result(Status.FAIL, str(err), (str(MANIFEST),))
+    evidence = (*map(str, shipped.values()), str(BASE_GGUF), str(MANIFEST))
+    parts = []
+    for task, path in shipped.items():
+        diff = compare(ctx.root / path, ctx.root / BASE_GGUF)
+        if not diff.differing_tensors:
+            return Result(Status.FAIL, f"{path} has the same tensor data as {BASE_GGUF}",
+                          evidence)
+        kinds = {name.split(".", 2)[-1] for name in diff.differing_tensors}
+        targets = records[task].get("lora", {}).get("target_modules", [])
+        within = kinds <= {GGUF_KINDS.get(t) for t in targets}
+        parts.append(f"{path.name}: {len(diff.differing_tensors)} of {diff.tensors} tensors "
+                     f"differ ({', '.join(sorted(kinds))}), the others are byte-identical"
+                     + (f"; only the adapter's targets ({', '.join(targets)}) changed"
+                        if within else ""))
+    return Result(Status.PASS, "per-tensor sha256 against the base model: " + "; ".join(parts),
+                  evidence)
+
+
+def behaviour_differs(ctx: Context) -> Result:
+    evidence = (shown(ctx, ctx.metrics),)
+    try:
+        data = metrics.load(ctx.metrics)
+        lifts = {m.task: metrics.lift(data, m.task) for m in SHIPPED}
+    except metrics.MetricsError as err:
+        return Result(Status.FAIL, f"{err}; {EVALUATE_HINT}", evidence)
+    same = [task for task, lift in lifts.items() if lift.student == lift.base]
+    summary = "; ".join(f"{task} {lift.metric} base {lift.base:.3f}, student {lift.student:.3f}"
+                        for task, lift in lifts.items())
+    if same:
+        return Result(Status.FAIL, f"student scores the same as the base model: {summary}",
+                      evidence)
+    return Result(Status.PASS, f"on the same held-out rows: {summary}", evidence)

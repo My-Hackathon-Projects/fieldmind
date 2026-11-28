@@ -1,0 +1,78 @@
+"""Read results/metrics.json, which `make evaluate` writes from raw predictions.
+
+Shape (optional keys may be missing):
+  lift.<task>: metric, base, student, teacher, ci [lo, hi]
+  parity.<task>: share of rows where the laptop and the platform agree
+  quantisation.<task>: f16, q8_0
+  teacher_errors.<task>: teacher_wrong_rows, student_repeats_teacher, student_matches_crew
+  latency_ms.<task>: median, p95
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pipeline.config import TASKS
+
+TaskNumbers = dict[str, dict[str, float]]
+
+
+class MetricsError(ValueError):
+    """results/metrics.json is missing, unreadable or lacks a value a check needs."""
+
+
+@dataclass(frozen=True)
+class Lift:
+    metric: str
+    base: float
+    student: float
+    teacher: float
+
+
+def load(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        raise MetricsError(f"{path.name} not found")
+    try:
+        data = json.loads(path.read_text())
+    except json.JSONDecodeError as err:
+        raise MetricsError(f"{path} is not valid JSON: {err}") from err
+    if not isinstance(data, dict):
+        raise MetricsError(f"{path} must hold a JSON object")
+    return data
+
+
+def section(data: dict[str, Any], key: str, task: str) -> dict[str, Any]:
+    value = data.get(key, {}).get(task) if isinstance(data.get(key), dict) else None
+    if not isinstance(value, dict):
+        raise MetricsError(f"metrics.json has no {key}.{task}")
+    return value
+
+
+def number(values: dict[str, Any], key: str, where: str) -> float:
+    value = values.get(key)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise MetricsError(f"metrics.json has no number {where}.{key}")
+    return float(value)
+
+
+def lift(data: dict[str, Any], task: str) -> Lift:
+    values = section(data, "lift", task)
+    where = f"lift.{task}"
+    return Lift(metric=str(values.get("metric", "accuracy")),
+                base=number(values, "base", where), student=number(values, "student", where),
+                teacher=number(values, "teacher", where))
+
+
+def per_task(data: dict[str, Any], key: str) -> dict[str, float]:
+    """A section that holds one number per task, such as parity."""
+    values = data.get(key)
+    if not isinstance(values, dict):
+        raise MetricsError(f"metrics.json has no {key}")
+    return {task: number(values, task, key) for task in TASKS}
+
+
+def task_numbers(data: dict[str, Any], key: str, fields: tuple[str, ...]) -> TaskNumbers:
+    """A section that holds named numbers per task, such as quantisation."""
+    return {task: {name: number(section(data, key, task), name, f"{key}.{task}")
+                   for name in fields} for task in TASKS}

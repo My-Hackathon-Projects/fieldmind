@@ -17,7 +17,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf run serve serve-eval lint typecheck test scan
+.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test scan check-requirements
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -61,6 +61,9 @@ gguf:
 		--outfile models/fm-$(TASK)-f16.gguf --outtype f16
 	llama-quantize models/fm-$(TASK)-f16.gguf models/fm-$(TASK)-q8_0.gguf Q8_0
 
+provenance:
+	$(PY) -m pipeline.requirements.provenance build $(if $(REBUILD_DIR),--rebuild-dir $(REBUILD_DIR))
+
 run:
 	$(PY) -m uvicorn server.app:app --host $(RUN_HOST) --port $(PORT) \
 		--ssl-keyfile $(CERTS)/key.pem --ssl-certfile $(CERTS)/cert.pem --workers 1
@@ -84,3 +87,6 @@ scan:
 	$(PY) -m pip_audit --disable-pip -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
 	$(PY) -m bandit -r server -ll
 	gitleaks git -v
+
+check-requirements:
+	$(PY) -m pipeline.requirements

@@ -1,0 +1,238 @@
+"""Going Offline track requirements: lift, comparison, hardware, thinking, quantisation."""
+
+import ast
+import json
+import re
+from pathlib import Path
+
+from pipeline.config import TASKS
+from pipeline.requirements import metrics
+from pipeline.requirements.markdown import table_rows
+from pipeline.requirements.model import (
+    EVALUATE_HINT,
+    Context,
+    Result,
+    Status,
+    shown,
+    skip_missing,
+)
+
+README = Path("README.md")
+CHIP = "M5 Pro"
+RAM = re.compile(r"\b24\s?GB\b")
+CHAT = Path("pipeline") / "inference" / "chat.py"
+SERVER_LLM = Path("server") / "llm.py"
+ONDEVICE = Path("web") / "js" / "ondevice.js"
+CHAT_MODULE = "pipeline.inference.chat"
+BODY_BUILDERS = {"chat_body", "request_body", "scored_request_body"}
+ONDEVICE_THINKING_OFF = re.compile(r"chat_template_kwargs:\s*\{\s*enable_thinking:\s*false\s*\}")
+THINKING_ON = re.compile(r"enable_thinking[\"']?\s*:\s*(true|True)")
+# A YAML key (not a value such as the teacher's name) that would switch thinking on in training.
+THINKING_KEY = re.compile(r"^\s*-?\s*[\w.]*(think|reason)[\w.]*\s*:", re.MULTILINE | re.IGNORECASE)
+THINK_TAG = "<think>"
+CLIENT_THINKING_OFF = '"enable_thinking": False'
+DEMO = Path("docs") / "demo.md"
+TRAINING_LOG = Path("docs") / "training-log.md"
+LEDGER_COLUMNS = ("Hypothesis", "Change", "SLM")
+QUANT_FIELDS = ("f16", "q8_0")
+INTERVAL_ENDS = 2
+TEACHER_FIELDS = ("teacher_wrong_rows", "student_repeats_teacher", "student_matches_crew")
+
+
+def _metrics_fail(ctx: Context, err: metrics.MetricsError) -> Result:
+    return Result(Status.FAIL, f"{err}; {EVALUATE_HINT}", (shown(ctx, ctx.metrics),))
+
+
+def _lifts(ctx: Context) -> dict[str, metrics.Lift]:
+    data = metrics.load(ctx.metrics)
+    return {task: metrics.lift(data, task) for task in TASKS}
+
+
+def compared_on_same_data(ctx: Context) -> Result:
+    try:
+        lifts = _lifts(ctx)
+    except metrics.MetricsError as err:
+        return _metrics_fail(ctx, err)
+    summary = "; ".join(f"{task} {lift.metric}: teacher {lift.teacher:.3f}, base "
+                        f"{lift.base:.3f}, student {lift.student:.3f}"
+                        for task, lift in lifts.items())
+    return Result(Status.PASS, f"same held-out test-well rows for all three: {summary}",
+                  (shown(ctx, ctx.metrics), "make evaluate"))
+
+
+def lift_reported(ctx: Context) -> Result:
+    try:
+        data = metrics.load(ctx.metrics)
+        lifts = {task: metrics.lift(data, task) for task in TASKS}
+    except metrics.MetricsError as err:
+        return _metrics_fail(ctx, err)
+    parts = []
+    for task, lift in lifts.items():
+        interval = data["lift"][task].get("ci")
+        ci = (f" [95% interval {interval[0]:.3f} to {interval[1]:.3f}]"
+              if isinstance(interval, list) and len(interval) == INTERVAL_ENDS else "")
+        parts.append(f"{task} {lift.metric} {lift.base:.3f} to {lift.student:.3f} "
+                     f"({lift.student - lift.base:+.3f}){ci}")
+    evidence = (shown(ctx, ctx.metrics), str(README))
+    if any(lift.student <= lift.base for lift in lifts.values()):
+        return Result(Status.FAIL, "student does not beat the base model: " + "; ".join(parts),
+                      evidence)
+    return Result(Status.PASS, "lift over the base model: " + "; ".join(parts), evidence)
+
+
+def hardware_stated(ctx: Context) -> Result:
+    readme = (ctx.root / README).read_text()
+    found = {"chip " + CHIP: CHIP in readme, "24 GB RAM": bool(RAM.search(readme))}
+    missing = [name for name, ok in found.items() if not ok]
+    if missing:
+        return Result(Status.FAIL, f"README does not state the {', '.join(missing)}",
+                      (str(README),))
+    return Result(Status.PASS, f"README states the laptop: Apple {CHIP}, 24 GB RAM",
+                  (str(README),))
+
+
+def _thinking_off_in_chat(source: str) -> bool:
+    """chat_body sends enable_thinking false, and the label bodies are built on it."""
+    tree = ast.parse(source)
+    functions = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+    if not BODY_BUILDERS <= functions.keys():
+        return False
+
+    def calls(name: str) -> set[str]:
+        return {node.func.id for node in ast.walk(functions[name])
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+
+    def thinking_off(node: ast.AST) -> bool:
+        return (isinstance(node, ast.Dict) and any(
+            isinstance(key, ast.Constant) and key.value == "enable_thinking"
+            and isinstance(value, ast.Constant) and value.value is False
+            for key, value in zip(node.keys, node.values, strict=True)))
+
+    sends_off = any(
+        isinstance(node, ast.Dict) and any(
+            isinstance(key, ast.Constant) and key.value == "chat_template_kwargs"
+            and thinking_off(value) for key, value in zip(node.keys, node.values, strict=True))
+        for node in ast.walk(functions["chat_body"]))
+    return (sends_off and "chat_body" in calls("request_body")
+            and "request_body" in calls("scored_request_body"))
+
+
+def _server_uses_builders(source: str) -> bool:
+    """Every request body comes from the chat builders: none is written out in the server."""
+    tree = ast.parse(source)
+    imported = {alias.name for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom) and node.module == CHAT_MODULE
+                for alias in node.names}
+    literal_messages = any(isinstance(node, ast.Dict) and any(
+        isinstance(key, ast.Constant) and key.value == "messages" for key in node.keys)
+        for node in ast.walk(tree))
+    return bool(imported & BODY_BUILDERS) and not literal_messages
+
+
+def _trained_rows_think(path: Path) -> bool:
+    for line in path.read_text().splitlines():
+        for message in json.loads(line).get("messages", []):
+            if message.get("role") == "assistant" and THINK_TAG in str(message.get("content")):
+                return True
+    return False
+
+
+def thinking_consistent(ctx: Context) -> Result:
+    root = ctx.root
+    problems, notes = [], []
+    if not _thinking_off_in_chat((root / CHAT).read_text()):
+        problems.append(f"{CHAT} chat_body does not send enable_thinking false to every body")
+    if not _server_uses_builders((root / SERVER_LLM).read_text()):
+        problems.append(f"{SERVER_LLM} builds a request body without the {CHAT} builders")
+    ondevice = (root / ONDEVICE).read_text()
+    if not ONDEVICE_THINKING_OFF.search(ondevice) or THINKING_ON.search(ondevice):
+        problems.append(f"{ONDEVICE} does not send enable_thinking false")
+    configs = [Path("distil") / task / "config.yaml" for task in TASKS]
+    configs += [p for p in (Path("models") / task / "config.yaml" for task in TASKS)
+                if (root / p).is_file()]
+    problems += [f"{p} sets a thinking key" for p in configs
+                 if THINKING_KEY.search((root / p).read_text())]
+    clients = [Path("models") / task / "model_client.py" for task in TASKS]
+    problems += [f"{p} (distil's own client) does not turn thinking off" for p in clients
+                 if (root / p).is_file() and CLIENT_THINKING_OFF not in (root / p).read_text()]
+    rows = [Path("distil") / task / "train.jsonl" for task in TASKS]
+    present = [p for p in rows if (root / p).is_file()]
+    problems += [f"{p} has assistant answers with `{THINK_TAG}`" for p in present
+                 if _trained_rows_think(root / p)]
+    absent = [str(p) for p in (*clients, *rows) if not (root / p).is_file()]
+    if absent:
+        notes.append("not present, not checked: " + ", ".join(absent))
+    evidence = (str(CHAT), str(SERVER_LLM), str(ONDEVICE), *map(str, configs),
+                *map(str, clients), *map(str, present))
+    if problems:
+        return Result(Status.FAIL, "; ".join(problems), evidence)
+    return Result(Status.PASS, "trained without thinking (no thinking key in the configs, no "
+                  f"`{THINK_TAG}` in the training answers, distil's clients send enable_thinking "
+                  "false) and served without it: every laptop request body and the phone's "
+                  "request send enable_thinking false" + ("; " + "; ".join(notes) if notes else ""),
+                  evidence)
+
+
+def quantisation_measured(ctx: Context) -> Result:
+    try:
+        values = metrics.task_numbers(metrics.load(ctx.metrics), "quantisation", QUANT_FIELDS)
+    except metrics.MetricsError as err:
+        return _metrics_fail(ctx, err)
+    summary = "; ".join(f"{task} f16 {v['f16']:.3f}, Q8_0 {v['q8_0']:.3f} "
+                        f"({v['q8_0'] - v['f16']:+.3f})" for task, v in values.items())
+    return Result(Status.PASS, f"same held-out rows at full precision and as shipped: {summary}",
+                  (shown(ctx, ctx.metrics),))
+
+
+def parity_measured(ctx: Context) -> Result:
+    try:
+        values = metrics.per_task(metrics.load(ctx.metrics), "parity")
+    except metrics.MetricsError as err:
+        return _metrics_fail(ctx, err)
+    summary = "; ".join(f"{task} {share:.1%}" for task, share in values.items())
+    return Result(Status.PASS, f"laptop Q8_0 labels agree with distil's own predictions on the "
+                               f"same rows: {summary}", (shown(ctx, ctx.metrics),))
+
+
+def teacher_errors_measured(ctx: Context) -> Result:
+    try:
+        values = metrics.task_numbers(metrics.load(ctx.metrics), "teacher_errors", TEACHER_FIELDS)
+    except metrics.MetricsError as err:
+        return _metrics_fail(ctx, err)
+    summary = "; ".join(f"{task}: of {v['teacher_wrong_rows']:.0f} rows the teacher gets wrong, "
+                        f"the student repeats the teacher's label on "
+                        f"{v['student_repeats_teacher']:.1%} and matches the crew on "
+                        f"{v['student_matches_crew']:.1%}" for task, v in values.items())
+    return Result(Status.PASS, summary, (shown(ctx, ctx.metrics),))
+
+
+def student_against_teacher(ctx: Context) -> Result:
+    try:
+        lifts = _lifts(ctx)
+    except metrics.MetricsError as err:
+        return _metrics_fail(ctx, err)
+    summary = "; ".join(f"{task} student {lift.student:.3f} against teacher {lift.teacher:.3f}"
+                        for task, lift in lifts.items())
+    evidence = (shown(ctx, ctx.metrics), str(DEMO))
+    if "teacher" not in (ctx.root / DEMO).read_text().lower():
+        return Result(Status.FAIL, f"{summary}; {DEMO} does not show the student next to the "
+                                   "teacher", evidence)
+    return Result(Status.PASS, f"{summary}; shown in {DEMO}", evidence)
+
+
+def one_change_per_iteration(ctx: Context) -> Result:
+    logs = [Path("distil") / "runs" / task / "log.md" for task in TASKS]
+    missing = [str(p) for p in logs if not (ctx.root / p).is_file()]
+    if missing:
+        return skip_missing(missing)
+    rows = {str(p): table_rows((ctx.root / p).read_text(), LEDGER_COLUMNS) for p in logs}
+    empty = [log for log, found in rows.items() if not found]
+    blank = [f"{log}: {row['SLM']}" for log, found in rows.items() for row in found
+             if not (row["Hypothesis"] and row["Change"])]
+    evidence = (*rows, str(TRAINING_LOG))
+    if empty or blank:
+        return Result(Status.FAIL, f"no ledger in {empty}; trainings without a hypothesis or "
+                                   f"change: {blank}", evidence)
+    counts = ", ".join(f"{len(found)} in {log}" for log, found in rows.items())
+    return Result(Status.PASS, f"every training in the run ledgers names its hypothesis and the "
+                               f"one change against its baseline ({counts})", evidence)
