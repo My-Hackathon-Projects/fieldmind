@@ -1,6 +1,8 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
+
+import pytest
 
 from pipeline.requirements import offline
 from pipeline.requirements.model import (
@@ -133,3 +135,31 @@ def test_a_result_without_a_commit_counts_as_stale(tmp_path: Path, make_ctx: Mak
     (tmp_path / "e2e.json").write_text(old)
 
     assert offline.runs_offline(make_ctx(tmp_path, run=at_head())).status is Status.MANUAL
+
+
+def git_history(head: str, ancestor: bool, changed: str) -> Runner:
+    """HEAD, whether the recorded commit is its ancestor, and the files changed since it."""
+    def run(command: Sequence[str]) -> CommandResult:
+        if command[1] == "merge-base":
+            return CommandResult(0 if ancestor else 1, "", "")
+        if command[1] == "diff":
+            return CommandResult(0, changed, "")
+        return CommandResult(0, head + "\n", "")
+
+    return run
+
+
+@pytest.mark.parametrize(("ancestor", "changed", "status"), [
+    (True, "docs/requirements.md\n", Status.PASS),
+    (True, "docs/requirements.md\nserver/api.py\n", Status.MANUAL),
+    (False, "docs/requirements.md\n", Status.MANUAL),
+])
+def test_only_a_regenerated_table_may_follow_the_run(tmp_path: Path, make_ctx: MakeContext,
+                                                     ancestor: bool, changed: str,
+                                                     status: Status) -> None:
+    offline.write_run(RUN, tmp_path / "e2e.json")
+
+    result = offline.runs_offline(make_ctx(tmp_path, run=git_history("b" * 40, ancestor,
+                                                                     changed)))
+
+    assert result.status is status

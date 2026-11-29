@@ -19,6 +19,9 @@ FEATURES = ("/api/health", "/api/wellbores", "/api/stats", "/api/ondevice",
 LOOPBACK = "loopback"
 HEAD_COMMIT = ("git", "rev-parse", "HEAD")
 DIRTY_TREE = ("git", "status", "--porcelain")
+IS_ANCESTOR = ("git", "merge-base", "--is-ancestor")
+CHANGED_FILES = ("git", "diff", "--name-only")
+GENERATED_TABLE = "docs/requirements.md"
 UNKNOWN_COMMIT = "unknown"
 SHORT_COMMIT = 12
 
@@ -98,13 +101,29 @@ def _recorded(ctx: Context) -> OfflineRun | Result:
     except ValueError as err:
         return Result(Status.FAIL, str(err), (shown(ctx, ctx.e2e_result),))
     head = ctx.run(HEAD_COMMIT).stdout.strip()
-    if run.dirty or run.commit != head:
+    if run.dirty or not tested_code_is_head(ctx, run.commit, head):
         state = " with uncommitted changes" if run.dirty else ""
         return Result(Status.MANUAL, f"the recorded run of {run.date} was at commit "
                                      f"{run.commit[:SHORT_COMMIT]}{state}, HEAD is "
                                      f"{head[:SHORT_COMMIT] or 'unknown'}; re-run {E2E_COMMAND}",
                       (shown(ctx, ctx.e2e_result), E2E_COMMAND))
     return run
+
+
+def tested_code_is_head(ctx: Context, commit: str, head: str) -> bool:
+    """The run tested HEAD, or an ancestor whose later commits only regenerated the table.
+
+    The table is written from the run's result and committed after it, so that commit alone
+    must not make the run stale.
+    """
+    if not head or commit == UNKNOWN_COMMIT:
+        return False
+    if commit == head:
+        return True
+    if ctx.run((*IS_ANCESTOR, commit, head)).returncode != 0:
+        return False
+    changed = ctx.run((*CHANGED_FILES, commit, head))
+    return changed.returncode == 0 and set(changed.stdout.split()) <= {GENERATED_TABLE}
 
 
 def runs_offline(ctx: Context) -> Result:
