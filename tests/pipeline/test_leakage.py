@@ -39,6 +39,14 @@ SIDETRACK = re.compile(r"(\s+[A-Z]?T\d+|\s+[A-Z])$")
 TEST_WELL_NAME = re.compile(r"F[-_ ]?1[01]\b")
 QUOTED = re.compile(r"'([^']+)'")
 
+# make data writes distil/<task>/train*.jsonl; the mixes and the distil labs downloads come only
+# from the team's distil labs account. With either present every upload check is strict.
+PRIVATE_UPLOAD_DIRS = (ROOT / "data" / "mixes", ROOT / "distil" / "runs")
+needs_private_uploads = pytest.mark.skipif(
+    not any(folder.is_dir() for folder in PRIVATE_UPLOAD_DIRS),
+    reason="needs the team's distil labs downloads (data/mixes and distil/runs), which a fresh "
+           "clone does not have; make data alone covers the other leakage checks")
+
 pytestmark = [pytest.mark.data,
               pytest.mark.skipif(not ACTIVITIES_FILE.exists(), reason="needs make data")]
 
@@ -79,11 +87,16 @@ def assert_pinned(kind: str, found: dict[str, str]) -> None:
     assert not gone, f"{kind} overlap no longer found (remove from {KNOWN.name}): {sorted(gone)}"
 
 
-def test_the_upload_files_exist() -> None:
+def test_the_uploads_made_by_make_data_exist() -> None:
     names = {str(p.relative_to(ROOT)) for p in uploads()}
     for task in TASKS:
         assert f"distil/{task}/train.jsonl" in names
         assert f"distil/{task}/train_real.jsonl" in names
+
+
+@needs_private_uploads
+def test_the_uploads_behind_the_shipped_models_and_the_generations_exist() -> None:
+    names = {str(p.relative_to(ROOT)) for p in uploads()}
     assert set(SHIPPED_UPLOADS) <= set(uploads()), "an upload behind a shipped model is missing"
     assert any("synthetic-data-generation-train" in name for name in names)
 
@@ -103,6 +116,7 @@ def test_no_test_entry_or_input_is_repeated_exactly_in_any_training_upload() -> 
     assert not set(test["input"]) & uploaded().inputs
 
 
+@needs_private_uploads
 @pytest.mark.parametrize("kind", OVERLAP_KINDS)
 def test_test_entries_repeated_in_training_uploads_are_only_the_known_set(kind: str) -> None:
     """Normalised and near-identical repeats, as an entry or as an earlier-entry line."""
