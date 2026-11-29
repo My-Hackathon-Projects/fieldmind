@@ -24,6 +24,7 @@ from server.safety import MODEL_REASON, SAFETY_REASON, load_rules
 from server.store import Store
 
 SHA = "a" * 64
+REPORTS_SHA = "c" * 64
 COLUMNS = ("doc", "wellbore", "t_start", "t_end", "comment", "md_m", "hours", "date", "label",
            "problem", "state_detail", "split")
 # P(problem) the fake model server gives each comment.
@@ -133,10 +134,10 @@ def test_the_decision_is_the_servers_model_threshold_or_safety_term(tmp_path: Pa
     rules = load_rules()
     flags = flag_frame(frame, [MODEL_SAYS[row[2]] for row in ROWS], rules)
     path = tmp_path / "flags.parquet"
-    write_flags(flags, flags_source(SHA, rules), path)
+    write_flags(flags, flags_source(SHA, REPORTS_SHA, rules), path)
     source, read = read_flags(path)
 
-    assert source == flags_source(SHA, rules)
+    assert source == flags_source(SHA, REPORTS_SHA, rules)
     assert list(read["id"]) == store_ids(frame)
     assert [list(reasons) for reasons in read["reasons"]] == [
         [], [MODEL_REASON], [SAFETY_REASON], [MODEL_REASON, SAFETY_REASON], [MODEL_REASON], []]

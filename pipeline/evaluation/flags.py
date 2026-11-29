@@ -126,7 +126,9 @@ def main() -> None:
                         help="ask the model for the test wells too")
     args = parser.parse_args()
     start = time.perf_counter()
-    entries = pd.read_parquet(settings.data_dir / ACTIVITIES_NAME)
+    reports = settings.data_dir / ACTIVITIES_NAME
+    reports_sha256 = sha256_file(reports)
+    entries = pd.read_parquet(reports)
     model, rules = settings.problem_model, load_rules()
     model_sha256 = sha256_file(model)
     test_rows = int((entries["split"] == TEST).sum())
@@ -139,7 +141,7 @@ def main() -> None:
                                         load_prompts(settings.data_dir).problem_system,
                                         reuse.probabilities)
     frame = flag_frame(entries, p_problem, rules)
-    write_flags(frame, flags_source(model_sha256, rules), args.out)
+    write_flags(frame, flags_source(model_sha256, reports_sha256, rules), args.out)
     for (split, reason), count in sorted(hidden_counts(frame).items()):
         print(f"crew ok, FieldMind flags: {split} {reason}: {count}")
     print(f"wrote {len(frame)} entries to {args.out} for {model.name} (sha256 {model_sha256}) "

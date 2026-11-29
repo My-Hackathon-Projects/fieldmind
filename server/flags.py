@@ -1,8 +1,10 @@
 """The flags file: FieldMind's problem decision for every report entry, built by `make flags`.
 
 One row per entry of data/activities.parquet, under the id the store gives it. The file also
-records what the decision was computed from (the problem model's sha256, the threshold and the
-safety terms), so a reader can refuse it once any of them changes.
+records what the decision was computed from (the problem model's sha256, the reports file's
+sha256, the threshold and the safety terms), so a reader can refuse it once any of them changes:
+make data and make db renumber the entries of a changed report, so an old id can name another
+entry.
 """
 
 import hashlib
@@ -34,6 +36,7 @@ class Reason(StrEnum):
 @dataclass(frozen=True)
 class FlagsSource:
     model_sha256: str
+    reports_sha256: str
     threshold: float
     terms_sha256: str
 
@@ -47,8 +50,9 @@ def terms_digest(terms_source: dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def flags_source(model_sha256: str, rules: ProblemRules) -> FlagsSource:
-    return FlagsSource(model_sha256, rules.threshold, terms_digest(rules.terms_source))
+def flags_source(model_sha256: str, reports_sha256: str, rules: ProblemRules) -> FlagsSource:
+    return FlagsSource(model_sha256, reports_sha256, rules.threshold,
+                       terms_digest(rules.terms_source))
 
 
 def reason_of(reasons: list[str]) -> Reason | None:

@@ -15,7 +15,7 @@ from server.flags import FLAGS_NAME, flags_source, write_flags
 from server.hidden import FOLLOWING_SHOWN, MAX_PAGE_GROUPS
 from server.prompts import Source
 from server.question import Question
-from server.safety import MODEL_REASON, SAFETY_REASON, load_rules
+from server.safety import MODEL_REASON, SAFETY_REASON, ProblemRules, load_rules
 from server.settings import load_settings
 from server.store import Entry, Store
 
@@ -30,9 +30,9 @@ PLAN: list[tuple[str, str, str, str, str, str, float, list[str], list[str]]] = [
      0.6, [MODEL_REASON], []),
     ("A_2001_01_02", A, "2001-01-02", "Losses 3 m3/hr while circulating", "ok", "train",
      0.8, [MODEL_REASON, SAFETY_REASON], ["losses"]),
-    ("A_2001_01_02", A, "2001-01-02", "Pumped LCM pill", "ok", "train", 0.1, [], []),
+    ("A_2001_01_02", A, "2001-01-02", "Pumped viscous pill", "ok", "train", 0.1, [], []),
     ("A_2001_01_02", A, "2001-01-02", "Stuck pipe, worked free", "problem", "train",
-     0.9, [MODEL_REASON, SAFETY_REASON], ["stuck pipe"]),
+     0.9, [MODEL_REASON, SAFETY_REASON], ["stuck pipe", "worked pipe free"]),
     ("A_2001_01_02", A, "2001-01-02", "Circulated bottoms up", "ok", "train", 0.0, [], []),
     ("A_2001_01_03", A, "2001-01-03", "Tight hole, overpull 30 t", "ok", "train",
      0.1, [SAFETY_REASON], ["overpull"]),
@@ -107,17 +107,26 @@ class Hidden:
     model: Path
     flags: Path
     store: Store
+    reports_sha256: str
 
     def get(self, **params: Any) -> Any:
         response = self.client.get("/api/hidden", params=params, headers=AUTH)
         assert response.status_code == 200, response.text
         return response.json()
 
+    def write(self, frame: pd.DataFrame, rules: ProblemRules | None = None) -> None:
+        """The flags file as make flags writes it from the reports the fixture started with."""
+        source = flags_source(sha256_file(self.model), self.reports_sha256, rules or load_rules())
+        write_flags(frame, source, self.flags)
 
-@pytest.fixture
-def hidden(tmp_path: Path) -> Iterator[Hidden]:
+
+def serve(tmp_path: Path, stored: pd.DataFrame | None = None) -> Hidden:
+    """The app over the fixture reports; stored, when given, replaces them after make flags."""
     parquet, store_path = tmp_path / "activities.parquet", tmp_path / "fieldmind.chdb"
     _activities().to_parquet(parquet)
+    reports_sha256 = sha256_file(parquet)
+    if stored is not None:
+        stored.to_parquet(parquet)
     load(parquet, store_path)
     models = tmp_path / "models"
     models.mkdir()
@@ -126,13 +135,20 @@ def hidden(tmp_path: Path) -> Iterator[Hidden]:
     settings = replace(load_settings({"FM_TOKEN": TOKEN}), models_dir=models,
                        activity_model=models / "fm-activity-q8_0.gguf", problem_model=model,
                        data_dir=tmp_path)
-    flags = tmp_path / FLAGS_NAME
-    write_flags(flags_frame(), flags_source(sha256_file(model), load_rules()), flags)
     store = Store(store_path, settings.max_field_entries)
     unused = Unused()
     services = Services(settings, store, unused, unused, unused, unused)
-    yield Hidden(TestClient(create_app(services)), model, flags, store)
-    store.close()
+    served = Hidden(TestClient(create_app(services)), model, tmp_path / FLAGS_NAME, store,
+                    reports_sha256)
+    served.write(flags_frame())
+    return served
+
+
+@pytest.fixture
+def hidden(tmp_path: Path) -> Iterator[Hidden]:
+    served = serve(tmp_path)
+    yield served
+    served.store.close()
 
 
 def _ids_of(body: dict[str, Any]) -> list[list[str]]:
@@ -176,7 +192,7 @@ def test_each_entry_carries_its_text_reason_confidence_terms_and_what_followed(
     assert [after["id"] for after in first["following"]] == [
         f"A_2001_01_02#{n}" for n in range(2, 2 + FOLLOWING_SHOWN)]
     assert [after["text"] for after in second["following"]] == [
-        "Pumped LCM pill", "Stuck pipe, worked free", "Circulated bottoms up"]
+        "Pumped viscous pill", "Stuck pipe, worked free", "Circulated bottoms up"]
 
 
 @pytest.mark.parametrize(("reason", "ids"), [
@@ -226,7 +242,7 @@ def test_flags_built_for_another_problem_model_are_refused(hidden: Hidden) -> No
 
 def test_flags_built_with_another_threshold_are_refused(hidden: Hidden) -> None:
     other = replace(load_rules(), threshold=load_rules().threshold / 2)
-    write_flags(flags_frame(), flags_source(sha256_file(hidden.model), other), hidden.flags)
+    hidden.write(flags_frame(), other)
     assert "threshold or safety term" in _not_ready(hidden)
 
 
@@ -242,7 +258,7 @@ def test_a_flags_file_without_its_source_record_names_make_flags(hidden: Hidden)
 
 def test_flags_that_name_entries_the_store_does_not_hold_are_refused(hidden: Hidden) -> None:
     moved = flags_frame().assign(id=lambda frame: frame["id"].str.replace("#", "#9"))
-    write_flags(moved, flags_source(sha256_file(hidden.model), load_rules()), hidden.flags)
+    hidden.write(moved)
     assert "stored reports" in _not_ready(hidden)
 
 
@@ -250,5 +266,34 @@ def test_a_rebuilt_flags_file_is_read_again(hidden: Hidden) -> None:
     assert hidden.get()["total_entries"] == 4
     only_b = [row[7] if row[1] == B else [] for row in PLAN]
     fewer = flags_frame().assign(reasons=pd.Series(only_b))
-    write_flags(fewer, flags_source(sha256_file(hidden.model), load_rules()), hidden.flags)
+    hidden.write(fewer)
     assert _ids_of(hidden.get()) == [["B_2002_05_06#1"]]
+
+
+def _reworded() -> pd.DataFrame:
+    """The first entry reworded so that FieldMind's decision on it stays the same."""
+    reports = _activities()
+    reports.loc[0, "comment"] = "Drilled 8 1/2in hole to 2000 m"
+    return reports
+
+
+@pytest.mark.parametrize("stored", [_activities().drop(index=0).reset_index(drop=True),
+                                    _reworded()], ids=["renumbered", "reworded"])
+def test_flags_built_from_reports_that_changed_since_are_refused(
+        tmp_path: Path, stored: pd.DataFrame) -> None:
+    changed = serve(tmp_path, stored=stored)
+    try:
+        assert "stored reports" in _not_ready(changed)
+    finally:
+        changed.store.close()
+
+
+@pytest.mark.parametrize(("column", "value"), [("date", "2001-01-05"), ("wellbore", B),
+                                                ("terms", ["kick"]), ("p_problem", 0.1)])
+def test_a_flag_that_disagrees_with_its_stored_entry_refuses_the_file(
+        hidden: Hidden, column: str, value: Any) -> None:
+    edited = flags_frame()
+    edited[column] = edited[column].astype(object)
+    edited.at[0, column] = value
+    hidden.write(edited)
+    assert "stored reports" in _not_ready(hidden)
