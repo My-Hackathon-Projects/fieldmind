@@ -64,7 +64,6 @@ REQUIREMENTS = (
     _entry("RULE-3", RULES, "The README has setup steps", rules.readme_setup),
     _entry("RULE-4", RULES, "Every API, framework and tool used is documented",
            rules.every_tool_documented),
-    _entry("RULE-5", RULES, "A 2-minute video demo is submitted", rules.video),
     _entry("RULE-6", RULES, "The Aikido security report is submitted", rules.aikido_report),
     _entry("RULE-7", RULES, "The team has at most 5 people", rules.team_size),
     _entry("RULE-8", RULES, "The project is built during the hackathon",

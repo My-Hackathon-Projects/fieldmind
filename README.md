@@ -37,8 +37,6 @@ nothing leaves the two devices; the optional Gradium cloud voice is off unless c
   <img src="docs/images/after-ask-orb-speaking-phone.png" width="200" alt="Ask Travis on the phone: a question asked by voice, answered with citations and read aloud">
 </p>
 
-Demo video: link to come.
-
 Trained classifiers and their model card:
 [Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers) on Hugging Face.
 

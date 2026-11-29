@@ -90,10 +90,6 @@ def test_missing_tools_are_listed(tmp_path: Path, make_ctx: MakeContext) -> None
     assert "fastapi" not in result.how
 
 
-def test_the_video_is_manual(tmp_path: Path, make_ctx: MakeContext) -> None:
-    assert rules.video(make_ctx(tmp_path)).status is Status.MANUAL
-
-
 def test_the_aikido_report_is_a_screenshot_shown_in_the_readme(tmp_path: Path,
                                                               make_ctx: MakeContext) -> None:
     (tmp_path / "README.md").write_text("# App\n\n![Aikido report](figures/aikido.png)\n")

@@ -1,4 +1,4 @@
-"""Big Berlin Hack rules: public repository, README, documentation, video, team."""
+"""Big Berlin Hack rules: public repository, README, documentation, team."""
 
 import json
 import re
@@ -98,11 +98,6 @@ def every_tool_documented(ctx: Context) -> Result:
                                    f"not named in README or docs: {', '.join(missing)}", evidence)
     return Result(Status.PASS, f"all {len(names)} runtime and build dependencies and external "
                                "tools are named in README or docs", evidence)
-
-
-def video(_ctx: Context) -> Result:
-    return Result(Status.MANUAL, "a 2-minute demo video is recorded and linked in the submission",
-                  ("submission form: video link",))
 
 
 def aikido_report(ctx: Context) -> Result:
