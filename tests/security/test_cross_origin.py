@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from server.api import Services
 from server.app import create_app
 from server.prompts import Source
 from server.question import Question
@@ -89,8 +90,8 @@ class FakeVoice:
 @pytest.fixture
 def client() -> TestClient:
     voice = FakeVoice()
-    return TestClient(create_app(load_settings({"FM_TOKEN": TOKEN}), FakeStore(),
-                                 FakeRetriever(), FakeLlm(), voice, voice))
+    return TestClient(create_app(Services(load_settings({"FM_TOKEN": TOKEN}), FakeStore(),
+                                          FakeRetriever(), FakeLlm(), voice, voice)))
 
 
 @pytest.mark.parametrize(("method", "path", "headers", "body"), [

@@ -100,6 +100,7 @@ scan:
 	$(PY) -m pip_audit --disable-pip -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
 	$(PY) -m bandit -r server -ll
 	gitleaks git -v
+	npm audit
 
 check-requirements:
 	$(PY) -m pipeline.requirements

@@ -3,12 +3,12 @@
 from pipeline.requirements import distillation, offline, partners, rules, track
 from pipeline.requirements.model import Check, Entry, Requirement
 
-TRACK = "Going Offline track (tools/distil-hackathon/hackathon.md, docs/workshop-transcript.md)"
+TRACK = "Going Offline track (distil labs hackathon guide, docs/workshop-transcript.md)"
 WORKSHOP = "docs/workshop-transcript.md"
-HACKATHON_GUIDE = "tools/distil-hackathon/hackathon.md"
+HACKATHON_GUIDE = "distil labs hackathon guide (installed with distil skill install)"
 PROOF = "Proof of distillation (distil/provenance.json)"
-PARTNER = "Big Berlin Hack partner technologies (docs/architecture.md 15.3)"
-RULES = "Big Berlin Hack rules (docs/architecture.md 15.1)"
+PARTNER = "Big Berlin Hack partner technologies (README.md, Partner technologies)"
+RULES = "Big Berlin Hack rules (docs/architecture.md, Hackathon requirements)"
 OFFLINE = "FieldMind offline claim (README, What runs offline)"
 
 
@@ -25,7 +25,7 @@ REQUIREMENTS = (
            track.lift_reported),
     _entry("TRACK-4", WORKSHOP, "The final model runs on the team's own hardware",
            offline.runs_on_own_hardware),
-    _entry("TRACK-5", f"{WORKSHOP}; docs/architecture.md 15.1",
+    _entry("TRACK-5", f"{WORKSHOP}; docs/architecture.md, Hackathon requirements",
            "The hardware is stated at submission (chip and RAM)", track.hardware_stated),
     _entry("TRACK-6", WORKSHOP, "Thinking is the same in training and in use",
            track.thinking_consistent),

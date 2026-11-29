@@ -56,6 +56,8 @@ jobs:
         run: npm ci
       - name: Lint the phone app
         run: make lint-web
+      - name: Audit the phone app's dependencies
+        run: npm audit
 
   secrets:
     runs-on: ubuntu-latest

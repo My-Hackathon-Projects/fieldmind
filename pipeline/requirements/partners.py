@@ -10,7 +10,7 @@ BUILD_TIME = "build time"
 RUN_TIME = "run time"
 MAKEFILE = Path("Makefile")
 SCAN_TARGET = "scan:"
-AIKIDO_GUIDE = "docs/architecture.md section 14.2"
+AIKIDO_GUIDE = "docs/security.md, Aikido"
 MIN_PARTNERS = 4
 
 

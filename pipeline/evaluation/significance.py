@@ -1,7 +1,7 @@
 """Uncertainty and paired tests for scores on a fixed set of rows.
 
 Percentile bootstrap with 1,000 resamples and seed 20261128, drawn one resample at a time, so the
-intervals equal those of the verification report (docs/verification.md, Part 1.4).
+intervals equal those of the verification run of 28 November 2026.
 """
 
 import math

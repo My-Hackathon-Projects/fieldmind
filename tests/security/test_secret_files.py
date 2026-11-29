@@ -1,6 +1,7 @@
 """Secrets and certificates stay out of git: the files that hold them are ignored and none is
 tracked."""
 
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,7 +14,11 @@ SECRET_NAMES = (".env",)
 
 
 def git(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT, check=False)
+    executable = shutil.which("git")
+    if executable is None:
+        pytest.fail("git is not on PATH; these checks list files with git")
+    return subprocess.run([executable, *args], capture_output=True, text=True, cwd=ROOT,
+                          check=False)
 
 
 @pytest.mark.parametrize("path", SECRET_PATHS)

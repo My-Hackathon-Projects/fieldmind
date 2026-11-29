@@ -79,7 +79,8 @@ def test_secrets_are_scanned_over_the_full_history() -> None:
     scans = [step for step in all_steps if SECRET_SCAN in step.get("run", "")]
     full_checkouts = [step for step in all_steps if step.get("uses", "").startswith(CHECKOUT)
                       and step.get("with", {}).get("fetch-depth") == FULL_HISTORY]
-    assert scans and full_checkouts
+    assert scans
+    assert full_checkouts
 
 
 @pytest.mark.parametrize("lockfile", LOCKFILES)

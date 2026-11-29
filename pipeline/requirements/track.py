@@ -37,7 +37,7 @@ DEMO = Path("docs") / "demo.md"
 # The header row of the table the demo shows on stage: the student's score next to the teacher's.
 STAGE_TABLE_HEADER = "| | Teacher GLM-5.3 | FieldMind |"
 SHORT_DIGEST = 12
-TRAINING_LOG = Path("docs") / "training-log.md"
+ITERATIONS_DOC = "docs/model.md, section 4 (Training iterations)"
 LEDGER_COLUMNS = ("Hypothesis", "Change", "SLM")
 QUANT_FIELDS = ("f16", "q8_0")
 INTERVAL_ENDS = 2
@@ -238,7 +238,7 @@ def one_change_per_iteration(ctx: Context) -> Result:
     empty = [log for log, found in rows.items() if not found]
     blank = [f"{log}: {row['SLM']}" for log, found in rows.items() for row in found
              if not (row["Hypothesis"] and row["Change"])]
-    evidence = (*rows, str(TRAINING_LOG))
+    evidence = (*rows, ITERATIONS_DOC)
     if empty or blank:
         return Result(Status.FAIL, f"no ledger in {empty}; trainings without a hypothesis or "
                                    f"change: {blank}", evidence)

@@ -3,6 +3,7 @@ start is not reachable from the network by accident."""
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -20,7 +21,10 @@ def bind_address(target: str, host_ip: str = "", host: str | None = None) -> str
     """The address `make -n <target>` would bind, with FM_HOST_IP and the HOST make variable."""
     env = {**os.environ, "FM_HOST_IP": host_ip}
     override = [] if host is None else [f"HOST={host}"]
-    done = subprocess.run(["make", "-n", "-C", str(ROOT), target, f"PY={sys.executable}",
+    make = shutil.which("make")
+    if make is None:
+        pytest.fail("make is not on PATH; these checks read the make targets")
+    done = subprocess.run([make, "-n", "-C", str(ROOT), target, f"PY={sys.executable}",
                            *override], capture_output=True, text=True, env=env, check=True)
     hosts = [match.group(1) for match in HOST_FLAG.finditer(done.stdout)]
     assert len(hosts) == 1, done.stdout
