@@ -65,7 +65,11 @@ def wilson(successes: int, trials: int) -> Interval:
     spread = Z * math.sqrt(share * (1 - share) / trials + Z ** 2 / (4 * trials ** 2))
     centre = share + Z ** 2 / (2 * trials)
     scale = 1 + Z ** 2 / trials
-    return max(0.0, (centre - spread) / scale), min(1.0, (centre + spread) / scale)
+    # With no successes (or no failures) the bound is exactly 0 (or 1); the float formula can
+    # leave a residue of about 1e-17 that differs between platforms.
+    low = 0.0 if successes == 0 else max(0.0, (centre - spread) / scale)
+    high = 1.0 if successes == trials else min(1.0, (centre + spread) / scale)
+    return low, high
 
 
 def mcnemar(a_correct: Sequence[bool], b_correct: Sequence[bool]) -> McNemar:
