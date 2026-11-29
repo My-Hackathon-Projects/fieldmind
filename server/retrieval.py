@@ -20,9 +20,10 @@ from server.store import Entry, split_id
 
 log = logging.getLogger(__name__)
 
-# Measured on the held-out test split against the training entries: the nearest neighbour shared
-# the activity label 47.1% of the time with char_wb (2, 4), 46.0% with words (1, 1) and 45.2%
-# with words (1, 2), and character n-grams still score spellings the fitted vocabulary never saw.
+# Measured on training wells only (an index without the validation slots F-5, F-7, F-9 and F-14,
+# those slots as queries): the nearest neighbour shared the activity label 44.2% of the time with
+# char_wb (2, 4), 44.3% with words (1, 1) and 42.9% with words (1, 2). The first two tie (exact
+# McNemar p = 0.79), and character n-grams still score spellings the fitted vocabulary never saw.
 ANALYZER = "char_wb"
 NGRAM_RANGE = (2, 4)
 # Measured on ten problem-type questions ("When did we lose circulation before?"): the share of the
