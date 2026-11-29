@@ -92,7 +92,7 @@ Every library and tool: [Technical design](docs/TECHNICAL_DESIGN.md).
 | Aikido | Scans from its dashboard (code, secrets, dependencies, infrastructure as code, licences, malware, access control) plus a penetration test; 0 open issues on 29 November 2026. make scan is the local equivalent (pip-audit, bandit, gitleaks, npm audit), not Aikido | [Security and privacy](docs/SECURITY_AND_PRIVACY.md) | Build time |
 | Tavily | Searched drilling sources to check and refine the 68 glossary definitions (config/glossary.json) the answer model reads; its raw results are not kept in git | pipeline/data/glossary.py | Build time |
 
-![Aikido repository page for fieldmind showing 0 issues](docs/figures/aikido-repository.png)
+![Aikido feed for the team's organisation on 29 November 2026: 0 grouped issues](docs/figures/aikido-feed.png)
 
 ## Hardware
 
