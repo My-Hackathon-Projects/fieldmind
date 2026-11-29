@@ -1,8 +1,14 @@
-export const ASK_AWAY = "Travis comes back when the laptop is reachable.";
 export const VOICE_AWAY = "Voice comes back when the laptop is reachable.";
 export const SPEECH_AWAY = "The spoken answer comes back when the laptop is reachable.";
 
 export const byId = (id) => document.getElementById(id);
+
+const LAPTOP_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+// Running the models in the browser only helps on a phone; the laptop runs them already.
+export function markLaptopPage(root = document.documentElement, host = location.hostname) {
+  if (LAPTOP_HOSTS.includes(host)) root.classList.add("on-laptop");
+}
 
 // Every message for work under way ends in an ellipsis, so the style can show it as busy.
 const BUSY_SUFFIX = "...";

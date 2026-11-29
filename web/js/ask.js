@@ -2,14 +2,15 @@ import {
   LAPTOP_EVENT, UNREACHABLE, isLaptopReachable, postJson, request, transcribe,
 } from "./api.js";
 import {
-  ASK, CANCEL, CHECK, HUSH, LISTENING, RECORD, SPEAK, SPEAKING, START, STOP, THINKING, TRANSCRIBE,
-  UNHEARD,
+  ASK, CANCEL, CHECK, GREET, GREETING, HELLO, HUSH, LISTENING, RECORD, SPEAK, SPEAKING, START, STOP,
+  THINKING, TRANSCRIBE, UNHEARD,
   createMicrophoneLevel, createOrbView, followLevel, levelAt, spokenLevels, transition, viewOf,
 } from "./orb.js";
 import { NOTHING_RECORDED, createRecorder } from "./recorder.js";
+import { DEVICE, LAPTOP, SILENT, createDeviceVoice, speechRoute } from "./speech.js";
 import { checkHealth } from "./status.js";
 import {
-  ASK_AWAY, SPEECH_AWAY, byId, entryItem, formatMs, showError, showStatus,
+  SPEECH_AWAY, byId, entryItem, formatMs, showError, showStatus,
 } from "./ui.js";
 
 const CITATION = /\[(\d+)\]/g;
@@ -23,6 +24,12 @@ const NO_SPEECH = "Travis heard no clear speech. Tap Travis and speak, or type t
 const DENIED = "NotAllowedError";
 // The laptop answers a recording without usable speech with 422 Unprocessable Content.
 const UNUSABLE_RECORDING = 422;
+// The answer model runs on the laptop, so without it Travis can only say so.
+const NEEDS_LAPTOP = "I need the laptop to look through the reports. Connect to its Wi-Fi and "
+  + "ask me again.";
+// The device voice reports only word boundaries: each word lifts the orb, which then settles.
+const WORD_LEVEL = 0.6;
+const WORD_DECAY = 0.92;
 let silenceUrl = "";
 const spokenUrls = new WeakMap();
 
@@ -115,8 +122,10 @@ export function silence(audio) {
   spokenUrls.delete(audio);
 }
 
+const spokenText = (text) => text.replace(CITATION, "").trim().slice(0, MAX_TTS_CHARS);
+
 export async function speak(audio, answer) {
-  const spoken = answer.replace(CITATION, "").trim().slice(0, MAX_TTS_CHARS);
+  const spoken = spokenText(answer);
   if (!spoken) return;
   const wav = await request("/api/tts", { method: "POST", json: { text: spoken }, as: "blob" });
   silence(audio);
@@ -129,7 +138,8 @@ export async function speak(audio, answer) {
 }
 
 // The orb and the Ask button share one state machine (orb.js); this wires its effects to the
-// recorder, the laptop and the audio element.
+// recorder, the laptop, the audio element and the device voice. open() is called when the view
+// is shown, inside the tap that showed it.
 export function initAsk() {
   const textbox = byId("ask-text");
   const send = byId("ask-send");
@@ -138,6 +148,7 @@ export function initAsk() {
   const away = byId("ask-away");
   const orb = createOrbView(byId("ask-speak"), byId("orb-caption"));
   const microphone = createMicrophoneLevel();
+  const device = createDeviceVoice();
   let state = START;
   let stopLevel = () => {};
 
@@ -156,7 +167,7 @@ export function initAsk() {
     state = next.state;
     orb.show(viewOf(state));
     send.disabled = state.phase === LISTENING || state.phase === THINKING;
-    if (state.phase !== LISTENING && state.phase !== SPEAKING) stopLevel();
+    if (![LISTENING, SPEAKING, GREETING].includes(state.phase)) stopLevel();
     if (next.effect) effects[next.effect](event);
   }
 
@@ -183,10 +194,13 @@ export function initAsk() {
       if (text.trim()) textbox.value = text.trim();
       dispatch({ type: "heard", text });
     } catch (err) {
-      const calm = { [UNREACHABLE]: ASK_AWAY, [UNUSABLE_RECORDING]: NO_SPEECH }[err.status];
-      if (calm) {
+      if (err.status === UNREACHABLE) {
+        needsLaptop(err);
+        return;
+      }
+      if (err.status === UNUSABLE_RECORDING) {
         console.warn("The spoken question was not transcribed", err);
-        showStatus(message, calm);
+        showStatus(message, NO_SPEECH);
       } else {
         showError(message, err);
       }
@@ -195,7 +209,7 @@ export function initAsk() {
   }
 
   async function ask(question) {
-    audio.pause();
+    hush();
     clearResult(audio);
     showStatus(message, "Travis is searching past reports...");
     try {
@@ -203,10 +217,19 @@ export function initAsk() {
       renderAnswer(result);
       dispatch({ type: "answered", result });
     } catch (err) {
-      if (err.status === UNREACHABLE) showStatus(message, ASK_AWAY);
-      else showError(message, err);
+      if (err.status === UNREACHABLE) {
+        needsLaptop(err);
+        return;
+      }
+      showError(message, err);
       dispatch({ type: "failed" });
     }
+  }
+
+  function needsLaptop(err) {
+    console.warn("Travis needs the laptop", err);
+    showStatus(message, NEEDS_LAPTOP);
+    dispatch({ type: "answered", line: NEEDS_LAPTOP });
   }
 
   function pulse(wav) {
@@ -217,38 +240,97 @@ export function initAsk() {
       .catch((err) => console.warn("The orb pulses without the answer's loudness", err));
   }
 
-  async function say(result) {
+  const speaking = () => state.phase === SPEAKING || state.phase === GREETING;
+  const ended = () => dispatch({ type: "ended" });
+
+  function onDevice(text) {
+    let level = 0;
+    follow(() => {
+      level *= WORD_DECAY;
+      return level;
+    });
+    return device.say(spokenText(text), {
+      onWord: () => {
+        level = WORD_LEVEL;
+      },
+    });
+  }
+
+  // Says text in the laptop's voice, or the device's when the laptop is away or its voice fails,
+  // and ends the speaking phase when done. onStart is told once the speech has begun.
+  async function voice(text, onStart = () => {}) {
+    let laptopFailed = false;
+    const route = () => speechRoute({ reachable: isLaptopReachable(), laptopFailed,
+      onDevice: device.available() });
+    if (route() === LAPTOP) {
+      try {
+        const wav = await speak(audio, text);
+        if (!speaking()) {
+          audio.pause();
+          return LAPTOP;
+        }
+        onStart();
+        if (!wav || audio.paused) {
+          ended();
+          return LAPTOP;
+        }
+        // Pausing ends the speech as playing to the end does: every way out of speaking pauses.
+        audio.addEventListener("pause", ended, { once: true });
+        pulse(wav);
+        return LAPTOP;
+      } catch (err) {
+        console.warn("Travis speaks with the device voice: the laptop voice failed", err);
+        laptopFailed = true;
+        if (!speaking()) return LAPTOP;
+      }
+    }
+    const chosen = route();
+    try {
+      if (chosen === DEVICE) {
+        onStart();
+        await onDevice(text);
+      }
+    } finally {
+      ended();
+    }
+    return chosen;
+  }
+
+  async function sayAnswer(result) {
     const answered = `Answered in ${formatMs(result.ms)}.`;
     showStatus(message, `${answered} Preparing the spoken answer...`);
     try {
-      const wav = await speak(audio, result.answer);
-      if (state.phase !== SPEAKING) {
-        audio.pause();
-        return;
-      }
-      showStatus(message, answered);
-      if (!wav || audio.paused) {
-        dispatch({ type: "ended" });
-        return;
-      }
-      // Pausing ends the answer as playing to the end does: every way out of speaking pauses.
-      audio.addEventListener("pause", () => dispatch({ type: "ended" }), { once: true });
-      pulse(wav);
+      const route = await voice(result.answer, () => showStatus(message, answered));
+      if (route === SILENT) showStatus(message, `${answered} ${SPEECH_AWAY}`);
     } catch (err) {
-      if (err.status === UNREACHABLE) {
-        console.warn("The answer was not spoken", err);
-        showStatus(message, `${answered} ${SPEECH_AWAY}`);
-      } else {
-        showError(message, new Error(`${answered} The spoken answer failed: ${err.message}`));
-      }
-      dispatch({ type: "ended" });
+      showError(message, new Error(`${answered} The spoken answer failed: ${err.message}`));
     }
   }
 
+  function sayLine(text) {
+    voice(text).catch((err) => console.warn(`Travis could not say: ${text}`, err));
+  }
+
+  // Inside a tap: iOS lets the audio element and the device voice speak later only then.
+  function unlock() {
+    unlockAudio(audio);
+    device.unlock();
+  }
+
+  function hush() {
+    audio.pause();
+    device.stop();
+  }
+
   const effects = {
+    [GREET]: () => {
+      unlock();
+      sayLine(HELLO);
+    },
     [RECORD]: () => {
+      hush();
       microphone.wake();
-      unlockAudio(audio);
+      unlock();
       showStatus(message, "");
       recorder.start();
     },
@@ -256,10 +338,12 @@ export function initAsk() {
     [CANCEL]: () => recorder.cancel(),
     [TRANSCRIBE]: (event) => heard(event.blob),
     [ASK]: (event) => ask(event.text.trim()),
-    [SPEAK]: (event) => say(event.result),
-    [HUSH]: () => audio.pause(),
+    [SPEAK]: (event) => (event.result ? sayAnswer(event.result) : sayLine(event.line)),
+    [HUSH]: hush,
     [CHECK]: () => {
-      showStatus(message, ASK_AWAY);
+      unlock();
+      showStatus(message, NEEDS_LAPTOP);
+      sayLine(NEEDS_LAPTOP);
       checkHealth();
     },
     [UNHEARD]: () => showStatus(message, NO_SPEECH),
@@ -270,7 +354,7 @@ export function initAsk() {
   window.addEventListener(LAPTOP_EVENT, (event) => {
     away.hidden = event.detail.reachable;
     dispatch({ type: event.detail.reachable ? "back" : "away" });
-    if (event.detail.reachable && message.textContent === ASK_AWAY) {
+    if (event.detail.reachable && message.textContent === NEEDS_LAPTOP) {
       showStatus(message, "");
     }
   });
@@ -285,8 +369,10 @@ export function initAsk() {
       showError(message, new Error("Type or speak a question first."));
       return;
     }
+    hush();
     dispatch({ type: "typed", text: question });
-    // After the ask has stopped any answer still playing, inside the tap for iOS.
-    unlockAudio(audio);
+    unlock();
   });
+
+  return { open: () => dispatch({ type: "greet" }) };
 }

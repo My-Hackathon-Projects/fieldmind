@@ -126,6 +126,14 @@ h3 {
 .topbar {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
+}
+
+.wordmark {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .nav-toggle {
@@ -278,7 +286,7 @@ h3 {
   border-radius: var(--radius-lg);
 }
 
-/* Clear of the phone's top bar when a card or a cited entry is scrolled to. */
+/* Clear of the top bar when a card or a cited entry is scrolled to. */
 .card,
 .entry {
   scroll-margin-top: 88px;
@@ -474,6 +482,21 @@ textarea {
   background: var(--bad);
   color: var(--on-bad);
   animation: recording 1.4s ease-out infinite;
+}
+
+/* Running the models in the browser is for phones; the laptop page never offers it. */
+.phone-only {
+  display: none;
+}
+
+@media (pointer: coarse) and (max-width: 1024px) {
+  .phone-only {
+    display: block;
+  }
+}
+
+.on-laptop .phone-only {
+  display: none;
 }
 
 .switch {
@@ -1062,11 +1085,13 @@ details[open] > summary::before {
   animation: spin 1.6s linear infinite;
 }
 
-.orb[data-state="speaking"] .orb-sphere {
+.orb[data-state="speaking"] .orb-sphere,
+.orb[data-state="greeting"] .orb-sphere {
   animation: pulse 1.8s ease-in-out infinite;
 }
 
-.orb[data-state="speaking"] .orb-halo {
+.orb[data-state="speaking"] .orb-halo,
+.orb[data-state="greeting"] .orb-halo {
   background: radial-gradient(circle, rgb(120 190 255 / 32%) 34%, rgb(41 151 255 / 10%) 54%,
     transparent 70%);
 }
@@ -1221,15 +1246,23 @@ details[open] > summary::before {
     transition: padding-left var(--slow) var(--ease);
   }
 
+  .topbar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 6;
+    height: var(--bar);
+    padding: 0 var(--space-3);
+    border-bottom: 1px solid var(--hairline);
+    background: var(--surface-sticky);
+  }
+
   .sidebar {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset: var(--bar) auto 0 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
     width: var(--side);
     padding: var(--space-4) var(--space-3);
-    overflow: hidden;
     border-right: 1px solid var(--hairline);
     background: rgb(22 22 23 / 70%);
     transition: width var(--slow) var(--ease);
@@ -1243,29 +1276,41 @@ details[open] > summary::before {
   .workspace {
     max-width: var(--content);
     margin: 0 auto;
-    padding-top: calc(var(--space-6) + env(safe-area-inset-top));
+    padding-top: calc(var(--bar) + var(--space-6) + env(safe-area-inset-top));
   }
 
   .nav-rail {
     --side: 76px;
   }
 
-  .nav-rail .topbar {
+  /* In the rail a section's name shows beside its icon only on hover or keyboard focus; it
+     stays readable to screen readers all the time. */
+  .nav-rail [role="tab"] {
+    position: relative;
     justify-content: center;
+    padding: 0;
   }
 
   .nav-rail .tab-label {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    top: 50%;
+    left: calc(100% + var(--space-3));
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--surface-solid);
+    color: var(--text);
+    font-size: var(--text-sm);
     white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity var(--fast) ease;
   }
 
-  .nav-rail [role="tab"] {
-    justify-content: center;
-    padding: 0;
+  .nav-rail [role="tab"]:hover .tab-label,
+  .nav-rail [role="tab"]:focus-visible .tab-label {
+    opacity: 1;
   }
 
   /* Only the dot in the rail; the label stays for screen readers and in the tooltip. */
@@ -1286,7 +1331,7 @@ details[open] > summary::before {
 
   .split > .card:first-child {
     position: sticky;
-    top: var(--space-6);
+    top: calc(var(--bar) + var(--space-6));
   }
 
   .orb {

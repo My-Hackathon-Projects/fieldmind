@@ -13,10 +13,11 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 MODULE = (settings.web_dir / "js" / "orb.js").as_uri()
 
 # Runs the events through the machine from the start state and records what each one led to.
+# inputs.greeted starts most runs after Travis has said hello, which the first opening does.
 RUN = """
-let state = m.START;
+let state = { ...m.START, greeted: inputs.greeted };
 const steps = [];
-for (const event of inputs) {
+for (const event of inputs.events) {
   const step = m.transition(state, event);
   state = step.state;
   steps.push([m.viewOf(state), step.effect]);
@@ -34,8 +35,8 @@ def _orb(expression: str, inputs: Any = None, setup: str = "") -> Any:
     return json.loads(result.stdout)
 
 
-def _run(*events: dict[str, Any]) -> list[list[Any]]:
-    steps: list[list[Any]] = _orb("steps", list(events), RUN)
+def _run(*events: dict[str, Any], greeted: bool = True) -> list[list[Any]]:
+    steps: list[list[Any]] = _orb("steps", {"events": list(events), "greeted": greeted}, RUN)
     return steps
 
 
@@ -84,9 +85,33 @@ def test_a_failure_in_any_phase_returns_to_idle(taps: int) -> None:
 
 
 @needs_node
-def test_with_the_laptop_away_the_orb_dims_and_a_tap_checks_for_it_instead_of_recording() -> None:
-    assert _run({"type": "away"}, TAP, {"type": "back"}, TAP) == [
-        ["away", None], ["away", "check"], ["idle", None], ["listening", "record"]]
+def test_with_the_laptop_away_a_tap_has_travis_say_he_needs_it_instead_of_recording() -> None:
+    assert _run({"type": "away"}, TAP, {"type": "ended"}, {"type": "back"}, TAP) == [
+        ["away", None], ["speaking", "check"], ["away", None], ["idle", None],
+        ["listening", "record"]]
+
+
+@needs_node
+def test_travis_greets_once_when_his_view_first_opens() -> None:
+    assert _run({"type": "greet"}, {"type": "ended"}, {"type": "greet"}, greeted=False) == [
+        ["greeting", "greet"], ["idle", None], ["idle", None]]
+
+
+@needs_node
+def test_the_first_tap_greets_and_a_tap_during_the_greeting_starts_listening() -> None:
+    assert _run(TAP, TAP, greeted=False) == [["greeting", "greet"], ["listening", "record"]]
+
+
+@needs_node
+def test_a_typed_question_during_the_greeting_is_asked() -> None:
+    assert _run({"type": "greet"}, {"type": "typed"}, greeted=False) == [
+        ["greeting", "greet"], ["thinking", "ask"]]
+
+
+@needs_node
+def test_a_tap_during_the_greeting_with_the_laptop_away_only_stops_it() -> None:
+    assert _run({"type": "greet"}, {"type": "away"}, TAP, greeted=False) == [
+        ["greeting", "greet"], ["greeting", None], ["away", "hush"]]
 
 
 @needs_node
@@ -105,10 +130,11 @@ def test_a_spoken_answer_keeps_playing_when_the_laptop_goes_away_and_then_the_or
 def test_every_view_has_its_own_accessible_label_and_caption() -> None:
     texts = _orb("m.VIEWS.map((v) => m.orbText(v))", setup="")
     views = _orb("m.VIEWS")
-    assert views == ["idle", "listening", "thinking", "speaking", "away"]
+    assert views == ["idle", "greeting", "listening", "thinking", "speaking", "away"]
     assert len({text["label"] for text in texts}) == len(views)
     assert len({text["caption"] for text in texts}) == len(views)
     assert texts[0]["caption"] == "Tap Travis and ask a question"
+    assert texts[1]["caption"] == "Hi, I\u2019m Travis. How can I help you?"
     assert texts[-1]["caption"] == "Travis is waiting for the laptop"
 
 

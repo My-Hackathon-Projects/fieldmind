@@ -3,8 +3,10 @@ export const LISTENING = "listening";
 export const THINKING = "thinking";
 export const SPEAKING = "speaking";
 export const AWAY = "away";
-export const VIEWS = [IDLE, LISTENING, THINKING, SPEAKING, AWAY];
-export const START = Object.freeze({ phase: IDLE, away: false });
+export const GREETING = "greeting";
+export const VIEWS = [IDLE, GREETING, LISTENING, THINKING, SPEAKING, AWAY];
+export const HELLO = "Hi, I\u2019m Travis. How can I help you?";
+export const START = Object.freeze({ phase: IDLE, away: false, greeted: false });
 
 export const RECORD = "record";
 export const STOP = "stop";
@@ -15,9 +17,11 @@ export const SPEAK = "speak";
 export const HUSH = "hush";
 export const CHECK = "check";
 export const UNHEARD = "unheard";
+export const GREET = "greet";
 
 const TEXT = {
   [IDLE]: { label: "Ask Travis by voice", caption: "Tap Travis and ask a question" },
+  [GREETING]: { label: "Travis is saying hello. Tap to ask", caption: HELLO },
   [LISTENING]: {
     label: "Travis is listening. Tap to ask", caption: "Listening. Tap Travis when you are done.",
   },
@@ -45,13 +49,24 @@ export function viewOf({ phase, away }) {
 const step = (state, effect = null) => ({ state, effect });
 const into = (state, phase, effect = null) => step({ ...state, phase }, effect);
 
-// One tap control: listen, then ask; a tap while the answer plays stops it. A transcript and an
-// answer only move the orb on in the phase that waits for them.
+const greet = (state) => into({ ...state, greeted: true }, GREETING, GREET);
+
+// One tap control: Travis says hello the first time, then a tap listens and the next asks; a tap
+// while he speaks stops him. With the laptop away a tap has him say that he needs it. A
+// transcript and an answer only move the orb on in the phase that waits for them.
 export function transition(state, event) {
   const { phase } = state;
   switch (event.type) {
+    case "greet":
+      return phase === IDLE && !state.greeted ? greet(state) : step(state);
     case "tap":
-      if (phase === IDLE) return state.away ? step(state, CHECK) : into(state, LISTENING, RECORD);
+      if (phase === IDLE && !state.greeted) return greet(state);
+      if (phase === IDLE) {
+        return state.away ? into(state, SPEAKING, CHECK) : into(state, LISTENING, RECORD);
+      }
+      if (phase === GREETING) {
+        return state.away ? into(state, IDLE, HUSH) : into(state, LISTENING, RECORD);
+      }
       if (phase === LISTENING) return into(state, THINKING, STOP);
       if (phase === SPEAKING) return into(state, IDLE, HUSH);
       return step(state);
@@ -62,11 +77,11 @@ export function transition(state, event) {
       if (phase !== THINKING) return step(state);
       return event.text.trim() ? step(state, ASK) : into(state, IDLE, UNHEARD);
     case "typed":
-      return phase === IDLE || phase === SPEAKING ? into(state, THINKING, ASK) : step(state);
+      return [IDLE, GREETING, SPEAKING].includes(phase) ? into(state, THINKING, ASK) : step(state);
     case "answered":
       return phase === THINKING ? into(state, SPEAKING, SPEAK) : step(state);
     case "ended":
-      return phase === SPEAKING ? into(state, IDLE) : step(state);
+      return phase === SPEAKING || phase === GREETING ? into(state, IDLE) : step(state);
     case "failed":
       return into(state, IDLE);
     case "away": {

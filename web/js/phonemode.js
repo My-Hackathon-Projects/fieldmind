@@ -19,7 +19,8 @@ const BYTES_PER_MB = 1024 * 1024;
 const WARM_UP_ENTRY = "Rigged up and held a toolbox talk.";
 const NO_ACTIVITY_MODEL = "the app closed while the activity model was loading into memory "
   + "last time, which usually means this phone does not have the memory for it";
-const RETRY_ACTIVITY = "Turn \"On this phone\" off and on to try the activity model again.";
+const RETRY_ACTIVITY = "Turn \"Run models on this phone\" off and on to try the activity model "
+  + "again.";
 
 // The prompts, labels, threshold and safety terms are kept from the last visit, so the models
 // also start without the laptop.

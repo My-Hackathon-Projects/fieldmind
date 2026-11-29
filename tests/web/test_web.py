@@ -739,7 +739,7 @@ await first;
 def test_the_problems_only_message_says_how_to_try_the_activity_model_again() -> None:
     text = _phone("phonemode", "m.readyText({ readyMs: 1200 }, null, 'it did not load')", None)
 
-    assert 'Turn "On this phone" off and on to try the activity model again.' in text
+    assert 'Turn "Run models on this phone" off and on to try the activity model again.' in text
 
 
 # A wllama stand-in that records the order of its calls, to see where the download ends.
