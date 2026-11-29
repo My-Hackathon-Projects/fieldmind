@@ -9,10 +9,12 @@ export const NOVELTY_VOICES = ["Fred", "Albert", "Bad News", "Bahh", "Bells", "B
   "Cellos", "Good News", "Jester", "Junior", "Kathy", "Organ", "Ralph", "Superstar", "Trinoids",
   "Whisper", "Wobble", "Zarvox", "Eddy", "Flo", "Grandma", "Grandpa", "Reed", "Rocko", "Sandy",
   "Shelley"];
-// Travis is an American man, as the laptop's voice is: natural male voices, by the start of
-// their names, in order of preference. The Microsoft ones are online voices.
-export const MALE_VOICES = ["Aaron", "Evan", "Nathan", "Tom", "Alex", "Google US English",
-  "Microsoft Guy", "Microsoft Andrew", "Microsoft Christopher", "Microsoft Eric"];
+// Travis is a man, as the laptop's voice is: male system voices, by the start of their names,
+// American first, then the British, Australian and Indian ones iPhones carry. The Microsoft
+// ones are online voices.
+export const MALE_VOICES = ["Aaron", "Evan", "Nathan", "Tom", "Alex", "Arthur", "Daniel",
+  "Oliver", "Gordon", "Lee", "Rishi", "Google UK English Male", "Microsoft Guy",
+  "Microsoft Andrew", "Microsoft Christopher", "Microsoft Eric"];
 const LANGUAGE = "en-US";
 const RATE = 1;
 const PITCH = 1;
@@ -31,12 +33,13 @@ const named = (voice, names) => names.some((name) => voice.name.startsWith(name)
 export function chooseVoice(voices, { online = true } = {}) {
   const usable = voices.filter((voice) => ENGLISH.test(voice.lang)
     && !named(voice, NOVELTY_VOICES) && (voice.localService || online));
+  // A male voice always beats a better-sounding female one; among male voices an Enhanced or
+  // Premium one comes first.
+  const male = (list) => MALE_VOICES
+    .map((name) => list.find((voice) => voice.name.startsWith(name))).find(Boolean);
   const quality = usable.filter((voice) => QUALITY.test(voice.name));
-  const maleFirst = (list) => list.find((voice) => named(voice, MALE_VOICES)) ?? list[0];
-  const male = MALE_VOICES.map((name) => usable.find((voice) => voice.name.startsWith(name)))
-    .find(Boolean);
-  return maleFirst(quality) ?? male ?? usable.find((voice) => AMERICAN.test(voice.lang))
-    ?? usable[0] ?? null;
+  return male(quality) ?? male(usable) ?? quality[0]
+    ?? usable.find((voice) => AMERICAN.test(voice.lang)) ?? usable[0] ?? null;
 }
 
 // The browser's speech synthesis. say() settles when the speech ends or is stopped, and reports

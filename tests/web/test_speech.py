@@ -53,8 +53,10 @@ def test_fred_and_the_other_novelty_voices_are_never_chosen() -> None:
 
 
 @needs_node
-def test_an_enhanced_voice_beats_a_plain_one() -> None:
-    assert _chosen([_voice("Aaron"), _voice("Samantha (Enhanced)")]) == "Samantha (Enhanced)"
+def test_a_male_voice_beats_a_better_female_one_and_enhanced_beats_plain() -> None:
+    assert _chosen([_voice("Samantha (Enhanced)"), _voice("Aaron")]) == "Aaron"
+    assert _chosen([_voice("Aaron"), _voice("Aaron (Enhanced)")]) == "Aaron (Enhanced)"
+    assert _chosen([_voice("Samantha"), _voice("Samantha (Enhanced)")]) == "Samantha (Enhanced)"
 
 
 @needs_node
@@ -67,6 +69,12 @@ def test_an_online_voice_is_chosen_only_while_the_network_is_there() -> None:
     voices = [_voice("Microsoft Guy Online (Natural)", local=False), _voice("Samantha")]
     assert _chosen(voices, online=True) == "Microsoft Guy Online (Natural)"
     assert _chosen(voices, online=False) == "Samantha"
+
+
+@needs_node
+def test_an_iphone_male_voice_beats_its_american_female_default() -> None:
+    assert _chosen([_voice("Samantha"), _voice("Arthur", "en-GB")]) == "Arthur"
+    assert _chosen([_voice("Samantha"), _voice("Rishi", "en-IN")]) == "Rishi"
 
 
 @needs_node
