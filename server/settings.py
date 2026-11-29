@@ -15,9 +15,9 @@ Variables (all optional):
                     window (default 30 per 10 s); raise them for load tests such as a latency run
   FM_BODY_READ_S    seconds a client has to send a whole /api/* request body (default 15, enough
                     for the 5 MiB recording limit on a slow Wi-Fi); past it the request gets 408
-  FM_MAX_FIELD_ENTRIES  entries /api/classify may log in the store, all wellbores counted
-                    together (default 10000, about half a year at 50 a day); past it the request
-                    gets 507
+  FM_MAX_FIELD_ENTRIES  entries /api/classify and /api/entries may log in the store, all
+                    wellbores counted together (default 10000, about half a year at 50 a day);
+                    past it the request gets 507
 Field entries live in the chDB store next to the reports; `make db` rebuilds the store without
 them.
 Set a fixed FM_TOKEN for a demo: without it every restart makes a new token and the phone has to
@@ -43,7 +43,8 @@ MODEL_HOST = "127.0.0.1"
 TOKEN_BYTES = 32
 # A hand-picked secret shorter than this is easy to guess; token_urlsafe(TOKEN_BYTES) gives 43.
 MIN_SECRET_CHARS = 32
-MAKE_SECRET = 'python3 -c "import secrets; print(secrets.token_urlsafe(32))"'
+RANDOM_STRING_COMMAND = (
+    f'python3 -c "import secrets; print(secrets.token_urlsafe({TOKEN_BYTES}))"')
 VOICE_BACKENDS = ("local", "gradium")
 KIBIBYTE = 1024
 MEBIBYTE = 1024 * KIBIBYTE
@@ -126,7 +127,7 @@ def _secret(env: Mapping[str, str], name: str) -> str:
         return secrets.token_urlsafe(TOKEN_BYTES)
     if len(value) < MIN_SECRET_CHARS:
         raise ValueError(f"{name} must be at least {MIN_SECRET_CHARS} characters long; make one "
-                         f"with {MAKE_SECRET}")
+                         f"with {RANDOM_STRING_COMMAND}")
     return value
 
 
