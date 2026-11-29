@@ -10,6 +10,7 @@ from pipeline.requirements import metrics
 from pipeline.requirements.gguf import compare
 from pipeline.requirements.model import (
     EVALUATE_HINT,
+    README,
     Context,
     Result,
     Status,
@@ -31,7 +32,6 @@ from pipeline.requirements.provenance import (
     tar_member_digests,
 )
 
-README = Path("README.md")
 BILLING_COMMAND = "distil billing manage"
 COST_SOURCE = ("the distil labs CLI does not report per-training cost; read it on the billing "
                f"page ({BILLING_COMMAND})")

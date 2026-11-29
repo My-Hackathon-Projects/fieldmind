@@ -17,7 +17,7 @@ import subprocess
 import tarfile
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,11 @@ PLATFORM_FIELDS = ("dataset_id", "created_at", "status")
 ADAPTER_FILES = ("adapter_model.safetensors", "adapter_config.json")
 
 
+def run_log(task: str) -> Path:
+    """The run log of a task's trainings, with its lineage and ledger tables."""
+    return Path("distil") / "runs" / task / "log.md"
+
+
 @dataclass(frozen=True)
 class ShippedModel:
     """A shipped classifier: its distil SLM id, its name in ids.sh and its training inputs."""
@@ -69,7 +74,7 @@ class ShippedModel:
 
     @property
     def run_log(self) -> Path:
-        return Path("distil") / "runs" / self.task / "log.md"
+        return run_log(self.task)
 
     def configs(self) -> tuple[Path, ...]:
         job = Path("distil") / self.task
@@ -280,7 +285,7 @@ def build(root: Path, run: Runner, rebuild_dir: Path | None) -> dict[str, Any]:
         "models": models,
     }
     if rebuild_dir is not None:
-        manifest["rebuild"] = {"date": date.today().isoformat(),
+        manifest["rebuild"] = {"date": datetime.now(UTC).astimezone().date().isoformat(),
                                "llama.cpp-src": converter_commit(root, run),
                                "results": [rebuild_model(m, root, rebuild_dir) for m in SHIPPED]}
     elif (kept := carried_rebuild(previous, models)) is not None:

@@ -4,9 +4,8 @@ import json
 import re
 from pathlib import Path
 
-from pipeline.requirements.model import Context, Result, Status
+from pipeline.requirements.model import README, Context, Result, Status
 
-README = Path("README.md")
 DOCS = Path("docs")
 GENERATED_DOC = DOCS / "requirements.md"
 REQUIREMENT_FILES = (Path("requirements.in"), Path("requirements-build.in"))
@@ -92,12 +91,12 @@ def every_tool_documented(ctx: Context) -> Result:
                                "tools are named in README or docs", evidence)
 
 
-def video(ctx: Context) -> Result:
+def video(_ctx: Context) -> Result:
     return Result(Status.MANUAL, "a 2-minute demo video is recorded and linked in the submission",
                   ("submission form: video link",))
 
 
-def aikido_report(ctx: Context) -> Result:
+def aikido_report(_ctx: Context) -> Result:
     return Result(Status.MANUAL, "screenshot of the Aikido security report (number and kind of "
                                  "issues) for the Most Secure Build challenge",
                   ("Aikido dashboard screenshot", "make scan"))

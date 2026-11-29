@@ -4,20 +4,22 @@ import ast
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 from pipeline.config import TASKS
 from pipeline.requirements import metrics
 from pipeline.requirements.markdown import table_rows
 from pipeline.requirements.model import (
     EVALUATE_HINT,
+    README,
     Context,
     Result,
     Status,
     shown,
     skip_missing,
 )
+from pipeline.requirements.provenance import run_log
 
-README = Path("README.md")
 CHIP = "M5 Pro"
 RAM = re.compile(r"\b24\s?GB\b")
 CHAT = Path("pipeline") / "inference" / "chat.py"
@@ -46,15 +48,14 @@ def _metrics_fail(ctx: Context, err: metrics.MetricsError) -> Result:
     return Result(Status.FAIL, f"{err}; {EVALUATE_HINT}", (shown(ctx, ctx.metrics),))
 
 
-def _lifts(ctx: Context) -> dict[str, metrics.Lift]:
-    data = metrics.load(ctx.metrics)
+def _lifts(data: dict[str, Any]) -> dict[str, metrics.Lift]:
     return {task: metrics.lift(data, task) for task in TASKS}
 
 
 def compared_on_same_data(ctx: Context) -> Result:
     try:
         data = metrics.load(ctx.metrics)
-        lifts = {task: metrics.lift(data, task) for task in TASKS}
+        lifts = _lifts(data)
         rows = {task: metrics.scored_rows(data, task) for task in TASKS}
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
@@ -70,7 +71,7 @@ def compared_on_same_data(ctx: Context) -> Result:
 def lift_reported(ctx: Context) -> Result:
     try:
         data = metrics.load(ctx.metrics)
-        lifts = {task: metrics.lift(data, task) for task in TASKS}
+        lifts = _lifts(data)
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
     parts = []
@@ -102,7 +103,7 @@ def _thinking_off_in_chat(source: str) -> bool:
     """chat_body sends enable_thinking false, and the label bodies are built on it."""
     tree = ast.parse(source)
     functions = {node.name: node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
-    if not BODY_BUILDERS <= functions.keys():
+    if not functions.keys() >= BODY_BUILDERS:
         return False
 
     def calls(name: str) -> set[str]:
@@ -215,7 +216,7 @@ def teacher_errors_measured(ctx: Context) -> Result:
 
 def student_against_teacher(ctx: Context) -> Result:
     try:
-        lifts = _lifts(ctx)
+        lifts = _lifts(metrics.load(ctx.metrics))
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
     summary = "; ".join(f"{task} student {lift.student:.3f} against teacher {lift.teacher:.3f}"
@@ -229,7 +230,7 @@ def student_against_teacher(ctx: Context) -> Result:
 
 
 def one_change_per_iteration(ctx: Context) -> Result:
-    logs = [Path("distil") / "runs" / task / "log.md" for task in TASKS]
+    logs = [run_log(task) for task in TASKS]
     missing = [str(p) for p in logs if not (ctx.root / p).is_file()]
     if missing:
         return skip_missing(missing)

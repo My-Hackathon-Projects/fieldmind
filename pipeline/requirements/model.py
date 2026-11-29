@@ -3,7 +3,7 @@
 import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from pipeline.config import METRICS_FILE, ROOT
@@ -11,14 +11,21 @@ from pipeline.config import METRICS_FILE, ROOT
 COMMAND_TIMEOUT_S = 60.0
 COMMAND_NOT_FOUND = 127
 E2E_RESULT_FILE = Path("logs") / "e2e-offline.json"
+README = Path("README.md")
 EVALUATE_HINT = "run make evaluate"
 
 
 class Status(StrEnum):
-    PASS = "PASS"
-    FAIL = "FAIL"
-    MANUAL = "MANUAL"
-    SKIP = "SKIP"
+    """Each status is written as its own name, in capitals."""
+
+    @staticmethod
+    def _generate_next_value_(name: str, _start: int, _count: int, _last_values: list[str]) -> str:
+        return name
+
+    PASS = auto()
+    FAIL = auto()
+    MANUAL = auto()
+    SKIP = auto()
 
 
 @dataclass(frozen=True)
