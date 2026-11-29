@@ -3,8 +3,8 @@
 FieldMind runs on a laptop and a phone on a local network with no internet. The phone reaches only
 the laptop's HTTPS API, and only with the pairing token; the model servers and the database are
 not reachable from the network. This page lists the threats, the control for each, and the test
-that proves it. Every test named here runs in `make test` and in CI on every push, unless it says
-otherwise. Tests are named as `file::test`.
+that proves it. Every test named here runs in `make test` and in continuous integration (CI,
+GitHub Actions) on every push, unless it says otherwise. Tests are named as `file::test`.
 
 ## Threat model
 

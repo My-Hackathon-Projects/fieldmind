@@ -97,11 +97,11 @@ too many requests) is retried later with a growing wait, up to a minute; one it 
 (too large or invalid) is kept aside with the reason.
 
 **Ask.** `/api/ask` reads the wellbore, section, depth, dates and problem words a question names,
-ranks past entries (TF-IDF over character pieces, BM25 over drilling word tokens, a boost for
-problem entries when the question asks what went wrong) and takes the top five, each with the two
-entries that followed it in its report. The answer model must answer only from those numbered
-sources and cite them as [n], or say the entries do not cover the question; the API drops any
-citation to a source it did not send.
+ranks past entries (TF-IDF word-weight similarity over character pieces, BM25 keyword ranking over
+drilling word tokens, a boost for problem entries when the question asks what went wrong) and
+takes the top five, each with the two entries that followed it in its report. The answer model
+must answer only from those numbered sources and cite them as [n], or say the entries do not cover
+the question; the API drops any citation to a source it did not send.
 
 **Speech.** `/api/stt` takes one recording of up to 5 MiB (the phone stops at 60 seconds) and
 returns the faster-whisper transcript, which the user can edit. `/api/tts` rewrites drilling
