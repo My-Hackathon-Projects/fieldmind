@@ -35,7 +35,7 @@ from pipeline.evaluation.problem_alerts import (
     scored_frame,
     validation_entries,
 )
-from pipeline.inference.llama_server import new_api_key, running_server
+from pipeline.inference.llama_server import new_api_key, open_log, running_server
 from server.safety import load_terms
 
 # The lines typed or spoken in the demo, each on its own as the phone sends a first entry.
@@ -177,7 +177,8 @@ def demo(model: Path, port: int, out: Path) -> dict[str, float]:
         scored = asyncio.run(probabilities(list(inputs.values()), Endpoint(url, key),
                                            task_prompt(PROBLEM).system))
     result = {name: p for name, (p, _label) in zip(inputs, scored, strict=True)}
-    out.write_text(json.dumps(result, indent=1) + "\n")
+    with open_log(out) as handle:
+        handle.write(json.dumps(result, indent=1) + "\n")
     return result
 
 
