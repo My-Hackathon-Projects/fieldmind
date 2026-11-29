@@ -214,6 +214,12 @@ service-level agreement, 8 fixed within it.
 
 ![Aikido dashboard showing 0 open issues](figures/aikido-dashboard.png)
 
+The repository's Aikido checks on the same day: open-source dependencies, exposed secrets, licences,
+static code analysis (SAST), infrastructure as code, supply-chain malware, mobile manifests and
+GitHub access control, each compliant with 0 issues.
+
+![Aikido checks for fieldmind, all eight compliant with 0 issues](figures/aikido-checks.png)
+
 ## Residual risks
 
 - **A model file rewritten in place with the same size and time.** The served-file check compares
