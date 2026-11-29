@@ -1,4 +1,6 @@
+import ipaddress
 import os
+import re
 import subprocess
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -11,6 +13,8 @@ import pytest
 from pipeline.inference.llama_server import ServerSpec, running_servers
 from server import serve
 from server.settings import Settings, load_settings
+
+ALL_INTERFACES = ipaddress.IPv4Address(0).compressed
 
 
 class FakeProcess:
@@ -90,36 +94,38 @@ def test_the_base_model_is_only_needed_for_evaluation(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = replace(complete_settings(tmp_path), base_model=tmp_path / "base.gguf")
     install(monkeypatch, [])
-    with pytest.raises(SystemExit, match="hf download ggml-org/Qwen3-0.6B-GGUF"):
+    with pytest.raises(SystemExit, match=re.escape("hf download ggml-org/Qwen3-0.6B-GGUF")):
         serve.serve(config, with_base=True, host="127.0.0.1")
 
 
 def test_readiness_times_out_and_stops_every_server(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     popen = install(monkeypatch, [FakeProcess(), FakeProcess()])
-    with pytest.raises(TimeoutError, match="not healthy"):
-        with running_servers(specs(tmp_path, 2), "key", timeout_s=0.01,
-                             get=lambda _u: httpx.Response(httpx.codes.SERVICE_UNAVAILABLE)):
-            pytest.fail("servers reported healthy")
+    with (pytest.raises(TimeoutError, match="not healthy"),
+          running_servers(specs(tmp_path, 2), "key", timeout_s=0.01,
+                          get=lambda _u: httpx.Response(httpx.codes.SERVICE_UNAVAILABLE))):
+        pytest.fail("servers reported healthy")
     assert [p.stopped for p in popen.started] == [True, True]
 
 
 def test_a_server_that_fails_to_start_stops_the_ones_already_started(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     popen = install(monkeypatch, [FakeProcess(), FileNotFoundError("llama-server")])
-    with pytest.raises(FileNotFoundError, match="llama-server"):
-        with running_servers(specs(tmp_path, 3), "key", get=healthy):
-            pytest.fail("servers reported healthy")
-    assert len(popen.started) == 1 and popen.started[0].stopped
+    with (pytest.raises(FileNotFoundError, match="llama-server"),
+          running_servers(specs(tmp_path, 3), "key", get=healthy)):
+        pytest.fail("servers reported healthy")
+    assert len(popen.started) == 1
+    assert popen.started[0].stopped
 
 
 def test_a_server_that_exits_during_startup_stops_all(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     popen = install(monkeypatch, [FakeProcess(), FakeProcess(exit_code=1), FakeProcess()])
-    with pytest.raises(RuntimeError, match="exited before"):
-        with running_servers(specs(tmp_path, 3), "key", get=healthy):
-            pytest.fail("servers reported healthy")
-    assert all(p.stopped for p in popen.started) and len(popen.started) == 3
+    with (pytest.raises(RuntimeError, match="exited before"),
+          running_servers(specs(tmp_path, 3), "key", get=healthy)):
+        pytest.fail("servers reported healthy")
+    assert all(p.stopped for p in popen.started)
+    assert len(popen.started) == 3
 
 
 def test_servers_and_api_share_the_keys_and_stop_after_the_api(
@@ -140,17 +146,18 @@ def test_servers_and_api_share_the_keys_and_stop_after_the_api(
 
     monkeypatch.setattr(serve, "running_servers", fake_servers)
     monkeypatch.setattr(serve, "run_api", fake_api)
-    serve.serve(config, with_base=True, host="0.0.0.0")
+    serve.serve(config, with_base=True, host=ALL_INTERFACES)
     assert events == [f"start [8081, 8082, 8083, 8084] {config.llm_key}",
-                      f"api 0.0.0.0 {config.llm_key} {config.token}", "stop"]
+                      f"api {ALL_INTERFACES} {config.llm_key} {config.token}", "stop"]
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
 def test_a_loopback_address_warns_that_no_phone_can_pair(host: str) -> None:
     warning = serve.loopback_warning(host)
-    assert warning is not None and "FM_HOST_IP" in warning
+    assert warning is not None
+    assert "FM_HOST_IP" in warning
 
 
-@pytest.mark.parametrize("host", ["192.168.8.10", "0.0.0.0", "laptop.lan"])
+@pytest.mark.parametrize("host", ["192.168.8.10", ALL_INTERFACES, "laptop.lan"])
 def test_a_lan_address_gives_no_warning(host: str) -> None:
     assert serve.loopback_warning(host) is None

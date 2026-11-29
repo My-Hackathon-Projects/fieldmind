@@ -41,7 +41,7 @@ class ModelServer:
     how_to_get: str
 
 
-def model_servers(config: Settings, with_base: bool) -> list[ModelServer]:
+def model_servers(config: Settings, *, with_base: bool) -> list[ModelServer]:
     servers = [
         ModelServer("activity", config.activity_model, config.activity_url,
                     "make gguf TASK=activity SLM=<slm-id>"),
@@ -57,9 +57,9 @@ def model_servers(config: Settings, with_base: bool) -> list[ModelServer]:
 def missing_files(servers: list[ModelServer], config: Settings) -> list[str]:
     problems = [f"{s.name} model not found: {s.model}; get it with: {s.how_to_get}"
                 for s in servers if not s.model.is_file()]
-    for tls_file in (config.certs_dir / KEY_FILE, config.certs_dir / CERT_FILE):
-        if not tls_file.is_file():
-            problems.append(f"TLS file not found: {tls_file}; create it with mkcert (README)")
+    problems.extend(f"TLS file not found: {tls_file}; create it with mkcert (README)"
+                    for tls_file in (config.certs_dir / KEY_FILE, config.certs_dir / CERT_FILE)
+                    if not tls_file.is_file())
     return problems
 
 
@@ -88,8 +88,8 @@ def run_api(config: Settings, host: str) -> None:
                 ssl_certfile=str(config.certs_dir / CERT_FILE))
 
 
-def serve(config: Settings, with_base: bool, host: str) -> None:
-    servers = model_servers(config, with_base)
+def serve(config: Settings, *, with_base: bool, host: str) -> None:
+    servers = model_servers(config, with_base=with_base)
     problems = missing_files(servers, config)
     if problems:
         raise SystemExit("cannot start FieldMind:\n" + "\n".join(problems))
@@ -122,7 +122,7 @@ def main() -> None:
     # would end the process before the model servers are stopped; SystemExit unwinds instead.
     for stop_signal in (signal.SIGINT, signal.SIGTERM):
         signal.signal(stop_signal, _exit_on_signal)
-    serve(settings, args.eval, args.host)
+    serve(settings, with_base=args.eval, host=args.host)
 
 
 if __name__ == "__main__":
