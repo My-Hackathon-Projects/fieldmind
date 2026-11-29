@@ -297,3 +297,28 @@ def test_a_flag_that_disagrees_with_its_stored_entry_refuses_the_file(
     edited.at[0, column] = value
     hidden.write(edited)
     assert "stored reports" in _not_ready(hidden)
+
+
+def _without_separator(frame: pd.DataFrame) -> None:
+    frame.loc[0, "id"] = "no-separator"
+
+
+def _null_terms(frame: pd.DataFrame) -> None:
+    frame["terms"] = [None, *frame["terms"][1:]]
+
+
+def _null_reasons(frame: pd.DataFrame) -> None:
+    frame["reasons"] = [None, *frame["reasons"][1:]]
+
+
+def _no_probability(frame: pd.DataFrame) -> None:
+    frame["p_problem"] = [None, *frame["p_problem"][1:]]
+
+
+@pytest.mark.parametrize("damage", [_without_separator, _null_terms, _null_reasons,
+                                    _no_probability])
+def test_a_flags_file_with_malformed_rows_names_make_flags(hidden: Hidden, damage: Any) -> None:
+    frame = flags_frame()
+    damage(frame)
+    hidden.write(frame)
+    assert "cannot be read" in _not_ready(hidden)
