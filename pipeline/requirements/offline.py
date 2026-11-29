@@ -1,7 +1,7 @@
 """The offline claim: the recorded result of the last sandboxed end-to-end run.
 
-tests/e2e/test_offline.py writes the result file; FM_E2E_RESULT moves it (default
-logs/e2e-offline.json, git-ignored).
+tests/e2e/test_offline.py writes the result to logs/e2e-offline.json (git-ignored) through the
+same owner-only opener as the model server logs, which refuses links at the path.
 """
 
 import json
@@ -9,10 +9,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from pipeline.inference.llama_server import open_log
 from pipeline.requirements.model import Context, Result, Status, shown
 
 E2E_COMMAND = "make e2e"
-RESULT_ENV = "FM_E2E_RESULT"
 FEATURES = ("/api/health", "/api/wellbores", "/api/stats", "/api/ondevice",
             "/models/activity.gguf", "/models/problem.gguf", "/api/classify",
             "/api/classify with wellbore", "/api/entries", "/api/ask", "/api/tts", "/api/stt")
@@ -73,8 +73,8 @@ class OfflineRun:
 
 
 def write_run(run: OfflineRun, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({**asdict(run), "passed": run.passed}, indent=2) + "\n")
+    with open_log(path) as out:
+        out.write(json.dumps({**asdict(run), "passed": run.passed}, indent=2) + "\n")
 
 
 def read_run(path: Path) -> OfflineRun:

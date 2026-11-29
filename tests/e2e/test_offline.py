@@ -3,7 +3,7 @@
 Starts the activity, problem and answer llama-servers and the app on 127.0.0.1 inside a sandbox
 that refuses every outbound connection except loopback, proves the sandbox holds with probes from
 inside it, then calls every endpoint. The app runs on a copy of the store with its own random
-token. The result is written to FM_E2E_RESULT (default logs/e2e-offline.json), which
+token. The result is written to logs/e2e-offline.json, which
 `make check-requirements` reads. Ports: FM_E2E_PORT (default 8600) and the next three, plus
 FM_E2E_PORT + PROBE_OFFSET for the loopback probe.
 """
@@ -38,7 +38,6 @@ from pipeline.requirements.offline import (
     E2E_COMMAND,
     HEAD_COMMIT,
     LOOPBACK,
-    RESULT_ENV,
     Feature,
     OfflineRun,
     Probe,
@@ -121,10 +120,6 @@ SECRET_CHARS = 43
 CLIENT_ID_BYTES = 16
 GGUF_MAGIC = b"GGUF"
 WAV_MAGIC = b"RIFF"
-
-
-def result_path() -> Path:
-    return Path(os.environ.get(RESULT_ENV, str(DEFAULT_RESULT)))
 
 
 def git_state() -> tuple[str, bool]:
@@ -322,7 +317,7 @@ def stack(request: pytest.FixtureRequest, tmp_path: Path,
     if request.config.getoption("markexpr") != E2E_MARKER:
         pytest.skip("starts the whole stack; run it on its own with make e2e")
     # An earlier passing result must not outlive a run that fails or cannot start.
-    result_path().unlink(missing_ok=True)
+    DEFAULT_RESULT.unlink(missing_ok=True)
     missing = missing_inputs()
     if missing:
         pytest.fail(f"needs the local models, data and sandbox-exec: missing {missing}")
@@ -368,7 +363,7 @@ def test_every_feature_works_with_outbound_network_denied(
                      commit=commit, dirty=dirty, command=E2E_COMMAND, profile=PROFILE,
                      probes=probes,
                      features=tuple(features))
-    write_run(run, result_path())
+    write_run(run, DEFAULT_RESULT)
 
     assert run.sandbox_holds, probes
     assert not run.failed_features, [f for f in features if not f.ok]
