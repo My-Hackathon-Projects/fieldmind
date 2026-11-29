@@ -7,8 +7,9 @@ import pytest
 from chdb.session import Session
 
 from pipeline.data.load_chdb import load
+from server import store as store_module
 from server.settings import load_settings
-from server.store import DATABASE, Entry, FieldLogFullError, Store
+from server.store import DATABASE, ENTRY_COLUMNS, Entry, FieldLogFullError, Store
 
 MAX_FIELD_ENTRIES = load_settings({}).max_field_entries
 
@@ -26,6 +27,38 @@ HOSTILE_TEXTS = [
 def field_entry(text: str, wellbore: str = "NO 1/1-A") -> Entry:
     return Entry(id="field-1#1", wellbore=wellbore, date="2024-03-04", hours=1.25, text=text,
                  activity="drilling_trip", problem=True, problem_type="")
+
+QUERY_START = re.compile(r"\s*(?:SELECT|INSERT)\b")
+SELECT_LIST = re.compile(r"\s*SELECT\s+(.*?)\s+FROM\s", re.DOTALL)
+TABLE_REFERENCE = "{database:Identifier}.{table:Identifier}"
+# What FOLLOWING selects after the entry columns: the entry's row number within its report.
+ROW_COLUMN = "toUInt32(substring(id, length(doc) + 2)) AS row"
+QUERIES = {name: sql for name, sql in vars(store_module).items()
+           if name.isupper() and isinstance(sql, str) and QUERY_START.match(sql)}
+ENTRY_QUERIES = {name: sql for name, sql in QUERIES.items()
+                 if (found := SELECT_LIST.match(sql)) and found.group(1).startswith("id,")}
+
+
+def test_the_store_runs_every_query_it_defines() -> None:
+    assert set(QUERIES) == {"WELLBORES", "SPLIT_ROWS", "ENTRIES", "SCHEMA_CHECK", "FOLLOWING",
+                            "STATS", "INSERT", "BY_ID"}
+    assert set(ENTRY_QUERIES) == {"ENTRIES", "SCHEMA_CHECK", "FOLLOWING", "BY_ID"}
+
+
+@pytest.mark.parametrize("name", sorted(QUERIES))
+def test_every_query_names_the_table_only_through_identifier_parameters(name: str) -> None:
+    sql = QUERIES[name]
+    assert TABLE_REFERENCE in sql
+    assert f"{DATABASE}." not in sql
+    assert store_module.ACTIVITY_TABLE not in sql
+
+
+@pytest.mark.parametrize("name", sorted(ENTRY_QUERIES))
+def test_every_entry_query_selects_the_entry_columns(name: str) -> None:
+    found = SELECT_LIST.match(ENTRY_QUERIES[name])
+    assert found is not None
+    expected = f"{ENTRY_COLUMNS}, {ROW_COLUMN}" if name == "FOLLOWING" else ENTRY_COLUMNS
+    assert " ".join(found.group(1).split()) == expected
 
 
 def test_load_counts_rows_per_split(activities: Path, tmp_path: Path) -> None:

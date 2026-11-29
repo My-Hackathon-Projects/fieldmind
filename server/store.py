@@ -11,12 +11,14 @@ import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from chdb.session import Session
 
 DATABASE = "fm"
-TABLE = f"{DATABASE}.activity"
+ACTIVITY_TABLE = "activity"
+TABLE = f"{DATABASE}.{ACTIVITY_TABLE}"
 FIELD_SPLIT = "field"
 INSERT_FILE = "entry.jsonl"
 ID_SEPARATOR = "#"
@@ -38,33 +40,44 @@ CREATE TABLE {TABLE} (
     split LowCardinality(String)
 ) ENGINE = MergeTree ORDER BY (wellbore, t_start)
 """
-# Written out in full rather than built from TABLE, so no query text is ever formatted.
-WELLBORES = "SELECT DISTINCT wellbore FROM fm.activity ORDER BY wellbore"
-SPLIT_ROWS = "SELECT count() AS rows FROM fm.activity WHERE split = {split:String}"
+# Every query below names the table through chDB identifier parameters bound from TABLE_NAMES, and
+# every query that reads entries selects exactly ENTRY_COLUMNS; a test holds them to both. They are
+# fixed strings, so no query text is ever formatted.
+TABLE_NAMES: Mapping[str, str] = MappingProxyType({"database": DATABASE, "table": ACTIVITY_TABLE})
+ENTRY_COLUMNS = (
+    "id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m")
+WELLBORES = """
+SELECT DISTINCT wellbore FROM {database:Identifier}.{table:Identifier} ORDER BY wellbore
+"""
+SPLIT_ROWS = """
+SELECT count() AS rows FROM {database:Identifier}.{table:Identifier} WHERE split = {split:String}
+"""
 ENTRIES = """
 SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
-FROM fm.activity ORDER BY wellbore, t_start, id
+FROM {database:Identifier}.{table:Identifier} ORDER BY wellbore, t_start, id
 """
 # Reading no rows still fails on a store built before a column was added.
 SCHEMA_CHECK = """
 SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
-FROM fm.activity LIMIT 0
+FROM {database:Identifier}.{table:Identifier} LIMIT 0
 """
 FOLLOWING = """
 SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m,
     toUInt32(substring(id, length(doc) + 2)) AS row
-FROM fm.activity WHERE doc = {doc:String} AND row > {row:UInt32}
+FROM {database:Identifier}.{table:Identifier} WHERE doc = {doc:String} AND row > {row:UInt32}
 ORDER BY row LIMIT {count:UInt32}
 """
 STATS = """
 SELECT wellbore, label, sum(hours) AS hours, count() AS entries
-FROM fm.activity WHERE problem
+FROM {database:Identifier}.{table:Identifier} WHERE problem
 GROUP BY wellbore, label ORDER BY hours DESC, wellbore, label
 """
-INSERT = "INSERT INTO fm.activity SELECT * FROM file({path:String}, JSONEachRow)"
+INSERT = """
+INSERT INTO {database:Identifier}.{table:Identifier} SELECT * FROM file({path:String}, JSONEachRow)
+"""
 BY_ID = """
 SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
-FROM fm.activity WHERE id = {id:String} LIMIT 1
+FROM {database:Identifier}.{table:Identifier} WHERE id = {id:String} LIMIT 1
 """
 
 
@@ -115,13 +128,16 @@ class Store:
         self._lock = threading.Lock()
         self._session = Session(str(path))
         try:
-            query_rows(self._session, SCHEMA_CHECK)
-            self._wellbores = [row["wellbore"] for row in query_rows(self._session, WELLBORES)]
-            [counted] = query_rows(self._session, SPLIT_ROWS, {"split": FIELD_SPLIT})
+            self._rows(SCHEMA_CHECK)
+            self._wellbores = [row["wellbore"] for row in self._rows(WELLBORES)]
+            [counted] = self._rows(SPLIT_ROWS, {"split": FIELD_SPLIT})
             self._field_entries = int(counted["rows"])
         except RuntimeError as err:
             self._session.close()
             raise RuntimeError(f"cannot read {TABLE} from {path}; run make db") from err
+
+    def _rows(self, sql: str, params: Mapping[str, object] | None = None) -> list[dict[str, Any]]:
+        return query_rows(self._session, sql, {**(params or {}), **TABLE_NAMES})
 
     def close(self) -> None:
         with self._lock:
@@ -143,13 +159,13 @@ class Store:
 
     def stats(self) -> list[dict[str, Any]]:
         with self._lock:
-            rows = query_rows(self._session, STATS)
+            rows = self._rows(STATS)
         return [{"wellbore": row["wellbore"], "label": row["label"], "hours": float(row["hours"]),
                  "entries": int(row["entries"])} for row in rows]
 
     def entries(self) -> list[Entry]:
         with self._lock:
-            rows = query_rows(self._session, ENTRIES)
+            rows = self._rows(ENTRIES)
         return [_entry(row) for row in rows]
 
     def following(self, entry_id: str, count: int) -> list[Entry]:
@@ -159,12 +175,12 @@ class Store:
         doc, row = split_id(entry_id)
         params = {"doc": doc, "row": row, "count": count}
         with self._lock:
-            rows = query_rows(self._session, FOLLOWING, params)
+            rows = self._rows(FOLLOWING, params)
         return [_entry(row) for row in rows]
 
     def entry(self, entry_id: str) -> Entry | None:
         with self._lock:
-            rows = query_rows(self._session, BY_ID, {"id": entry_id})
+            rows = self._rows(BY_ID, {"id": entry_id})
         return _entry(rows[0]) if rows else None
 
     def insert(self, entry: Entry) -> None:
@@ -177,7 +193,7 @@ class Store:
         id finds the first one and records nothing, even once the field log is full."""
         row = self._row(entry)
         with self._lock:
-            rows = query_rows(self._session, BY_ID, {"id": entry.id})
+            rows = self._rows(BY_ID, {"id": entry.id})
             if rows:
                 return _entry(rows[0]), False
             self._write(row)
@@ -196,5 +212,5 @@ class Store:
             self.require_room()
             path = Path(folder) / INSERT_FILE
             path.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
-            self._session.query(INSERT, params={"path": str(path)})
+            self._session.query(INSERT, params={"path": str(path), **TABLE_NAMES})
             self._field_entries += 1
