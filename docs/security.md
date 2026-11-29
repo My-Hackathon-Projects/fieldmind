@@ -142,9 +142,9 @@ is switched off. The service worker answers only requests to its own origin.
 - `tests/security/test_response_headers.py::test_every_response_carries_the_whole_permissions_policy`
 - `tests/server/test_app.py::test_responses_carry_security_headers_even_when_refused`
 - `tests/server/test_app.py::test_api_docs_are_disabled`
-- `tests/server/test_web.py::test_index_has_no_inline_script_style_or_handlers`
-- `tests/server/test_web.py::test_modules_add_no_markup_inline_style_or_code_strings`
-- `tests/server/test_web.py::test_service_worker_refuses_requests_to_other_origins`
+- `tests/web/test_web.py::test_index_has_no_inline_script_style_or_handlers`
+- `tests/web/test_web.py::test_modules_add_no_markup_inline_style_or_code_strings`
+- `tests/web/test_web.py::test_service_worker_refuses_requests_to_other_origins`
 
 **Cross-origin resource sharing (CORS).** The app adds no CORS headers, so a browser lets only pages
 from the app's own origin read its answers, and refuses a cross-origin preflight. A page on another

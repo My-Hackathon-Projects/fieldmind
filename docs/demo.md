@@ -75,7 +75,7 @@ token).
 
 The step 2 and step 7 results are from the phone-mode check; steps 3 to 5 and the voice transcript
 are from runs of the same shipped models on the laptop. The phone runs the same files with the same
-prompts, threshold and safety terms (`tests/server/test_web.py` checks that it asks and decides
+prompts, threshold and safety terms (`tests/web/test_web.py` checks that it asks and decides
 like the laptop), but step 3's label on the phone has not been checked on the device.
 
 ## Fallbacks

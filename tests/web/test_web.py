@@ -267,7 +267,7 @@ export async function resolve(specifier, context, next) {
 }`));
 """
 SAFETY_CASES: list[dict[str, Any]] = json.loads(
-    (Path(__file__).parent / "safety_cases.json").read_text())
+    (Path(__file__).resolve().parents[1] / "server" / "safety_cases.json").read_text())
 
 
 def _phone(module: str, expression: str, inputs: Any, setup: str = "",
