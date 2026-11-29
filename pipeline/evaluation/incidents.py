@@ -24,7 +24,7 @@ Run on a copy of the store:
 import argparse
 import json
 import re
-from collections import defaultdict
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
@@ -36,7 +36,7 @@ import numpy as np
 from pipeline.config import RESULTS_DIR
 from pipeline.evaluation.classification import ratio
 from server.incident_routes import INCIDENTS
-from server.incident_summary import NEXT_LOGGED, CitedIncident, cite, summary
+from server.incident_summary import NEXT_LOGGED, CitedIncident, cite, sentence, summary
 from server.incidents import Incident, IncidentIndex
 from server.question import CIRCULATION_LOSS, MUD_LOSS
 from server.settings import settings
@@ -107,13 +107,14 @@ def found_for(index: IncidentIndex, entry: Entry, k: int) -> list[Incident]:
 
 
 def same_kind(index: IncidentIndex, queries: Sequence[Entry]) -> list[KindScore]:
-    counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    asked: Counter[str] = Counter()
+    matched: Counter[str] = Counter()
     for query in queries:
         top = found_for(index, query, 1)
         wanted = kind(query.problem_type)
-        counts[wanted][0] += 1
-        counts[wanted][1] += bool(top) and wanted in {kind(t) for t in top[0].problem_types}
-    return [KindScore(name, n, hits) for name, (n, hits) in sorted(counts.items())]
+        asked[wanted] += 1
+        matched[wanted] += bool(top) and wanted in {kind(t) for t in top[0].problem_types}
+    return [KindScore(name, n, matched[name]) for name, n in sorted(asked.items())]
 
 
 def mean_over_kinds(scores: Sequence[KindScore]) -> float:
@@ -129,7 +130,7 @@ def quotes_its_entries(said: str, cited: CitedIncident | None) -> bool:
     """Every citation in the summary closes a sentence that is exactly the text of the entry it
     cites, from the incident told."""
     texts = {} if cited is None else {
-        c.n: c.entry.text.strip().rstrip(". ") for c in (*cited.happened, *cited.resolved)}
+        c.n: sentence(c.entry) for c in (*cited.happened, *cited.resolved)}
     quotes = QUOTE.findall(said)
     return (len(quotes) == len(CITATION.findall(said))
             and all(texts.get(int(n)) == text for text, n in quotes))

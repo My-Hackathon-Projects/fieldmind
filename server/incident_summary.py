@@ -43,9 +43,14 @@ def cite(incidents: Sequence[Incident]) -> list[CitedIncident]:
     return cited
 
 
+def sentence(entry: Entry) -> str:
+    """The entry's text as written, without the marks that would end its sentence twice."""
+    return entry.text.strip().rstrip(SENTENCE_END)
+
+
 def quoted(cited: Cited) -> str:
     """The entry's text as written, closed by its citation."""
-    return f"{cited.entry.text.strip().rstrip(SENTENCE_END)} [{cited.n}]."
+    return f"{sentence(cited.entry)} [{cited.n}]."
 
 
 def spoken_summary(cited: CitedIncident) -> str:

@@ -115,8 +115,8 @@ class IncidentIndex:
     def search(self, text: str, k: int,
                skip: Callable[[Incident], bool] | None = None) -> list[Incident]:
         """At most k incidents with a crew problem type, best first, each sharing a word with the
-        text. A report holding the text itself is left out: the query is
-        one of its entries. skip leaves out more incidents, for scoring."""
+        text. A report holding the text itself is left out: the query is one of its entries. skip
+        leaves out more incidents, for scoring."""
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}")
         kinds = set(problem_types(text))
