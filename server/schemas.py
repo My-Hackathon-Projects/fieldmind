@@ -5,6 +5,7 @@ from typing import Annotated, Any, Self
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
+from server.flags import Reason
 from server.settings import settings
 from server.store import Entry
 
@@ -103,6 +104,30 @@ class StatsRow(BaseModel):
 
 class StatsResponse(BaseModel):
     rows: list[StatsRow]
+
+
+class HiddenEntryOut(EntryOut):
+    reason: Reason
+    confidence: float
+    terms: list[str]
+    following: list[EntryOut]
+
+
+class HiddenGroupOut(BaseModel):
+    wellbore: str
+    date: str
+    entries: list[HiddenEntryOut]
+
+
+class HiddenResponse(BaseModel):
+    ready: bool
+    message: str
+    wellbores: list[str]
+    total_entries: int
+    total_groups: int
+    offset: int
+    next_offset: int | None
+    groups: list[HiddenGroupOut]
 
 
 class HealthResponse(BaseModel):

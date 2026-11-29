@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from server.api import Services, classifier_files, model_files, protected, public
+from server.hidden import hidden_router
 from server.limits import RequestLimits
 from server.llm import LlmClient, ModelError, ModelUnavailableError
 from server.pairing import startup_banner
@@ -85,6 +86,7 @@ def build_app(config: Settings, lifespan: Lifespan | None = None) -> FastAPI:
     application.include_router(public)
     served = classifier_files(config)
     application.include_router(protected(config.token, served))
+    application.include_router(hidden_router(config))
     application.include_router(model_files(served))
     application.mount("/", StaticFiles(directory=str(config.web_dir), html=True), name="web")
     return application

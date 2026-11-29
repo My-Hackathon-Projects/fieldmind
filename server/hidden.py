@@ -1,0 +1,191 @@
+"""Hidden problems: report entries the crew logged as ok that FieldMind's problem decision flags.
+
+The flags come from the file `make flags` writes. They are listed only while the file still
+matches the problem model the server runs, its threshold, its safety terms and the stored
+reports; otherwise the reply says why and that `make flags` rebuilds them.
+"""
+
+import logging
+import threading
+from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import groupby
+from pathlib import Path
+from typing import Annotated
+
+import pandas as pd
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from starlette.concurrency import run_in_threadpool
+
+from pipeline.digest import sha256_file
+from server.api import UNKNOWN_WELLBORE, EntryStore, ServicesDep
+from server.auth import require_token
+from server.flags import FLAGS_NAME, FlagsSource, Reason, flags_source, read_flags, reason_of
+from server.safety import ProblemRules
+from server.schemas import EntryOut, HiddenEntryOut, HiddenGroupOut, HiddenResponse
+from server.settings import Settings
+from server.store import split_id
+
+log = logging.getLogger(__name__)
+
+PAGE_GROUPS = 10
+MAX_PAGE_GROUPS = 50
+FOLLOWING_SHOWN = 3
+REBUILD = "Run make flags on the laptop, then open this tab again."
+NOT_BUILT = "they have not been built"
+OTHER_MODEL = "they were built for another problem model"
+OTHER_RULES = "they were built with another threshold or safety term list"
+UNREADABLE = "the flags file cannot be read"
+OTHER_STORE = "they do not match the stored reports"
+NO_MODEL = "the problem model file is missing, so the flags cannot be checked against it"
+
+
+@dataclass(frozen=True)
+class Flag:
+    id: str
+    wellbore: str
+    date: str
+    reason: Reason
+    confidence: float
+    terms: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Group:
+    wellbore: str
+    date: str
+    flags: tuple[Flag, ...]
+
+
+class FlagsUnavailableError(RuntimeError):
+    def __init__(self, why: str) -> None:
+        super().__init__(f"Hidden problems are not ready: {why}. {REBUILD}")
+        self.why = why
+
+
+def hidden_flags(frame: pd.DataFrame) -> list[Flag]:
+    """The entries the crew logged as ok and FieldMind flags, by wellbore, date and report row."""
+    found = []
+    columns = (frame[name].tolist() for name in
+               ("id", "wellbore", "date", "crew_problem", "p_problem", "reasons", "terms"))
+    for entry_id, wellbore, day, crew, p_problem, reasons, terms in zip(*columns, strict=True):
+        reason = reason_of(list(reasons))
+        if reason is not None and not crew:
+            found.append(Flag(str(entry_id), str(wellbore), str(day), reason, float(p_problem),
+                              tuple(str(term) for term in terms)))
+    return sorted(found, key=lambda flag: (flag.wellbore, flag.date, split_id(flag.id)))
+
+
+def grouped(flags: Sequence[Flag], wellbore: str | None, reason: Reason | None) -> list[Group]:
+    chosen = [flag for flag in flags if (wellbore is None or flag.wellbore == wellbore)
+              and (reason is None or flag.reason == reason)]
+    return [Group(key[0], key[1], tuple(members))
+            for key, members in groupby(chosen, key=lambda flag: (flag.wellbore, flag.date))]
+
+
+def _identity(path: Path) -> tuple[int, int, int, int] | None:
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+class HiddenFlags:
+    """The flags file and the problem model's sha256, read again only when either file changes."""
+
+    def __init__(self, path: Path, model: Path) -> None:
+        self._path = path
+        self._model = model
+        self._lock = threading.Lock()
+        self._model_key: tuple[int, int, int, int] | None = None
+        self._model_sha256 = ""
+        self._loaded: tuple[tuple[int, int, int, int], FlagsSource, list[Flag]] | None = None
+
+    def current(self, rules: ProblemRules) -> list[Flag]:
+        """The hidden flags, or FlagsUnavailableError naming why they cannot be shown."""
+        with self._lock:
+            model_sha256 = self._current_model()
+            source, flags = self._current_flags()
+        if source.model_sha256 != model_sha256:
+            raise FlagsUnavailableError(OTHER_MODEL)
+        if source != flags_source(model_sha256, rules):
+            raise FlagsUnavailableError(OTHER_RULES)
+        return flags
+
+    def _current_model(self) -> str:
+        key = _identity(self._model)
+        if key is None:
+            raise FlagsUnavailableError(NO_MODEL)
+        if key != self._model_key:
+            self._model_sha256 = sha256_file(self._model)
+            self._model_key = key
+        return self._model_sha256
+
+    def _current_flags(self) -> tuple[FlagsSource, list[Flag]]:
+        key = _identity(self._path)
+        if key is None:
+            raise FlagsUnavailableError(NOT_BUILT)
+        if self._loaded is None or self._loaded[0] != key:
+            try:
+                source, frame = read_flags(self._path)
+            except (OSError, ValueError) as error:
+                log.warning("flags file %s refused: %s", self._path, error,
+                            extra={"flags_file": str(self._path)})
+                raise FlagsUnavailableError(UNREADABLE) from error
+            self._loaded = (key, source, hidden_flags(frame))
+        return self._loaded[1], self._loaded[2]
+
+
+def _entry_out(store: EntryStore, flag: Flag) -> HiddenEntryOut:
+    entry = store.entry(flag.id)
+    if entry is None or entry.problem:
+        raise FlagsUnavailableError(OTHER_STORE)
+    following = store.following(flag.id, FOLLOWING_SHOWN)
+    return HiddenEntryOut(**EntryOut.of(entry).model_dump(), reason=flag.reason,
+                          confidence=flag.confidence, terms=list(flag.terms),
+                          following=[EntryOut.of(after) for after in following])
+
+
+def _page(store: EntryStore, groups: Sequence[Group]) -> list[HiddenGroupOut]:
+    return [HiddenGroupOut(wellbore=group.wellbore, date=group.date,
+                           entries=[_entry_out(store, flag) for flag in group.flags])
+            for group in groups]
+
+
+def _not_ready(error: FlagsUnavailableError) -> HiddenResponse:
+    log.info("hidden problems not ready: %s", error.why, extra={"reason": error.why})
+    return HiddenResponse(ready=False, message=str(error), wellbores=[], total_entries=0,
+                          total_groups=0, offset=0, next_offset=None, groups=[])
+
+
+def hidden_router(config: Settings) -> APIRouter:
+    flags = HiddenFlags(config.data_dir / FLAGS_NAME, config.problem_model)
+    router = APIRouter(prefix="/api", dependencies=[Depends(require_token(config.token))])
+
+    @router.get("/hidden")
+    async def hidden(services: ServicesDep, wellbore: str | None = None,
+                     reason: Reason | None = None, offset: Annotated[int, Query(ge=0)] = 0,
+                     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_GROUPS)] = PAGE_GROUPS,
+                     ) -> HiddenResponse:
+        """Entries the crew logged as ok that FieldMind flags, a page of report days at a time."""
+        if wellbore is not None:
+            try:
+                services.store.require_wellbore(wellbore)
+            except ValueError as err:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                    UNKNOWN_WELLBORE) from err
+        try:
+            every = await run_in_threadpool(flags.current, services.rules)
+            groups = grouped(every, wellbore, reason)
+            page = groups[offset:offset + limit]
+            shown = await run_in_threadpool(_page, services.store, page)
+        except FlagsUnavailableError as error:
+            return _not_ready(error)
+        end = offset + len(page)
+        return HiddenResponse(
+            ready=True, message="", wellbores=sorted({flag.wellbore for flag in every}),
+            total_entries=sum(len(group.flags) for group in groups), total_groups=len(groups),
+            offset=offset, next_offset=end if end < len(groups) else None, groups=shown)
+
+    return router
