@@ -3,7 +3,22 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B"]
+select = [
+    "E", "F", "W", "I", "B", "A", "N", "UP", "SIM", "RET", "PL", "PT", "C4", "PIE", "RUF", "S",
+    "ARG", "ERA", "T20", "BLE", "TRY", "PERF", "FURB", "DTZ", "PTH", "SLF", "G", "LOG", "FBT",
+]
+ignore = [
+    # Error messages carry the context needed to act on them (file, limit, value name).
+    "TRY003",
+    # Build-only packages must be imported inside the function that needs them, because CI does
+    # not install them (tests/test_import_boundaries.py).
+    "PLC0415",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests assert, compare against literal expectations, give fakes the signatures of the real
+# services and use throwaway secrets.
+"tests/**" = ["S101", "PLR2004", "ARG001", "ARG002", "ARG005", "S105", "S106", "SLF001"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
