@@ -151,9 +151,9 @@ class Retriever:
             log.warning("ask filter dropped: no entry matched the question's %s", dropped,
                         extra={"filter": dropped})
 
-    def ask(self, question: Question, k: int,
-            wellbore: str | None = None) -> list[tuple[Entry, float]]:
-        """At most k entries for the question, best first; entries scoring under SOURCE_CUTOFF of
+    def ask(self, question: Question, k: int, wellbore: str | None = None,
+            cutoff: float = SOURCE_CUTOFF) -> list[tuple[Entry, float]]:
+        """At most k entries for the question, best first; entries scoring under cutoff times
         the best are left out. wellbore is the caller's filter and is never dropped."""
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}")
@@ -174,5 +174,5 @@ class Retriever:
             hits = self._top(scores, k)
         if not hits:
             return hits
-        floor = SOURCE_CUTOFF * hits[0][1]
+        floor = cutoff * hits[0][1]
         return [(entry, score) for entry, score in hits if score >= floor]

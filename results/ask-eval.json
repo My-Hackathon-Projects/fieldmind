@@ -1,0 +1,1277 @@
+{
+ "about": "Ask Travis accuracy on 20 questions about training-well reports, written before any run from a seeded sample of training-well entries (python -m pipeline.evaluation.ask draft) and frozen here; 16 are answerable from the reports and 4 are deliberately not covered by them. The judging protocol and the rule for keeping a variant are in the docstring of pipeline/evaluation/ask.py. No test-well entry (F-10, F-11 and their sidetracks) is drafted from or retrieved: the evaluation indexes only the store's training-well entries. wellbore is the filter the request carries (the wellbore picked in the app), null when the question names its well or none; drafted_from lists the entries the question was written from; reference is the judge's note of what they say, in the judge's own words.",
+ "judge": "a language model reading the question, the answer and the cited entries, not a drilling engineer; with 20 questions every comparison is indicative only",
+ "seed": 20261129,
+ "questions": [
+  {
+   "id": "q01",
+   "question": "What happened with the drawworks on 15/9-19 BT2 in December 1997?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_19_BT2_1997_12_29#10"
+   ],
+   "reference": "On 29 December 1997 smoke came from inside the drawworks: smouldering grease and OBM behind the brake bands, which the crew put out before cleaning the brake bands."
+  },
+  {
+   "id": "q02",
+   "question": "Which mud pump gave trouble while drilling the 17 1/2\" section on F-12, and what was done to it?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_12_2007_07_26#1",
+    "15_9_F_12_2007_07_26#2",
+    "15_9_F_12_2007_07_26#3"
+   ],
+   "reference": "On 26 July 2007 mud pump #2 was taken out of service and had its ejection valve and valve seat changed; mud pump #1 then also gave a problem."
+  },
+  {
+   "id": "q03",
+   "question": "Why could the crew not wash the stand down on F-12 in June 2007?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_12_2007_06_27#9",
+    "15_9_F_12_2007_06_27#10"
+   ],
+   "reference": "On 27 June 2007 the flowline isolation valve would not open; it was trouble-shot and repaired over 9 hours while the string was pulled from 578 m to the shoe at 251 m."
+  },
+  {
+   "id": "q04",
+   "question": "How did they try to free the stuck pipe on 15/9-19 S in December 1992?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_19_S_1992_12_12#4",
+    "15_9_19_S_1992_12_12#5",
+    "15_9_19_S_1992_12_12#6"
+   ],
+   "reference": "On 12 December 1992 they worked the pipe while moving an EZ-spot pill, cut with a JRC cutter on wireline at 2658.2 m with 50 t overpull (pipe not free), then applied up to 34000 ft-lbs torque and 180 t overpull without success."
+  },
+  {
+   "id": "q05",
+   "question": "Where did the hole pack off on 15/9-19 S and how did they get circulation back?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_19_S_1992_12_10#5",
+    "15_9_19_S_1992_12_10#6"
+   ],
+   "reference": "On 10 December 1992 the hole packed off at 2904 m; they worked the pipe, established full circulation at 2700 l/min and pumped a KCl pill and a hi-vis pill."
+  },
+  {
+   "id": "q06",
+   "question": "What did the pressure test of the 9 5/8\" x 7\" liner on F-12 show in January 2008?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_12_2008_01_16#9",
+    "15_9_F_12_2008_01_16#10",
+    "15_9_F_12_2008_01_16#11"
+   ],
+   "reference": "On 16 January 2008 the liner below the RTTS packer held 345 bar, but pressuring up through the kill line showed a 2 l/min leak with a leak from the B-annulus from 165 bar; stepping the pressure down still leaked about 0.8 to 1.5 l/min."
+  },
+  {
+   "id": "q07",
+   "question": "What slowed the run in hole with the cleaning string on F-14 in June 2008?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_14_2008_06_20#6",
+    "15_9_F_14_2008_06_20#7"
+   ],
+   "reference": "On 20 June 2008 running speed was restricted by problems with the HTS trailing arm and the elevator; the crew troubleshot them and replaced the DP elevator."
+  },
+  {
+   "id": "q08",
+   "question": "What was wrong with the TDS brake?",
+   "wellbore": "NO 15/9-F-1 B",
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_1_B_2014_02_01#19",
+    "15_9_F_1_B_2014_02_01#20",
+    "15_9_F_1_B_2014_02_01#21"
+   ],
+   "reference": "On 1 February 2014 the TDS brake system showed an intermittent error; the brake hydraulics were blanked off and maintenance removed the TDS cage and stripped down the brake system to remove the brake discs."
+  },
+  {
+   "id": "q09",
+   "question": "What went wrong when landing the diverter on F-1 in August 2013?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_1_2013_08_04#9",
+    "15_9_F_1_2013_08_04#10"
+   ],
+   "reference": "On 4 August 2013 the diverter would not land correctly on the slick joint; it was pulled and its alignment key was found damaged, filed to proper condition and reinstalled."
+  },
+  {
+   "id": "q10",
+   "question": "What did they find on the aft PRS dragchain on F-4 in March 2008?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_4_2008_03_04#6",
+    "15_9_F_4_2008_03_04#7"
+   ],
+   "reference": "On 4 March 2008 lock nuts on the PRS dragchain were found loose and missing; the aft PRS dragchain was repaired over 6 hours."
+  },
+  {
+   "id": "q11",
+   "question": "Did the riser pressure test against the Claxton tool hold on F-4?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_4_2007_10_20#18",
+    "15_9_F_4_2007_10_20#19"
+   ],
+   "reference": "No: on 20 October 2007 it leaked over the Claxton tool at 145 bar, pressure fell 20 bar in 10 minutes (about 10 l/min); the ROV saw no leak at the TBC connector and they decided to go on and confirm the test later."
+  },
+  {
+   "id": "q12",
+   "question": "What turned out to be the possible dropped object from the PRS beam?",
+   "wellbore": "NO 15/9-F-15",
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_15_2008_10_03#6"
+   ],
+   "reference": "On 3 October 2008 climbers inspected it and the possible dropped object was a lump of grease."
+  },
+  {
+   "id": "q13",
+   "question": "How much mud was lost pulling out of hole on 15/9-19 BT2 on 13 December 1997?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_19_BT2_1997_12_13#1",
+    "15_9_19_BT2_1997_12_13#3"
+   ],
+   "reference": "The total mud loss while pulling out of hole was 2.1 m3 (with 30 t drag at 2534 m and 2492 m on the way)."
+  },
+  {
+   "id": "q14",
+   "question": "What gas and H2S readings did they get displacing the annulus to seawater?",
+   "wellbore": "NO 15/9-F-15 D",
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_15_D_2016_07_27#4"
+   ],
+   "reference": "On 27 July 2016 the gas peaked at 5% and H2S at 4 ppm in the gas trap, with no H2S measured in air; pumping stopped when gas fell below 2%."
+  },
+  {
+   "id": "q15",
+   "question": "What did they do after seeing flow over the top of the riser before perforating run 7 on F-1 C?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_1_C_2014_04_16#8",
+    "15_9_F_1_C_2014_04_16#9",
+    "15_9_F_1_C_2014_04_16#10"
+   ],
+   "reference": "On 16 April 2014 they laid out the gun assembly, connected the lubricator and purged the riser clean with nitrogen, then made up the guns for run 7 again."
+  },
+  {
+   "id": "q16",
+   "question": "How did they get the stuck DrilQuip setting tool out on F-1 B?",
+   "wellbore": null,
+   "expected": "answerable",
+   "drafted_from": [
+    "15_9_F_1_B_2014_02_06#17",
+    "15_9_F_1_B_2014_02_06#18",
+    "15_9_F_1_B_2014_02_06#19",
+    "15_9_F_1_B_2014_02_06#20"
+   ],
+   "reference": "On 6 February 2014 the tool would not release; after talking to onshore and DrilQuip they broke out the tieback adapter with 3 left-hand turns and pulled the tieback out with the stuck tool on it."
+  },
+  {
+   "id": "q17",
+   "question": "What did the 12 1/4\" section on F-14 cost?",
+   "wellbore": null,
+   "expected": "not covered",
+   "drafted_from": [],
+   "reference": "The reports log no costs."
+  },
+  {
+   "id": "q18",
+   "question": "What core porosity was measured in the reservoir on F-12?",
+   "wellbore": null,
+   "expected": "not covered",
+   "drafted_from": [],
+   "reference": "No core was cut on F-12 and no porosity is reported for it."
+  },
+  {
+   "id": "q19",
+   "question": "Who was the drilling supervisor on 15/9-19 A?",
+   "wellbore": null,
+   "expected": "not covered",
+   "drafted_from": [],
+   "reference": "The reports name no people."
+  },
+  {
+   "id": "q20",
+   "question": "What was the bottom hole temperature?",
+   "wellbore": "NO 15/9-19 B",
+   "expected": "not covered",
+   "drafted_from": [],
+   "reference": "No temperature is reported for 15/9-19 B."
+  }
+ ],
+ "notes": "Judging leak and its fix: before judging, the tail of the run's progress log showed the judge the windows variant's answer to q16 and its four declines on q17 to q20. The declines are judged mechanically (the fixed not-covered sentence), and q16 was judged correct in both distinct items, so no verdict changed; the progress line was then changed to print no answers. Only the baseline is reported as Ask's accuracy; the rerank and windows variants were not kept and the app is unchanged.",
+ "results": {
+  "variants": {
+   "baseline": {
+    "counts": {
+     "correct": 12,
+     "declined_right": 4,
+     "partial": 1,
+     "wrong": 2,
+     "declined_omission": 1,
+     "failed": 0,
+     "correct_outcomes": 16
+    },
+    "prompt_tokens_mean": 855.1,
+    "prompt_tokens_max": 1425,
+    "questions": [
+     {
+      "id": "q01",
+      "code": "7715",
+      "verdict": "partial",
+      "reason": "The 15 December power losses from motor C are supported, but the 29 December brake band smoke is missing.",
+      "sources": [
+       "15_9_19_BT2_1997_12_15#2",
+       "15_9_19_BT2_1997_12_15#5",
+       "15_9_19_BT2_1997_12_15#7"
+      ],
+      "cited": [
+       2,
+       3
+      ],
+      "prompt_tokens": 873
+     },
+     {
+      "id": "q02",
+      "code": "8854",
+      "verdict": "correct",
+      "reason": "Pump 2 was taken out of service and had its ejection valve and valve seat changed, as source 3 says.",
+      "sources": [
+       "15_9_F_12_2007_07_23#15",
+       "15_9_F_12_2007_07_24#6",
+       "15_9_F_12_2007_07_26#2",
+       "15_9_F_12_2007_07_26#3",
+       "15_9_F_12_2007_07_30#11"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 1425
+     },
+     {
+      "id": "q03",
+      "code": "2527",
+      "verdict": "correct",
+      "reason": "The valve could not be opened (source 4); the next day's shallow gas meeting and five valve tests are in source 5.",
+      "sources": [
+       "15_9_F_12_2007_06_16#12",
+       "15_9_F_12_2007_06_17#12",
+       "15_9_F_12_2007_06_22#4",
+       "15_9_F_12_2007_06_27#9",
+       "15_9_F_12_2007_06_28#3"
+      ],
+      "cited": [
+       4,
+       5
+      ],
+      "prompt_tokens": 856
+     },
+     {
+      "id": "q04",
+      "code": "0919",
+      "verdict": "correct",
+      "reason": "Working the pipe, the EZ-spot pill, the JRC cut at 2516 m and the later reaming are all in the cited sources.",
+      "sources": [
+       "15_9_19_S_1992_12_11#4",
+       "15_9_19_S_1992_12_12#1",
+       "15_9_19_S_1992_12_12#4",
+       "15_9_19_S_1992_12_13#2",
+       "15_9_19_S_1992_12_16#2"
+      ],
+      "cited": [
+       2,
+       4,
+       5
+      ],
+      "prompt_tokens": 1305
+     },
+     {
+      "id": "q05",
+      "code": "2381",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence for an answerable question.",
+      "sources": [
+       "15_9_19_S_1992_12_04#4",
+       "15_9_19_S_1992_12_10#5",
+       "15_9_19_S_1992_12_11#2",
+       "15_9_19_S_1992_12_14#3",
+       "15_9_19_S_1992_12_14#4"
+      ],
+      "cited": [],
+      "prompt_tokens": 1166
+     },
+     {
+      "id": "q06",
+      "code": "4454",
+      "verdict": "wrong",
+      "reason": "Source 2 holds no pressure test on 15 January, and source 4 shows a leak while the answer says the test confirmed the liner's integrity.",
+      "sources": [
+       "15_9_F_12_2008_01_04#15",
+       "15_9_F_12_2008_01_15#1",
+       "15_9_F_12_2008_01_16#8",
+       "15_9_F_12_2008_01_16#9",
+       "15_9_F_12_2008_01_25#6"
+      ],
+      "cited": [
+       2,
+       3,
+       4
+      ],
+      "prompt_tokens": 1391
+     },
+     {
+      "id": "q07",
+      "code": "0385",
+      "verdict": "correct",
+      "reason": "Problems with the HTS trailing arm and elevator, as source 2 says.",
+      "sources": [
+       "15_9_F_14_2008_06_14#5",
+       "15_9_F_14_2008_06_20#6",
+       "15_9_F_14_2008_06_20#8",
+       "15_9_F_14_2008_06_22#16",
+       "15_9_F_14_2008_06_22#18"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 669
+     },
+     {
+      "id": "q08",
+      "code": "7483",
+      "verdict": "correct",
+      "reason": "The intermittent brake error, the strip-down, the disc removal and the torque tests are all in the cited sources.",
+      "sources": [
+       "15_9_F_1_B_2014_02_01#20",
+       "15_9_F_1_B_2014_02_01#21",
+       "15_9_F_1_B_2014_02_02#1",
+       "15_9_F_1_B_2014_02_02#2",
+       "15_9_F_1_B_2014_02_09#1"
+      ],
+      "cited": [
+       1,
+       3,
+       4
+      ],
+      "prompt_tokens": 719
+     },
+     {
+      "id": "q09",
+      "code": "1701",
+      "verdict": "correct",
+      "reason": "Could not land, damaged alignment key, filed and reinstalled, as source 1 says; misalignment is a fair reading of the damaged key.",
+      "sources": [
+       "15_9_F_1_2013_08_04#9",
+       "15_9_F_1_2013_08_04#10",
+       "15_9_F_1_2013_08_04#11",
+       "15_9_F_1_2013_08_14#17"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 555
+     },
+     {
+      "id": "q10",
+      "code": "7294",
+      "verdict": "wrong",
+      "reason": "Sources 3 and 4 only say the aft PRS dies were inspected; they report no issues found and no absence of issues.",
+      "sources": [
+       "15_9_F_4_2008_03_04#7",
+       "15_9_F_4_2008_03_06#4",
+       "15_9_F_4_2008_03_06#7",
+       "15_9_F_4_2008_03_19#9",
+       "15_9_F_4_2008_03_20#9"
+      ],
+      "cited": [
+       3,
+       4,
+       5
+      ],
+      "prompt_tokens": 1274
+     },
+     {
+      "id": "q11",
+      "code": "6882",
+      "verdict": "correct",
+      "reason": "20 bar held and leakage over the Claxton tool at 145 bar, as source 2 says.",
+      "sources": [
+       "15_9_F_4_2007_10_20#6",
+       "15_9_F_4_2007_10_20#18",
+       "15_9_F_4_2007_11_05#8",
+       "15_9_F_4_2008_03_27#3",
+       "15_9_F_4_2008_03_27#4"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 736
+     },
+     {
+      "id": "q12",
+      "code": "4616",
+      "verdict": "correct",
+      "reason": "A lump of grease, as source 2 says.",
+      "sources": [
+       "15_9_F_15_2008_09_23#12",
+       "15_9_F_15_2008_10_03#6",
+       "15_9_F_15_2008_11_12#6"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 527
+     },
+     {
+      "id": "q13",
+      "code": "8652",
+      "verdict": "correct",
+      "reason": "2.1 m3 lost pulling out from 2162 m to surface, as source 1's then lines say.",
+      "sources": [
+       "15_9_19_BT2_1997_12_13#1",
+       "15_9_19_BT2_1997_12_13#2",
+       "15_9_19_BT2_1997_12_13#3",
+       "15_9_19_BT2_1997_12_13#7",
+       "15_9_19_BT2_1997_12_13#11"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 833
+     },
+     {
+      "id": "q14",
+      "code": "2197",
+      "verdict": "correct",
+      "reason": "Gas 5%, H2S 4 ppm in the gas trap and none in air, and stopping below 2% gas, as source 4 says.",
+      "sources": [
+       "15_9_F_15_D_2013_11_21#9",
+       "15_9_F_15_D_2016_07_19#13",
+       "15_9_F_15_D_2016_07_25#15",
+       "15_9_F_15_D_2016_07_27#4",
+       "15_9_F_15_D_2016_09_16#30"
+      ],
+      "cited": [
+       4
+      ],
+      "prompt_tokens": 578
+     },
+     {
+      "id": "q15",
+      "code": "4900",
+      "verdict": "correct",
+      "reason": "Guns laid out, riser purged with nitrogen, guns made up again, as source 4 says.",
+      "sources": [
+       "15_9_F_1_C_2014_04_13#7",
+       "15_9_F_1_C_2014_04_13#20",
+       "15_9_F_1_C_2014_04_14#17",
+       "15_9_F_1_C_2014_04_16#8",
+       "15_9_F_1_C_2014_04_16#10"
+      ],
+      "cited": [
+       4
+      ],
+      "prompt_tokens": 615
+     },
+     {
+      "id": "q16",
+      "code": "6114",
+      "verdict": "correct",
+      "reason": "Tieback adapter broken out with 3 LH turns and pulled out with the stuck tool, as source 3 says.",
+      "sources": [
+       "15_9_F_1_B_2014_02_06#14",
+       "15_9_F_1_B_2014_02_06#15",
+       "15_9_F_1_B_2014_02_06#18",
+       "15_9_F_1_B_2014_02_06#20"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 654
+     },
+     {
+      "id": "q17",
+      "code": "3583",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_F_14_2008_05_22#10",
+       "15_9_F_14_2008_05_22#16",
+       "15_9_F_14_2008_05_25#2",
+       "15_9_F_14_2008_05_25#4",
+       "15_9_F_14_2008_05_25#9"
+      ],
+      "cited": [],
+      "prompt_tokens": 684
+     },
+     {
+      "id": "q18",
+      "code": "1385",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_F_12_2007_07_16#7",
+       "15_9_F_12_2007_07_19#5",
+       "15_9_F_12_2007_08_06#9",
+       "15_9_F_12_2008_01_02#5",
+       "15_9_F_12_2016_08_19#10"
+      ],
+      "cited": [],
+      "prompt_tokens": 487
+     },
+     {
+      "id": "q19",
+      "code": "4255",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_19_A_1997_07_26#5",
+       "15_9_19_A_1997_07_27#6",
+       "15_9_19_A_1997_08_10#6",
+       "15_9_19_A_1997_08_11#1",
+       "15_9_19_A_1997_08_11#2"
+      ],
+      "cited": [],
+      "prompt_tokens": 452
+     },
+     {
+      "id": "q20",
+      "code": "2265",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_19_B_1997_11_12#5",
+       "15_9_19_B_1997_11_25#3",
+       "15_9_19_B_1997_11_27#4",
+       "15_9_19_B_1997_11_28#5",
+       "15_9_19_B_1997_12_04#2"
+      ],
+      "cited": [],
+      "prompt_tokens": 1303
+     }
+    ]
+   },
+   "rerank": {
+    "counts": {
+     "correct": 12,
+     "declined_right": 3,
+     "partial": 3,
+     "wrong": 2,
+     "declined_omission": 0,
+     "failed": 0,
+     "correct_outcomes": 15
+    },
+    "prompt_tokens_mean": 726.1,
+    "prompt_tokens_max": 1544,
+    "questions": [
+     {
+      "id": "q01",
+      "code": "5172",
+      "verdict": "partial",
+      "reason": "The 15 December power losses from motor C and the liner run are supported, but the 29 December brake band smoke is missing.",
+      "sources": [
+       "15_9_19_BT2_1997_12_15#5",
+       "15_9_19_BT2_1997_12_15#7"
+      ],
+      "cited": [
+       1,
+       2
+      ],
+      "prompt_tokens": 525
+     },
+     {
+      "id": "q02",
+      "code": "5420",
+      "verdict": "wrong",
+      "reason": "Source 3 is a pull out of hole with slips and conveyor work; it holds no mud pump washout and nothing replaced with manual slips.",
+      "sources": [
+       "15_9_F_12_2007_07_21#3",
+       "15_9_F_12_2007_07_21#4",
+       "15_9_F_12_2007_07_23#15",
+       "15_9_F_12_2007_07_24#6",
+       "15_9_F_12_2007_07_26#2"
+      ],
+      "cited": [
+       3,
+       4,
+       5
+      ],
+      "prompt_tokens": 1040
+     },
+     {
+      "id": "q03",
+      "code": "1096",
+      "verdict": "correct",
+      "reason": "The flowline isolation valve could not be opened, as source 3 says.",
+      "sources": [
+       "15_9_F_12_2007_06_16#12",
+       "15_9_F_12_2007_06_18#14",
+       "15_9_F_12_2007_06_27#9",
+       "15_9_F_12_2007_06_28#3",
+       "15_9_F_12_2007_06_28#4"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 636
+     },
+     {
+      "id": "q04",
+      "code": "2937",
+      "verdict": "partial",
+      "reason": "The 16 December stuck pipe at 1493 m is supported, but the main 12 and 13 December attempts (EZ-spot, overpull, JRC cutter) are missing.",
+      "sources": [
+       "15_9_19_S_1992_12_04#5",
+       "15_9_19_S_1992_12_13#5",
+       "15_9_19_S_1992_12_16#2",
+       "15_9_19_S_1992_12_16#3",
+       "15_9_19_S_1992_12_18#9"
+      ],
+      "cited": [
+       3,
+       4
+      ],
+      "prompt_tokens": 739
+     },
+     {
+      "id": "q05",
+      "code": "9689",
+      "verdict": "correct",
+      "reason": "Packed off at 2904 m, full circulation at 2700 l/min and the KCl and hi-vis pills, all in source 4.",
+      "sources": [
+       "15_9_19_S_1992_11_27#10",
+       "15_9_19_S_1992_12_02#4",
+       "15_9_19_S_1992_12_06#5",
+       "15_9_19_S_1992_12_10#5",
+       "15_9_19_S_1992_12_18#9"
+      ],
+      "cited": [
+       4
+      ],
+      "prompt_tokens": 567
+     },
+     {
+      "id": "q06",
+      "code": "4570",
+      "verdict": "correct",
+      "reason": "The 345 bar test passed and leakage from the B-annulus at 165 bar followed, both in source 5.",
+      "sources": [
+       "15_9_F_12_2008_01_01#2",
+       "15_9_F_12_2008_01_01#4",
+       "15_9_F_12_2008_01_04#15",
+       "15_9_F_12_2008_01_15#1",
+       "15_9_F_12_2008_01_16#9"
+      ],
+      "cited": [
+       5
+      ],
+      "prompt_tokens": 1056
+     },
+     {
+      "id": "q07",
+      "code": "8617",
+      "verdict": "correct",
+      "reason": "Problems with the HTS trailing arm and elevator, as source 3 says.",
+      "sources": [
+       "15_9_F_14_2008_06_14#5",
+       "15_9_F_14_2008_06_19#6",
+       "15_9_F_14_2008_06_20#6",
+       "15_9_F_14_2008_06_22#16",
+       "15_9_F_14_2008_06_22#18"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 692
+     },
+     {
+      "id": "q08",
+      "code": "7483",
+      "verdict": "correct",
+      "reason": "The intermittent brake error, the strip-down, the disc removal and the torque tests are all in the cited sources.",
+      "sources": [
+       "15_9_F_1_B_2014_02_01#20",
+       "15_9_F_1_B_2014_02_01#21",
+       "15_9_F_1_B_2014_02_02#1",
+       "15_9_F_1_B_2014_02_02#2",
+       "15_9_F_1_B_2014_02_09#1"
+      ],
+      "cited": [
+       1,
+       3,
+       4
+      ],
+      "prompt_tokens": 719
+     },
+     {
+      "id": "q09",
+      "code": "7662",
+      "verdict": "correct",
+      "reason": "Could not land, damaged alignment key repaired, then landed, as sources 3 and 4 say.",
+      "sources": [
+       "15_9_F_1_2013_08_04#3",
+       "15_9_F_1_2013_08_04#5",
+       "15_9_F_1_2013_08_04#9",
+       "15_9_F_1_2013_08_04#10",
+       "15_9_F_1_2013_08_04#11"
+      ],
+      "cited": [
+       3,
+       4
+      ],
+      "prompt_tokens": 560
+     },
+     {
+      "id": "q10",
+      "code": "2084",
+      "verdict": "partial",
+      "reason": "Every claim is supported but tells of the forward dragchain's dropped pin and other PRS work, not the loose lock nuts found on 4 March.",
+      "sources": [
+       "15_9_F_4_2008_03_04#7",
+       "15_9_F_4_2008_03_06#4",
+       "15_9_F_4_2008_03_06#7",
+       "15_9_F_4_2008_03_20#11",
+       "15_9_F_4_2008_03_21#6"
+      ],
+      "cited": [
+       3,
+       4
+      ],
+      "prompt_tokens": 1188
+     },
+     {
+      "id": "q11",
+      "code": "3240",
+      "verdict": "correct",
+      "reason": "20 bar held and the test leaked over the Claxton tool at 145 bar, as source 1 says.",
+      "sources": [
+       "15_9_F_4_2007_10_20#18",
+       "15_9_F_4_2008_02_06#6",
+       "15_9_F_4_2008_02_07#2",
+       "15_9_F_4_2008_03_27#3",
+       "15_9_F_4_2008_03_27#4"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 654
+     },
+     {
+      "id": "q12",
+      "code": "4616",
+      "verdict": "correct",
+      "reason": "A lump of grease, as source 2 says.",
+      "sources": [
+       "15_9_F_15_2008_09_23#12",
+       "15_9_F_15_2008_10_03#6",
+       "15_9_F_15_2008_11_12#6"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 527
+     },
+     {
+      "id": "q13",
+      "code": "0624",
+      "verdict": "correct",
+      "reason": "2.1 m3 lost while pulling out of hole, as source 1 says.",
+      "sources": [
+       "15_9_19_BT2_1997_12_13#3",
+       "15_9_19_BT2_1997_12_13#7"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 386
+     },
+     {
+      "id": "q14",
+      "code": "9584",
+      "verdict": "correct",
+      "reason": "Gas 5%, H2S 4 ppm in the gas trap and none in air, as source 5 says.",
+      "sources": [
+       "15_9_F_15_D_2013_11_21#9",
+       "15_9_F_15_D_2013_12_15#4",
+       "15_9_F_15_D_2013_12_30#9",
+       "15_9_F_15_D_2016_07_10#1",
+       "15_9_F_15_D_2016_07_27#4"
+      ],
+      "cited": [
+       5
+      ],
+      "prompt_tokens": 715
+     },
+     {
+      "id": "q15",
+      "code": "7537",
+      "verdict": "correct",
+      "reason": "Guns laid out, riser purged with nitrogen, guns made up again, as source 1 says.",
+      "sources": [
+       "15_9_F_1_C_2014_04_16#8",
+       "15_9_F_1_C_2014_04_16#19",
+       "15_9_F_1_C_2014_12_04#6",
+       "15_9_F_1_C_2014_12_05#7",
+       "15_9_F_1_C_2014_12_05#11"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 673
+     },
+     {
+      "id": "q16",
+      "code": "6114",
+      "verdict": "correct",
+      "reason": "Tieback adapter broken out with 3 LH turns and pulled out with the stuck tool, as source 3 says.",
+      "sources": [
+       "15_9_F_1_B_2014_02_06#14",
+       "15_9_F_1_B_2014_02_06#15",
+       "15_9_F_1_B_2014_02_06#18",
+       "15_9_F_1_B_2014_02_06#20"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 654
+     },
+     {
+      "id": "q17",
+      "code": "9295",
+      "verdict": "wrong",
+      "reason": "A bare citation of a run in hole entry instead of declining: it points at an entry that holds no cost.",
+      "sources": [
+       "15_9_F_14_2008_05_22#7",
+       "15_9_F_14_2008_05_22#10",
+       "15_9_F_14_2008_05_25#2",
+       "15_9_F_14_2008_05_25#4",
+       "15_9_F_14_2008_05_25#9"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 546
+     },
+     {
+      "id": "q18",
+      "code": "1385",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_F_12_2007_07_16#7",
+       "15_9_F_12_2007_08_06#9",
+       "15_9_F_12_2007_09_01#4",
+       "15_9_F_12_2008_01_15#22",
+       "15_9_F_12_2016_08_17#28"
+      ],
+      "cited": [],
+      "prompt_tokens": 703
+     },
+     {
+      "id": "q19",
+      "code": "4255",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_19_A_1997_07_26#5",
+       "15_9_19_A_1997_07_27#6",
+       "15_9_19_A_1997_07_30#3",
+       "15_9_19_A_1997_09_01#1",
+       "15_9_19_A_1997_10_13#2"
+      ],
+      "cited": [],
+      "prompt_tokens": 399
+     },
+     {
+      "id": "q20",
+      "code": "2265",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_19_B_1997_11_25#3",
+       "15_9_19_B_1997_11_27#4",
+       "15_9_19_B_1997_11_28#5",
+       "15_9_19_B_1997_11_30#4",
+       "15_9_19_B_1997_12_04#2"
+      ],
+      "cited": [],
+      "prompt_tokens": 1544
+     }
+    ]
+   },
+   "windows": {
+    "counts": {
+     "correct": 9,
+     "declined_right": 4,
+     "partial": 2,
+     "wrong": 4,
+     "declined_omission": 1,
+     "failed": 0,
+     "correct_outcomes": 13
+    },
+    "prompt_tokens_mean": 971.5,
+    "prompt_tokens_max": 1730,
+    "questions": [
+     {
+      "id": "q01",
+      "code": "4854",
+      "verdict": "partial",
+      "reason": "The 15 December loss of drawworks power from motor C is supported, but the 29 December smoke and smouldering grease behind the brake bands is missing.",
+      "sources": [
+       "15_9_19_BT2_1997_12_15#1",
+       "15_9_19_BT2_1997_12_15#5"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 353
+     },
+     {
+      "id": "q02",
+      "code": "4044",
+      "verdict": "wrong",
+      "reason": "Source 3 says removing the suction valve seat was a no-go and the housing was replaced with pump 1's; the answer says pump 1's seat was removed and replaced with pump 1's housing.",
+      "sources": [
+       "15_9_F_12_2007_07_21#4",
+       "15_9_F_12_2007_07_24#5",
+       "15_9_F_12_2007_07_25#2",
+       "15_9_F_12_2007_07_26#1",
+       "15_9_F_12_2007_07_27#3"
+      ],
+      "cited": [
+       1,
+       2,
+       3,
+       4,
+       5
+      ],
+      "prompt_tokens": 1513
+     },
+     {
+      "id": "q03",
+      "code": "8483",
+      "verdict": "correct",
+      "reason": "The valve could not be opened, then was trouble-shot and repaired, as source 4 says.",
+      "sources": [
+       "15_9_F_12_2007_06_16#11",
+       "15_9_F_12_2007_06_18#13",
+       "15_9_F_12_2007_06_22#2",
+       "15_9_F_12_2007_06_27#9",
+       "15_9_F_12_2007_06_28#2"
+      ],
+      "cited": [
+       4
+      ],
+      "prompt_tokens": 976
+     },
+     {
+      "id": "q04",
+      "code": "3544",
+      "verdict": "wrong",
+      "reason": "Source 4 says the pipe was pulled free with 100 t overpull after the cut, not with wireline.",
+      "sources": [
+       "15_9_19_S_1992_12_12#1",
+       "15_9_19_S_1992_12_12#3",
+       "15_9_19_S_1992_12_13#1",
+       "15_9_19_S_1992_12_13#3",
+       "15_9_19_S_1992_12_16#1"
+      ],
+      "cited": [
+       1,
+       2,
+       4,
+       5
+      ],
+      "prompt_tokens": 1206
+     },
+     {
+      "id": "q05",
+      "code": "2381",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence for an answerable question.",
+      "sources": [
+       "15_9_19_S_1992_12_04#2",
+       "15_9_19_S_1992_12_10#3",
+       "15_9_19_S_1992_12_11#1",
+       "15_9_19_S_1992_12_14#3",
+       "15_9_19_S_1992_12_18#8"
+      ],
+      "cited": [],
+      "prompt_tokens": 847
+     },
+     {
+      "id": "q06",
+      "code": "0813",
+      "verdict": "partial",
+      "reason": "The 345 bar test below the RTTS is supported, but the leak found through the kill line (2 l/min, B-annulus at 165 bar) is missing.",
+      "sources": [
+       "15_9_F_12_2008_01_04#15",
+       "15_9_F_12_2008_01_16#4",
+       "15_9_F_12_2008_01_16#7",
+       "15_9_F_12_2008_01_25#5",
+       "15_9_F_12_2008_01_28#2"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 1462
+     },
+     {
+      "id": "q07",
+      "code": "5675",
+      "verdict": "correct",
+      "reason": "The HTS trailing arm and elevator problems and the replaced DP elevator are in source 4.",
+      "sources": [
+       "15_9_F_14_2008_06_13#16",
+       "15_9_F_14_2008_06_15#14",
+       "15_9_F_14_2008_06_19#20",
+       "15_9_F_14_2008_06_20#6",
+       "15_9_F_14_2008_06_22#16"
+      ],
+      "cited": [
+       4
+      ],
+      "prompt_tokens": 1162
+     },
+     {
+      "id": "q08",
+      "code": "0779",
+      "verdict": "wrong",
+      "reason": "Source 2 says the disc was removed and the brake system re-installed on the TDS; the answer says the same disc was installed.",
+      "sources": [
+       "15_9_F_1_B_2014_02_01#20",
+       "15_9_F_1_B_2014_02_02#1",
+       "15_9_F_1_B_2014_02_09#1"
+      ],
+      "cited": [
+       1,
+       2
+      ],
+      "prompt_tokens": 422
+     },
+     {
+      "id": "q09",
+      "code": "7793",
+      "verdict": "correct",
+      "reason": "Could not land, damaged alignment key, filed and reinstalled, as source 1 says.",
+      "sources": [
+       "15_9_F_1_2013_08_04#9",
+       "15_9_F_1_2013_08_14#17"
+      ],
+      "cited": [
+       1
+      ],
+      "prompt_tokens": 357
+     },
+     {
+      "id": "q10",
+      "code": "1393",
+      "verdict": "correct",
+      "reason": "Lock nuts loose and missing on the PRS dragchain (source 1); the other sentences are supported extras.",
+      "sources": [
+       "15_9_F_4_2008_03_04#5",
+       "15_9_F_4_2008_03_06#2",
+       "15_9_F_4_2008_03_06#6",
+       "15_9_F_4_2008_03_20#9",
+       "15_9_F_4_2008_03_21#5"
+      ],
+      "cited": [
+       1,
+       2,
+       3
+      ],
+      "prompt_tokens": 1121
+     },
+     {
+      "id": "q11",
+      "code": "5419",
+      "verdict": "correct",
+      "reason": "20 bar held and leakage over the Claxton tool at 145 bar, in source 2's then lines.",
+      "sources": [
+       "15_9_F_4_2007_10_20#4",
+       "15_9_F_4_2007_10_20#16",
+       "15_9_F_4_2007_11_05#1",
+       "15_9_F_4_2008_02_07#1",
+       "15_9_F_4_2008_03_27#3"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 1051
+     },
+     {
+      "id": "q12",
+      "code": "1592",
+      "verdict": "correct",
+      "reason": "A lump of grease, as source 2's then line says.",
+      "sources": [
+       "15_9_F_15_2008_09_23#11",
+       "15_9_F_15_2008_10_03#4",
+       "15_9_F_15_2008_11_12#6"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 584
+     },
+     {
+      "id": "q13",
+      "code": "7165",
+      "verdict": "wrong",
+      "reason": "Source 3 gives 0.9 m3 lost while running in; no 0.5 m3 loss while pulling out appears in it.",
+      "sources": [
+       "15_9_19_BT2_1997_12_13#1",
+       "15_9_19_BT2_1997_12_13#6",
+       "15_9_19_BT2_1997_12_13#9"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 829
+     },
+     {
+      "id": "q14",
+      "code": "7001",
+      "verdict": "correct",
+      "reason": "Gas 5%, H2S 4 ppm in the gas trap and none in air, as source 3 says.",
+      "sources": [
+       "15_9_F_15_D_2016_07_19#13",
+       "15_9_F_15_D_2016_07_25#14",
+       "15_9_F_15_D_2016_07_27#4",
+       "15_9_F_15_D_2016_07_27#8",
+       "15_9_F_15_D_2016_09_16#29"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 1307
+     },
+     {
+      "id": "q15",
+      "code": "2717",
+      "verdict": "correct",
+      "reason": "Guns laid out, riser purged with nitrogen, guns made up again, as source 3 says.",
+      "sources": [
+       "15_9_F_1_C_2014_04_13#20",
+       "15_9_F_1_C_2014_04_14#17",
+       "15_9_F_1_C_2014_04_16#8"
+      ],
+      "cited": [
+       3
+      ],
+      "prompt_tokens": 604
+     },
+     {
+      "id": "q16",
+      "code": "6947",
+      "verdict": "correct",
+      "reason": "Tieback adapter broken out with 3 LH turns and pulled out with the stuck tool, as source 2 says.",
+      "sources": [
+       "15_9_F_1_B_2014_02_06#15",
+       "15_9_F_1_B_2014_02_06#18"
+      ],
+      "cited": [
+       2
+      ],
+      "prompt_tokens": 603
+     },
+     {
+      "id": "q17",
+      "code": "3583",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_F_14_2008_05_23#6",
+       "15_9_F_14_2008_05_23#10",
+       "15_9_F_14_2008_05_24#2",
+       "15_9_F_14_2008_05_24#7",
+       "15_9_F_14_2008_05_25#9"
+      ],
+      "cited": [],
+      "prompt_tokens": 1730
+     },
+     {
+      "id": "q18",
+      "code": "1385",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_F_12_2007_09_01#1",
+       "15_9_F_12_2008_01_02#5",
+       "15_9_F_12_2008_01_07#1",
+       "15_9_F_12_2008_01_15#20",
+       "15_9_F_12_2016_08_20#20"
+      ],
+      "cited": [],
+      "prompt_tokens": 1239
+     },
+     {
+      "id": "q19",
+      "code": "4255",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_19_A_1997_07_30#3",
+       "15_9_19_A_1997_08_06#4",
+       "15_9_19_A_1997_08_09#3",
+       "15_9_19_A_1997_08_10#8",
+       "15_9_19_A_1997_08_11#1"
+      ],
+      "cited": [],
+      "prompt_tokens": 740
+     },
+     {
+      "id": "q20",
+      "code": "2265",
+      "verdict": "declined",
+      "reason": "The fixed not-covered sentence.",
+      "sources": [
+       "15_9_19_B_1997_11_25#2",
+       "15_9_19_B_1997_11_27#3",
+       "15_9_19_B_1997_11_28#3",
+       "15_9_19_B_1997_12_01#6",
+       "15_9_19_B_1997_12_03#1"
+      ],
+      "cited": [],
+      "prompt_tokens": 1325
+     }
+    ]
+   }
+  },
+  "against_baseline": {
+   "rerank": {
+    "only_variant_right": 2,
+    "only_baseline_right": 3,
+    "mcnemar_p": 1.0,
+    "correct_outcomes_diff": -1,
+    "wrong_diff": 0,
+    "kept": false
+   },
+   "windows": {
+    "only_variant_right": 1,
+    "only_baseline_right": 4,
+    "mcnemar_p": 0.375,
+    "correct_outcomes_diff": -3,
+    "wrong_diff": 2,
+    "kept": false
+   }
+  }
+ }
+}

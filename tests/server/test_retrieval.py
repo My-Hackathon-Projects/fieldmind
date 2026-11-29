@@ -171,6 +171,13 @@ def test_weak_sources_are_left_out() -> None:
     assert set(found) == {"L_2008_05_28#1", "M_2013_08_04#1"}
 
 
+def test_without_a_cutoff_every_entry_sharing_a_word_is_a_source() -> None:
+    question = parse_question("mud pump valve", ASK_WELLBORES)
+    found = ids(Retriever(LOGGED).ask(question, len(LOGGED), cutoff=0.0))
+    assert ask("mud pump valve") == ["P_2014_02_01#1"]
+    assert found == ["P_2014_02_01#1", "N_2013_08_07#2"]
+
+
 def test_the_callers_wellbore_is_never_dropped() -> None:
     assert ask("lock down sub", wellbore="NO 9/9-Z") == []
     assert ask("mud pump shut down", wellbore=F14) == []

@@ -83,7 +83,9 @@ The test wells (F-10, F-11 and their sidetracks, the rows with split equal to te
 data/activities.parquet) are used only to score. Never train on them, and never take thresholds,
 keyword lists, prompts or examples from them. Choose anything you tune on the training wells, for
 example the validation well slots in pipeline/evaluation/problem_alerts.py.
-tests/pipeline/test_leakage.py checks the parts of this rule that a test can see.
+tests/pipeline/test_leakage.py checks the parts of this rule that a test can see. It needs make data
+(CI, which has no Volve data, skips it), and one of its tests also needs the team's distil labs
+downloads in distil/runs, so it fails in a fresh worktree that lacks them.
 
 The shipped models were never trained on a test well, but the rule was not fully kept: the scores
 on the 400 scored test-well rows guided the choice of the teacher prompt round, the activity top-up

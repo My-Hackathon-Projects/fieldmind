@@ -220,6 +220,12 @@ loss. Simultaneously, checked and greased PRS." (F-10, 2009). A second, blind re
 ([hidden audit](../results/hidden-audit.json)) found 25 real, 19 not and 6 unclear: about half are
 real trouble (25 of 50, 36.6% to 63.4%), and the two blind reviews agree on 84% (kappa 0.72).
 
+**Ask Travis** ([Ask evaluation](../results/ask-eval.json)). On 20 new questions about training-well
+reports, 16 answerable and 4 deliberately not covered, judged blind: 16 of 20 right (12 correct
+answers and 4 correct declines), 1 partial, 2 wrong and 1 decline on a question the reports answer.
+Reranking a larger pool (15 right) and retrieving report-day windows (13 right) were tried and not
+kept. With 20 questions this is indicative; the judge is a language model.
+
 **Calibration** [calibration]. The expected calibration error is 0.008 on the validation wells (in
 sample) and 0.087 on the test wells, where entries above a probability of 0.75 are crew problems 91
 of 128 times (71.1%) and 211 crew problems sit below 0.05. The 0.25 threshold was a tie-break: event

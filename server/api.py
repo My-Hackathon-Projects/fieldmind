@@ -166,6 +166,17 @@ def _with_following(store: EntryStore, entries: Sequence[Entry]) -> list[Source]
             else Source(entry) for entry in entries]
 
 
+def ask_sources(store: EntryStore, retriever: EntrySearch, question: Question,
+                wellbore: str | None) -> list[Source]:
+    """What the answer model is shown for a question: the best ASK_SOURCES entries numbered
+    oldest first, so the model tells events in the order they happened, each problem entry with
+    what its report logged next."""
+    hits = retriever.ask(question, ASK_SOURCES, wellbore)
+    entries = sorted((entry for entry, _ in hits),
+                     key=lambda entry: (entry.date, split_id(entry.id)))
+    return _with_following(store, entries)
+
+
 def _record(services: Services, entry: Entry) -> None:
     services.store.insert(entry)
     services.retriever.add(entry)
@@ -297,13 +308,11 @@ def protected(token: str, served: ModelFiles) -> APIRouter:
         start = time.perf_counter()
         wellbore = requested_wellbore(services.store, body.wellbore)
         question = parse_question(body.question, services.store.wellbores())
-        hits = await run_in_threadpool(services.retriever.ask, question, ASK_SOURCES, wellbore)
-        # Numbered oldest first, so the model tells events in the order they happened.
-        entries = sorted((entry for entry, _ in hits),
-                         key=lambda entry: (entry.date, split_id(entry.id)))
-        context = await run_in_threadpool(_with_following, services.store, entries)
+        context = await run_in_threadpool(ask_sources, services.store, services.retriever,
+                                          question, wellbore)
         answer = await services.llm.answer(body.question, context)
-        sources = [SourceOut(n=n, **asdict(entry)) for n, entry in enumerate(entries, start=1)]
+        sources = [SourceOut(n=n, **asdict(source.entry))
+                   for n, source in enumerate(context, start=1)]
         return AskResponse(answer=answer, sources=sources, ms=elapsed_ms(start))
 
     @router.post("/tts")
