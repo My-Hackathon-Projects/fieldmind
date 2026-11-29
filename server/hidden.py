@@ -15,12 +15,12 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import pandas as pd
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from starlette.concurrency import run_in_threadpool
 
 from pipeline.config import ACTIVITIES_NAME
 from pipeline.digest import sha256_file
-from server.api import UNKNOWN_WELLBORE, EntryStore, ServicesDep
+from server.api import EntryStore, ServicesDep, requested_wellbore
 from server.auth import require_token
 from server.flags import (
     FLAGS_NAME,
@@ -48,6 +48,7 @@ OTHER_RULES = "they were built with another threshold or safety term list"
 UNREADABLE = "the flags file cannot be read"
 OTHER_STORE = "they do not match the stored reports"
 NO_MODEL = "the problem model file is missing, so the flags cannot be checked against it"
+FLAG_COLUMNS = ("id", "wellbore", "date", "p_problem", "reasons", "terms")
 
 
 @dataclass(frozen=True)
@@ -100,10 +101,9 @@ def hidden_flags(frame: pd.DataFrame, threshold: float) -> list[Flag]:
     """The entries the crew logged as ok and FieldMind flags, by wellbore, date and report row.
     FlagsFileError names the first row that cannot be read."""
     found = []
-    columns = (frame[name].tolist() for name in
-               ("id", "wellbore", "date", "crew_problem", "p_problem", "reasons", "terms"))
-    for entry_id, wellbore, day, crew, p_problem, reasons, terms in zip(*columns, strict=True):
-        flag = _row_flag((entry_id, wellbore, day, p_problem, reasons, terms), threshold)
+    rows = zip(*(frame[name].tolist() for name in FLAG_COLUMNS), strict=True)
+    for row, crew in zip(rows, frame["crew_problem"].tolist(), strict=True):
+        flag = _row_flag(row, threshold)
         if flag is not None and not crew:
             found.append(flag)
     return sorted(found, key=lambda flag: (flag.wellbore, flag.date, split_id(flag.id)))
@@ -228,12 +228,7 @@ def hidden_router(config: Settings) -> APIRouter:
                      limit: Annotated[int, Query(ge=1, le=MAX_PAGE_GROUPS)] = PAGE_GROUPS,
                      ) -> HiddenResponse:
         """Entries the crew logged as ok that FieldMind flags, a page of report days at a time."""
-        if wellbore is not None:
-            try:
-                services.store.require_wellbore(wellbore)
-            except ValueError as err:
-                raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
-                                    UNKNOWN_WELLBORE) from err
+        requested_wellbore(services.store, wellbore)
         try:
             every = await run_in_threadpool(flags.current, services.rules)
             groups = grouped(every, wellbore, reason)

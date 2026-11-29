@@ -136,7 +136,8 @@ def _known_wellbore(store: EntryStore, wellbore: str) -> str:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, UNKNOWN_WELLBORE) from err
 
 
-def _wellbore(store: EntryStore, wellbore: str | None) -> str | None:
+def requested_wellbore(store: EntryStore, wellbore: str | None) -> str | None:
+    """No wellbore, or one the store holds; 422 for any other."""
     return None if wellbore is None else _known_wellbore(store, wellbore)
 
 
@@ -238,7 +239,7 @@ def protected(token: str, served: ModelFiles) -> APIRouter:
     @router.post("/classify")
     async def classify(body: ClassifyRequest, services: ServicesDep) -> ClassifyResponse:
         start = time.perf_counter()
-        wellbore = _wellbore(services.store, body.wellbore)
+        wellbore = requested_wellbore(services.store, body.wellbore)
         if wellbore is not None:
             services.store.require_room()
         activity, probability, similar = await asyncio.gather(
@@ -281,7 +282,7 @@ def protected(token: str, served: ModelFiles) -> APIRouter:
     @router.post("/ask")
     async def ask(body: AskRequest, services: ServicesDep) -> AskResponse:
         start = time.perf_counter()
-        wellbore = _wellbore(services.store, body.wellbore)
+        wellbore = requested_wellbore(services.store, body.wellbore)
         question = parse_question(body.question, services.store.wellbores())
         hits = await run_in_threadpool(services.retriever.ask, question, ASK_SOURCES, wellbore)
         # Numbered oldest first, so the model tells events in the order they happened.
