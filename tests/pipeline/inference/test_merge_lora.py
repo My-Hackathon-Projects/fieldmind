@@ -8,7 +8,6 @@ from typing import Any
 import pytest
 
 from pipeline.inference.merge_lora import (
-    LOCAL_BASE_FILES,
     PINNED_BASES,
     Base,
     base_model_name,
@@ -101,8 +100,9 @@ def test_a_local_copy_of_a_base_without_pinned_digests_is_refused(tmp_path: Path
 
 
 def test_every_pinned_local_copy_names_a_pinned_base_and_full_sha256_digests() -> None:
-    assert set(LOCAL_BASE_FILES) <= set(PINNED_BASES)
-    digests = [sha for files in LOCAL_BASE_FILES.values() for sha in files.values()]
+    local_base_files = load_local_base_files()
+    assert set(local_base_files) <= set(PINNED_BASES)
+    digests = [sha for files in local_base_files.values() for sha in files.values()]
     assert digests and all(len(sha) == 64 and int(sha, 16) >= 0 for sha in digests)
 
 

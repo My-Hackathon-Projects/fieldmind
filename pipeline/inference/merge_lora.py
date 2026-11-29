@@ -4,7 +4,7 @@ Run: python -m pipeline.inference.merge_lora <model-dir> <out-dir>   (needs make
 <model-dir> is the extracted `distil slm download` folder holding model-adapter/.
 A base model already in models/hf/<name> is used instead of the Hub, so this works offline.
 Only the bases in PINNED_BASES are accepted, each fetched from the Hub at its pinned commit; a
-local copy must match the digests in LOCAL_BASE_FILES.
+local copy must match the digests in local_bases.json.
 """
 
 import argparse
@@ -59,8 +59,6 @@ def load_local_base_files(path: Path = LOCAL_BASES_FILE) -> dict[str, dict[str, 
             for name, record in bases.items()}
 
 
-LOCAL_BASE_FILES = load_local_base_files()
-
 
 @dataclass(frozen=True)
 class Base:
@@ -111,17 +109,18 @@ def check_local_copy(name: str, folder: Path,
 
 
 def resolve_base(name: str, local_models: Path = LOCAL_MODELS,
-                 local_files: Mapping[str, Mapping[str, str]] = LOCAL_BASE_FILES) -> Base:
+                 local_files: Mapping[str, Mapping[str, str]] | None = None) -> Base:
     """A local copy (models/hf/Qwen3-0.6B for Qwen/Qwen3-0.6B) when present and matching its
     pinned digests, else the Hub name at its pinned commit; a base outside PINNED_BASES is
-    refused."""
+    refused. local_files defaults to the digests in local_bases.json."""
     if name not in PINNED_BASES:
         raise ValueError(f"base model {name} is not one of the pinned bases: "
                          f"{', '.join(sorted(PINNED_BASES))}")
-    local = local_models / name.split("/")[-1]
+    local = local_models / name.rsplit("/", 1)[-1]
     if (local / "config.json").exists():
         folder = owner_only(local)
-        check_local_copy(name, folder, local_files)
+        pinned = load_local_base_files() if local_files is None else local_files
+        check_local_copy(name, folder, pinned)
         return Base(name, str(folder), None)
     return Base(name, name, PINNED_BASES[name])
 
