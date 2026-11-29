@@ -10,7 +10,9 @@ question on the final build before going live.
 ## Student against teacher
 
 The table to show on stage. Same 400 held-out test-well entries, scored against the crews' labels
-(`results/metrics.json`, written by `make evaluate`; details in [model.md](model.md)).
+(`results/metrics.json`, written by `make evaluate`; details in [model.md](model.md)). F1 is the
+balance of precision and recall for the problem class; macro-F1 is the F1 of each activity label
+averaged over the 16 labels.
 
 | | Teacher GLM-5.3 | FieldMind |
 | --- | --- | --- |
@@ -22,10 +24,10 @@ The table to show on stage. Same 400 held-out test-well entries, scored against 
 | Parameters | 753 billion | 0.6 billion |
 | Where it runs | Cloud API only | Offline on the laptop and the phone, 610 MiB per classifier |
 
-The teacher's scores are the mean of its two zero-shot runs; FieldMind's are the shipped Q8_0 files
-on the laptop. The same Qwen3-0.6B before training scores 0.325 activity accuracy and problem MCC
--0.028, so training doubles activity accuracy. On problems the student ties the teacher on F1 with
-almost twice its precision. The teacher's size is from NVIDIA's model page for GLM-5.3 (753 billion
+The teacher's scores are the mean of its two zero-shot runs; FieldMind's are the shipped files on
+the laptop, with weights stored at 8 bits (Q8_0). The same Qwen3-0.6B before training scores 0.325
+activity accuracy and problem MCC -0.028, so training doubles activity accuracy. On problems the
+student ties the teacher on F1 with almost twice its precision. The teacher's size is from NVIDIA's model page for GLM-5.3 (753 billion
 parameters in total, about 40 billion active per token).
 
 ## Before the demo
@@ -33,14 +35,14 @@ parameters in total, about 40 billion active per token).
 1. **Start the server on the final build.** `make serve` at least 10 minutes early, with `FM_TOKEN`
    and `FM_HOST_IP` in `.env` (see the README). Without a fixed token every restart unpairs the
    phone; without `FM_HOST_IP` the server listens on 127.0.0.1 only.
-2. **Network.** Laptop and phone on the team's travel router, nothing in its WAN port. The laptop
+2. **Network.** Laptop and phone on the team's travel router, nothing in its WAN (internet) port. The laptop
    keeps the address that is in its certificate. `ping -c 2 1.1.1.1` must fail.
 3. **Pair.** Scan the QR code in the terminal with the phone camera; Safari opens with no
    certificate warning. For the home-screen app: Share, Add to Home Screen, open it and paste the
    pairing address (it has its own storage). Expect a green **Models ready** badge.
 4. **Warm up.** When `/api/health` shows all three servers up, send one entry, one question and one
-   spoken clip, so speech to text, text to speech and the answer model are loaded. The first
-   question takes about 7 s cold and 2 to 3.5 s warm.
+   spoken clip, so speech to text, text to speech and the answer model are loaded. In the
+   verification run of 28 November 2026 the first question took 6.8 s and later ones 2.2 to 3.5 s.
 5. **Models on the phone.** On the Log tab, switch on **On this phone** and wait for "Ready on this
    phone (loaded in N s)". Both 610 MiB classifiers are then stored on the phone. Leave it on.
 6. **Wellbore.** Choose a wellbore on the Log tab (for example NO 15/9-19 A). Entries logged with a
