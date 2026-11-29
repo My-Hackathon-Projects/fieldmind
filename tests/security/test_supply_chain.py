@@ -17,6 +17,8 @@ PINNED_ACTION = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 CHECKOUT = "actions/checkout@"
 READ_ONLY = {"contents": "read"}
 SECRET_SCAN = "gitleaks git"
+AUDITS = ("pip_audit", "npm audit")
+NPM_AUDIT = "npm audit"
 FULL_HISTORY = 0
 REQUIREMENT = re.compile(r"^(?P<name>[A-Za-z0-9][\w.-]*)==(?P<version>\S+)")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
@@ -94,6 +96,15 @@ def test_every_dependency_is_pinned_with_its_hashes(lockfile: str) -> None:
 @pytest.mark.parametrize("target", INSTALL_TARGETS)
 def test_installs_refuse_a_package_whose_hash_is_not_locked(target: str) -> None:
     assert "--require-hashes" in make_recipe(target)
+
+
+def test_make_scan_audits_the_python_and_the_phone_app_dependencies() -> None:
+    recipe = make_recipe("scan")
+    assert [audit for audit in AUDITS if audit not in recipe] == []
+
+
+def test_ci_audits_the_phone_app_dependencies() -> None:
+    assert any(step.get("run", "").strip() == NPM_AUDIT for step in steps())
 
 
 def test_a_requirement_without_a_hash_is_found() -> None:
