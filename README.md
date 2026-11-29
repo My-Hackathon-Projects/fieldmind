@@ -109,7 +109,7 @@ git clone https://github.com/My-Hackathon-Projects/fieldmind.git && cd fieldmind
 python3.12 -m venv .venv
 make install install-build lint typecheck test
 make raw-data data baselines db
-.venv/bin/hf download Icon1c/fieldmind-classifiers fm-activity-q8_0.gguf fm-problem-q8_0.gguf --local-dir models/
+.venv/bin/hf download Icon1c/fieldmind-classifiers fm-activity-q8_0.gguf fm-problem-q8_0.gguf fm-activity-phone-q4_k_m.gguf fm-problem-phone-q4_k_m.gguf --local-dir models/
 make serve
 ```
 
@@ -120,14 +120,19 @@ Before make serve, once:
    repository unsloth/Qwen3-4B-Instruct-2507-GGUF. With HF_HOME set to .cache/huggingface, download
    Systran/faster-whisper-small.en and gradium/phonon-31m-en (revision
    92741c5b07d085ff840e26fea8ce43110b87852f), and gradium/phonon-voices into models/hf/phonon-voices.
-3. Check the two classifiers, downloaded above from
-   [Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers) (639 megabytes each),
-   against their SHA-256 sums (file fingerprints, the same as in distil/provenance.json):
+3. Check the classifiers, downloaded above from
+   [Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers), against their
+   SHA-256 sums (file fingerprints): the laptop's 8-bit files (639 megabytes each, as in
+   distil/provenance.json) and the phone's 4-bit copies (397 megabytes each, which make phone-gguf
+   builds from the full-precision files; without them the phone gets the 8-bit files, which do not
+   both fit an iPhone tab):
 
    | File | SHA-256 |
    | --- | --- |
    | models/fm-activity-q8_0.gguf | bb362a1634046cfbc28e9ca79f0b3d7a69692007ea720a309844159097054ad8 |
    | models/fm-problem-q8_0.gguf | 994f65799f742eea7227bcb3faee1c14bc9d0c978715c6ca10dd4543189efd39 |
+   | models/fm-activity-phone-q4_k_m.gguf | 40d3e5c2d54e44438cf9e8fb108cf2689d024e602e64cd26177a64ab036e2369 |
+   | models/fm-problem-phone-q4_k_m.gguf | 8760a8346cc6193b0f5e9eb0521b358467d7aa4b555784677df664c22665a7d7 |
 
    To rebuild them instead, run make gguf with TASK activity and SLM
    0fa3da26-cde7-4a80-8df4-ba90bb5d6b80, then TASK problem and SLM
