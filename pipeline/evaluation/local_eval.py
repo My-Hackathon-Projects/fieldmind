@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from pipeline.config import ROOT, TASKS
+from pipeline.config import DATA_DIR, LABELS_FILE, ROOT, TASKS
 from pipeline.data.distil_export import Row, read_rows
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.evaluation.distil_predictions import read_predictions
@@ -108,11 +108,11 @@ def main() -> None:
     task_dir = ROOT / "distil" / args.task
     system = json.loads((task_dir / "job_description.json").read_text())["task_description"]
     labels = (PROBLEM_LABELS if args.task == PROBLEM
-              else json.loads((ROOT / "data" / "labels.json").read_text())["labels"])
+              else json.loads(LABELS_FILE.read_text())["labels"])
     examples = read_rows(task_dir / "test.jsonl")
     key = os.environ.get("FM_LLM_KEY", "")
     server = (running_server(args.model, EVAL_PORT, key,
-                             ROOT / "data" / f"llama-server-{args.model.stem}.log")
+                             DATA_DIR / f"llama-server-{args.model.stem}.log")
               if args.model else nullcontext(args.url))
     with server as url:
         predictions = asyncio.run(run(examples, url, system, labels, key,

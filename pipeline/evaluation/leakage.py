@@ -15,8 +15,9 @@ from typing import Any
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from pipeline.config import ROOT
+from pipeline.config import DISTIL_DIR, MIXES_DIR
 from pipeline.data.distil_export import read_rows
+from pipeline.evaluation.sources import RUNS
 
 NEAR_DUPLICATE = 0.9
 # Rounding slack so a pair of identical texts (cosine 1.0 in floating point) always counts.
@@ -33,8 +34,8 @@ WORD = r"[a-z0-9]+"
 # The uploads behind the shipped students: activity slm 0fa3da26 trained on this mix, problem slm
 # 2142df14 on every real training row (distil/runs/*/log.md). The iteration-1 capped uploads and the
 # 1,500-row generations were not downloaded, so they cannot be checked here.
-SHIPPED_UPLOADS = (ROOT / "data" / "mixes" / "activity" / "real-all-syn-500" / "train.jsonl",
-                   ROOT / "distil" / "problem" / "train_real.jsonl")
+SHIPPED_UPLOADS = (MIXES_DIR / "activity" / "real-all-syn-500" / "train.jsonl",
+                   DISTIL_DIR / "problem" / "train_real.jsonl")
 OVERLAP_KINDS = ("normalised_duplicates", "near_duplicates", "context_lines",
                  "context_near_duplicates")
 
@@ -103,10 +104,9 @@ def near_duplicates(queries: Sequence[str], corpus: Sequence[str],
 def uploads() -> list[Path]:
     """Every file uploaded to distil labs to train a student, or generated there for training,
     that exists on this machine."""
-    return sorted([*(ROOT / "distil").glob("*/train*.jsonl"),
-                   *(ROOT / "distil" / "runs").glob(
-                       "*/synthetic-data-generation-train/*/output/train.jsonl"),
-                   *(ROOT / "data" / "mixes").glob("*/*/train.jsonl")])
+    return sorted([*DISTIL_DIR.glob("*/train*.jsonl"),
+                   *RUNS.glob("*/synthetic-data-generation-train/*/output/train.jsonl"),
+                   *MIXES_DIR.glob("*/*/train.jsonl")])
 
 
 def overlap(test_comments: Sequence[str], text: TrainingText) -> dict[str, dict[str, str]]:

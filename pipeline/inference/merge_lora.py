@@ -16,11 +16,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from pipeline.config import ROOT
+from pipeline.config import MODELS_DIR
 from pipeline.digest import sha256_file
 from pipeline.paths import inside, owner_only
 
-MODELS_DIR = ROOT / "models"
 LOCAL_MODELS = MODELS_DIR / "hf"
 VISION_LANGUAGE_SUFFIX = "ForConditionalGeneration"
 CHAT_TEMPLATE = "chat_template.jinja"

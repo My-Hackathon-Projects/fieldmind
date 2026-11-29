@@ -6,11 +6,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from pipeline.config import ROOT
+from pipeline.config import METRICS_FILE, ROOT
 
 COMMAND_TIMEOUT_S = 60.0
 COMMAND_NOT_FOUND = 127
-METRICS_FILE = Path("results") / "metrics.json"
 E2E_RESULT_FILE = Path("logs") / "e2e-offline.json"
 EVALUATE_HINT = "run make evaluate"
 
@@ -82,7 +81,7 @@ def run_command(command: Sequence[str]) -> CommandResult:
 
 
 def default_context(root: Path = ROOT, e2e_result: Path | None = None) -> Context:
-    return Context(root=root, run=run_command, metrics=root / METRICS_FILE,
+    return Context(root=root, run=run_command, metrics=root / METRICS_FILE.relative_to(ROOT),
                    e2e_result=e2e_result or root / E2E_RESULT_FILE)
 
 

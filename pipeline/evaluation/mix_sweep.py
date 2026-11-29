@@ -20,15 +20,13 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from pipeline.config import ROOT, TASKS
+from pipeline.config import DISTIL_DIR, MIXES_DIR, TASKS
 from pipeline.data.clean import normalize_text
 from pipeline.data.distil_export import Row, message_row, read_rows
 from pipeline.data.labels import PROBLEM
 from pipeline.evaluation.distil_predictions import score_file
 
 SEED = 7
-MIX_DIR = ROOT / "data" / "mixes"
-DISTIL_DIR = ROOT / "distil"
 ENTRY_HEADING = "entry to classify:"
 # Unicode general categories Pc, Pd, Pe, Pf, Pi, Po and Ps.
 PUNCTUATION_CATEGORY = "P"
@@ -112,7 +110,7 @@ def write_rows(rows: list[Row], path: Path) -> None:
 
 
 def build(task: str, generated: Path | None, distil_dir: Path = DISTIL_DIR,
-          mix_dir: Path = MIX_DIR) -> None:
+          mix_dir: Path = MIXES_DIR) -> None:
     real = read_rows(distil_dir / task / "train_real.jsonl")
     test = read_rows(distil_dir / task / "test.jsonl")
     refuse_leaks(real, test)

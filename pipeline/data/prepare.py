@@ -9,7 +9,7 @@ import json
 
 import pandas as pd
 
-from pipeline.config import PrepareConfig
+from pipeline.config import ACTIVITIES_NAME, LABELS_NAME, PrepareConfig
 from pipeline.data.clean import clean_entries
 from pipeline.data.context import add_model_inputs
 from pipeline.data.distil_export import export_task
@@ -55,7 +55,7 @@ def main(cfg: PrepareConfig | None = None) -> None:
     report(df, held_out)
 
     cfg.data_dir.mkdir(parents=True, exist_ok=True)
-    df.to_parquet(cfg.data_dir / "activities.parquet", index=False)
+    df.to_parquet(cfg.data_dir / ACTIVITIES_NAME, index=False)
     train, test = df[df["split"] == TRAIN], df[df["split"] == TEST]
     train[CSV_COLUMNS].to_csv(cfg.data_dir / "train.csv", index=False)
     test[CSV_COLUMNS].to_csv(cfg.data_dir / "test.csv", index=False)
@@ -66,7 +66,7 @@ def main(cfg: PrepareConfig | None = None) -> None:
               f"(scores are noisy): {thin}")
     meta = {"labels": labels, "code_to_label": mapping, "test_well_slots": held_out,
             "low_test_support": thin}
-    (cfg.data_dir / "labels.json").write_text(json.dumps(meta, indent=2) + "\n")
+    (cfg.data_dir / LABELS_NAME).write_text(json.dumps(meta, indent=2) + "\n")
 
     tasks = (("activity", "label", cfg.activity_seeds_per_label, cfg.activity_real_rows_per_label),
              ("problem", "problem", cfg.problem_seeds_per_label, cfg.problem_real_rows_per_label))

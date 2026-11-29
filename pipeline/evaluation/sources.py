@@ -9,13 +9,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from pipeline.config import DATA_DIR, ROOT
+from pipeline.config import DISTIL_DIR, ROOT
 from pipeline.data.distil_export import message_text
 
-RUNS = ROOT / "distil" / "runs"
+RUNS = DISTIL_DIR / "runs"
 VERIFICATION = ROOT / "logs" / "verification" / "work" / "metrics"
-ACTIVITIES = DATA_DIR / "activities.parquet"
-LABELS_FILE = DATA_DIR / "labels.json"
 TEACHER = "teacher-evaluation"
 TRAINING = "model-training"
 SWEEP = RUNS / "sweep-predictions"
@@ -158,6 +156,11 @@ def read_predictions(path: Path) -> PredictionFile:
             latencies.append(float(row["ms"]))
     return PredictionFile(gold=gold, predictions=predicted,
                           latencies_ms=latencies if len(latencies) == len(gold) else None)
+
+
+def scored_rows_file(task: str) -> Path:
+    """The scored rows of a task: the locked test sample uploaded to distil labs."""
+    return DISTIL_DIR / task / "test.jsonl"
 
 
 def require(paths: Iterable[Path], hint: str) -> None:

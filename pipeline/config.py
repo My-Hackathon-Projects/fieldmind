@@ -3,6 +3,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
+DISTIL_DIR = ROOT / "distil"
+MODELS_DIR = ROOT / "models"
+RESULTS_DIR = ROOT / "results"
+ACTIVITIES_NAME = "activities.parquet"
+LABELS_NAME = "labels.json"
+ACTIVITIES_FILE = DATA_DIR / ACTIVITIES_NAME
+LABELS_FILE = DATA_DIR / LABELS_NAME
+MIXES_DIR = DATA_DIR / "mixes"
+METRICS_FILE = RESULTS_DIR / "metrics.json"
+HIDDEN_PROBLEMS_FILE = RESULTS_DIR / "hidden-problems.json"
 TASKS = ("activity", "problem")
 
 
@@ -10,7 +20,7 @@ TASKS = ("activity", "problem")
 class PrepareConfig:
     raw_dir: Path = DATA_DIR / "raw" / "volve_ddr" / "data"
     data_dir: Path = DATA_DIR
-    distil_dir: Path = ROOT / "distil"
+    distil_dir: Path = DISTIL_DIR
     min_comment_chars: int = 8
     max_entry_hours: float = 24.0
     test_fraction: float = 0.10

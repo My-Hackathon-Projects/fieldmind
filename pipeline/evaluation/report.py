@@ -19,7 +19,14 @@ from typing import Any
 
 import pandas as pd
 
-from pipeline.config import ROOT, TASKS, PrepareConfig
+from pipeline.config import (
+    ACTIVITIES_FILE,
+    HIDDEN_PROBLEMS_FILE,
+    LABELS_FILE,
+    METRICS_FILE,
+    TASKS,
+    PrepareConfig,
+)
 from pipeline.data.distil_export import read_rows
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.data.split import TRAIN
@@ -73,18 +80,16 @@ from pipeline.evaluation.scored_rows import (
 )
 from pipeline.evaluation.significance import CI_PERCENTILES, RESAMPLES, SEED, mcnemar
 from pipeline.evaluation.sources import (
-    ACTIVITIES,
-    LABELS_FILE,
     VERIFICATION,
     MissingInputs,
     methods,
     read_predictions,
     relative,
     require,
+    scored_rows_file,
 )
 from server.safety import SAFETY_TERMS_FILE, THRESHOLD_FILE, load_terms, load_threshold
 
-DEFAULT_RESULT = ROOT / "results" / "metrics.json"
 TEACHER_RUNS = ("glm_v2_r1", "glm_v2_r2")
 STUDENT, PLATFORM, BASE = "laptop", "platform", "base"
 COMPARED = ("base", "glm_v2_r1", "glm_v2_r2", "gpt", "kimi", "claude", "tfidf", "keyword",
@@ -94,7 +99,6 @@ COMPARED = ("base", "glm_v2_r1", "glm_v2_r2", "gpt", "kimi", "claude", "tfidf", 
 # teacher's prompt, so they show how often reading the definitions leads to the same mistake.
 TEACHER_REFERENCES = {"activity": ("tfidf", "realall_q06_laptop", "gpt", "kimi"),
                       "problem": ("tfidf", "gpt", "kimi")}
-HIDDEN_PROBLEMS = ROOT / "results" / "hidden-problems.json"
 DECIMALS = 4
 P_VALUE_DIGITS = 3
 TARGET = {"activity": "label", "problem": "problem"}
@@ -116,10 +120,10 @@ def inputs(local: Path) -> list[Path]:
     runs = [local_file(local, spec.name) for spec in local_models(local)]
     probabilities = [local / name for name in PROBABILITY_FILES]
     reference = [VERIFICATION_PROBABILITIES / name for name in PROBABILITY_FILES]
-    data = [ACTIVITIES, LABELS_FILE, *(ROOT / "distil" / t / "test.jsonl" for t in TASKS),
+    data = [ACTIVITIES_FILE, LABELS_FILE, *(scored_rows_file(t) for t in TASKS),
             *raw_files(), *uploads()]
     return [*data, *stored, *runs, local_file(local, TEST_WELLS_RUN), local / RUNS_FILE,
-            *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS]
+            *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS_FILE]
 
 
 def baselines(entries: pd.DataFrame, test: pd.DataFrame, task: str) -> dict[str, list[str]]:
@@ -135,7 +139,7 @@ def baselines(entries: pd.DataFrame, test: pd.DataFrame, task: str) -> dict[str,
 
 def scored_set(task: str, test: pd.DataFrame, positions: Sequence[int],
                computed: dict[str, list[str]], local: Path) -> tuple[ScoredSet, dict[str, str]]:
-    rows = read_rows(ROOT / "distil" / task / "test.jsonl")
+    rows = read_rows(scored_rows_file(task))
     if [r.user for r in rows] != list(test["input"].iloc[list(positions)]):
         raise ValueError(f"distil/{task}/test.jsonl is not the scored_400 sample of the test wells")
     gold = [r.answer for r in rows]
@@ -217,7 +221,7 @@ def evaluate(local: Path) -> dict[str, Any]:
     require(inputs(local), "Make the laptop runs with: python -m pipeline.evaluation.local_runs "
             f"--port <free port> --out {local}; the other files come from make data and the "
             "distil labs downloads.")
-    entries = pd.read_parquet(ACTIVITIES)
+    entries = pd.read_parquet(ACTIVITIES_FILE)
     test = held_out_entries(entries).reset_index(drop=True)
     positions = scored_400(test)
     runs = {r["name"]: r for r in json.loads((local / RUNS_FILE).read_text())}
@@ -306,7 +310,7 @@ def evaluate(local: Path) -> dict[str, Any]:
         {**row, **scored_rows, "test_wells": {**row["test_wells"], **every_row}}
         for row in contestant_rows(sets, held_out_sets(test, computed_all, local), speed)]
     result["ablation"] = ablation_rows(sets, speed)
-    result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS.read_text()),
+    result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS_FILE.read_text()),
                                                hidden_sample(flagged_ok(frame, threshold)))
     result["inputs"] = {relative(path, local): sha256_file(path) for path in inputs(local)}
     return {key: rounded(value, key) for key, value in result.items()}
@@ -316,7 +320,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--local-runs", type=Path, default=DEFAULT_OUT)
-    parser.add_argument("--out", type=Path, default=DEFAULT_RESULT)
+    parser.add_argument("--out", type=Path, default=METRICS_FILE)
     args = parser.parse_args()
     try:
         result = evaluate(args.local_runs)

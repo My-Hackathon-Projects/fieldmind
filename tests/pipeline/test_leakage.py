@@ -15,7 +15,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from pipeline.config import ROOT
+from pipeline.config import ACTIVITIES_FILE, DISTIL_DIR, LABELS_FILE, ROOT, TASKS
 from pipeline.data.distil_export import read_rows
 from pipeline.data.split import TEST, TRAIN
 from pipeline.evaluation.leakage import (
@@ -30,25 +30,22 @@ from pipeline.evaluation.leakage import (
 )
 from pipeline.evaluation.problem_alerts import VALIDATION_SLOTS, validation_entries
 
-ACTIVITIES = ROOT / "data" / "activities.parquet"
-LABELS = ROOT / "data" / "labels.json"
 KNOWN = Path(__file__).resolve().parent / "fixtures" / "known_overlap.json"
 GLOSSARY = ROOT / "server" / "glossary.json"
 SAFETY_TERMS = ROOT / "server" / "safety_terms.json"
 THRESHOLD = ROOT / "server" / "problem_threshold.json"
-TASKS = ("activity", "problem")
 # A sidetrack ("F-11 A") or re-entry ("F-11 T2", "F-11 AT2") belongs to its parent slot.
 SIDETRACK = re.compile(r"(\s+[A-Z]?T\d+|\s+[A-Z])$")
 TEST_WELL_NAME = re.compile(r"F[-_ ]?1[01]\b")
 QUOTED = re.compile(r"'([^']+)'")
 
 pytestmark = [pytest.mark.data,
-              pytest.mark.skipif(not ACTIVITIES.exists(), reason="needs make data")]
+              pytest.mark.skipif(not ACTIVITIES_FILE.exists(), reason="needs make data")]
 
 
 @cache
 def entries() -> pd.DataFrame:
-    return pd.read_parquet(ACTIVITIES)
+    return pd.read_parquet(ACTIVITIES_FILE)
 
 
 @cache
@@ -117,7 +114,7 @@ def test_seed_and_real_rows_come_from_training_wells_only() -> None:
     train, test = set(split(TRAIN)["input"]), set(split(TEST)["input"])
     for task in TASKS:
         for name in ("train.jsonl", "train_real.jsonl"):
-            users = {row.user for row in read_rows(ROOT / "distil" / task / name)}
+            users = {row.user for row in read_rows(DISTIL_DIR / task / name)}
             assert users <= train, f"distil/{task}/{name} holds a row outside the training wells"
             assert not users & test
 
@@ -125,7 +122,7 @@ def test_seed_and_real_rows_come_from_training_wells_only() -> None:
 def test_the_scored_rows_are_test_well_entries() -> None:
     test = set(split(TEST)["input"])
     for task in TASKS:
-        users = [row.user for row in read_rows(ROOT / "distil" / task / "test.jsonl")]
+        users = [row.user for row in read_rows(DISTIL_DIR / task / "test.jsonl")]
         assert set(users) <= test
 
 
@@ -133,7 +130,7 @@ def test_no_well_is_in_both_splits_and_sidetracks_stay_with_their_parent() -> No
     test_slots = {slot(w) for w in split(TEST)["wellbore"]}
     train_slots = {slot(w) for w in split(TRAIN)["wellbore"]}
     assert not test_slots & train_slots
-    assert test_slots == set(json.loads(LABELS.read_text())["test_well_slots"])
+    assert test_slots == set(json.loads(LABELS_FILE.read_text())["test_well_slots"])
     reports = entries().groupby("doc")["split"].nunique()
     assert (reports == 1).all(), "a report has entries in both splits"
 
@@ -142,7 +139,7 @@ def test_the_problem_threshold_was_chosen_on_training_wells() -> None:
     validation = validation_entries(entries())
     assert len(validation) > 0
     assert set(validation["split"]) == {TRAIN}
-    test_slots = set(json.loads(LABELS.read_text())["test_well_slots"])
+    test_slots = set(json.loads(LABELS_FILE.read_text())["test_well_slots"])
     assert not {slot(w) for w in validation["wellbore"]} & test_slots
     about = json.loads(THRESHOLD.read_text())["about"]
     for name in VALIDATION_SLOTS:

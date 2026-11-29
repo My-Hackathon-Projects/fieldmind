@@ -10,8 +10,8 @@ import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
+from pipeline.config import MODELS_DIR
 from pipeline.digest import sha256_file
-from pipeline.inference.merge_lora import MODELS_DIR
 from pipeline.paths import inside, owner_only
 
 ADAPTER_CONFIG = PurePosixPath("model-adapter") / "adapter_config.json"

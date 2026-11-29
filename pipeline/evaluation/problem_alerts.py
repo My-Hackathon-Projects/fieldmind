@@ -22,7 +22,7 @@ import httpx
 import numpy as np
 import pandas as pd
 
-from pipeline.config import DATA_DIR, ROOT, PrepareConfig
+from pipeline.config import ACTIVITIES_FILE, MODELS_DIR, ROOT, PrepareConfig
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.data.split import TEST, TRAIN, well_slot
 from pipeline.evaluation.significance import interval
@@ -36,7 +36,7 @@ SHIPPED_THRESHOLD = 0.5
 # One false alarm every two report-days, fixed before the validation table was computed.
 MAX_FALSE_ALARMS_PER_DAY = 0.5
 LABELS = (PROBLEM, OK)
-MODEL = ROOT / "models" / "fm-problem-q8_0.gguf"
+MODEL = MODELS_DIR / "fm-problem-q8_0.gguf"
 REQUEST_TIMEOUT_S = 60.0
 CONCURRENCY = 4
 
@@ -173,7 +173,7 @@ async def probabilities(inputs: Sequence[str], url: str, system: str,
 
 
 def predict(rows: str, port: int, out: Path) -> None:
-    entries = pd.read_parquet(DATA_DIR / "activities.parquet")
+    entries = pd.read_parquet(ACTIVITIES_FILE)
     chosen = validation_entries(entries) if rows == "validation" else held_out_entries(entries)
     system = json.loads((ROOT / "distil" / PROBLEM / "job_description.json").read_text())[
         "task_description"]
@@ -206,7 +206,7 @@ HEADER = ("| Detector | Entry precision | Entry recall | Entry F1 | Event recall
 
 
 def table(predictions: Path) -> None:
-    rows = validation_entries(pd.read_parquet(DATA_DIR / "activities.parquet"))
+    rows = validation_entries(pd.read_parquet(ACTIVITIES_FILE))
     frame = scored_frame(rows, predictions, load_terms())
     gold, reports = list(frame["gold"]), list(frame["doc"])
     model = [(t, alert_scores(gold, list(frame["p_problem"] >= t), reports)) for t in THRESHOLDS]
@@ -233,7 +233,7 @@ def detector_scores(name: str, gold: Sequence[bool], flagged: Sequence[bool],
 
 
 def score_held_out(predictions: Path, out: Path) -> None:
-    entries = pd.read_parquet(DATA_DIR / "activities.parquet")
+    entries = pd.read_parquet(ACTIVITIES_FILE)
     rows = held_out_entries(entries)
     frame = scored_frame(rows, predictions, load_terms())
     threshold = load_threshold()

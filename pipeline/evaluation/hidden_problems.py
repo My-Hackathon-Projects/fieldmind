@@ -16,14 +16,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from pipeline.config import ROOT
+from pipeline.config import ACTIVITIES_FILE, HIDDEN_PROBLEMS_FILE
 from pipeline.evaluation.problem_alerts import held_out_entries, scored_frame
 from server.safety import load_terms, load_threshold, matched_terms
 
 SEED = 20261129
 SAMPLE_SIZE = 50
 VERDICTS = ("real problem", "not a problem", "unclear")
-RESULT_FILE = ROOT / "results" / "hidden-problems.json"
 
 
 def flagged_ok(frame: pd.DataFrame, threshold: float) -> list[int]:
@@ -44,7 +43,8 @@ def summary(verdicts: dict[str, Any], expected: list[int]) -> dict[str, Any]:
     entries = verdicts["entries"]
     positions = sorted(e["position"] for e in entries)
     if positions != expected:
-        raise ValueError(f"{RESULT_FILE.name} does not hold the seeded sample: {positions[:5]}...")
+        raise ValueError(f"{HIDDEN_PROBLEMS_FILE.name} does not hold the seeded sample: "
+                         f"{positions[:5]}...")
     unknown = [e["position"] for e in entries if e["verdict"] not in VERDICTS]
     if unknown:
         raise ValueError(f"entries {unknown} have a verdict outside {VERDICTS}")
@@ -60,7 +60,7 @@ def main() -> None:
     parser.add_argument("--probabilities", type=Path, required=True)
     args = parser.parse_args()
     terms = load_terms()
-    test = held_out_entries(pd.read_parquet(ROOT / "data" / "activities.parquet"))
+    test = held_out_entries(pd.read_parquet(ACTIVITIES_FILE))
     frame = scored_frame(test, args.probabilities, terms)
     population = flagged_ok(frame, load_threshold())
     rows = frame.set_index("position").to_dict("index")

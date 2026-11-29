@@ -12,9 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from pipeline.config import ROOT
+from pipeline.config import METRICS_FILE, ROOT
 
-RESULT = ROOT / "results" / "metrics.json"
 FIGURE = ROOT / "docs" / "figures" / "contestants.png"
 METRICS = {"activity": ("macro_f1", "Activity macro-F1 (16 labels)"),
            "problem": ("f1", "Problem F1 (problem class)")}
@@ -80,7 +79,7 @@ def draw(result: dict[str, Any], out: Path) -> None:
 
 
 def main() -> None:
-    result_path = Path(sys.argv[1]) if len(sys.argv) > 1 else RESULT
+    result_path = Path(sys.argv[1]) if len(sys.argv) > 1 else METRICS_FILE
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else FIGURE
     draw(json.loads(result_path.read_text()), out)
     print(f"wrote {out}")

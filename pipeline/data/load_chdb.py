@@ -8,11 +8,11 @@ from pathlib import Path
 
 from chdb.session import Session
 
+from pipeline.config import ACTIVITIES_NAME
 from pipeline.data.labels import PROBLEM, SUCCESS
 from server.settings import settings
 from server.store import DATABASE, ID_SEPARATOR, SCHEMA, TABLE, query_rows
 
-ACTIVITIES_FILE = "activities.parquet"
 DROP_DATABASE = f"DROP DATABASE IF EXISTS {DATABASE}"
 CREATE_DATABASE = f"CREATE DATABASE {DATABASE}"
 # _row_number is the row's position in the parquet file, which lists each report in time order.
@@ -51,7 +51,7 @@ def load(parquet: Path, chdb_path: Path) -> dict[str, int]:
 
 
 def main() -> None:
-    counts = load(settings.data_dir / ACTIVITIES_FILE, settings.chdb_path)
+    counts = load(settings.data_dir / ACTIVITIES_NAME, settings.chdb_path)
     for split, rows in counts.items():
         print(f"{split}: {rows} rows")
     print(f"loaded {sum(counts.values())} rows into {TABLE} at {settings.chdb_path}")
