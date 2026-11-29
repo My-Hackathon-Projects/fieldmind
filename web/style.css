@@ -104,7 +104,7 @@ h2 {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
   margin-bottom: var(--gap);
 }
@@ -347,4 +347,21 @@ th {
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.hidden-day h3 {
+  margin: var(--gap) 0 0;
+  font-size: 1rem;
+}
+
+summary {
+  padding: 12px 0;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#hidden-more {
+  width: 100%;
+  margin-top: var(--gap);
 }

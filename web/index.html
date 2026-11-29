@@ -37,6 +37,8 @@
             aria-controls="panel-ask" tabindex="-1">Ask</button>
     <button id="tab-dashboard" type="button" role="tab" aria-selected="false"
             aria-controls="panel-dashboard" tabindex="-1">Dashboard</button>
+    <button id="tab-hidden" type="button" role="tab" aria-selected="false"
+            aria-controls="panel-hidden" tabindex="-1">Hidden problems</button>
   </nav>
 
   <main>
@@ -115,6 +117,30 @@
           <tbody id="dash-body"></tbody>
         </table>
       </div>
+    </section>
+
+    <section id="panel-hidden" class="panel" role="tabpanel" aria-labelledby="tab-hidden" hidden>
+      <p id="hidden-away" class="notice" hidden>Hidden problems need the laptop.</p>
+      <h2>Logged as OK by the crew. FieldMind flags it.</h2>
+      <p id="hidden-measured" class="hint">
+        Measured on the test wells: of 50 sampled entries the crew logged as OK and FieldMind
+        flagged, 28 described real trouble, 18 did not and 4 were unclear. A model reading the
+        text judged them, not a drilling engineer.
+      </p>
+      <label for="hidden-wellbore">Wellbore</label>
+      <select id="hidden-wellbore">
+        <option value="">Any wellbore</option>
+      </select>
+      <label for="hidden-reason">Flagged by</label>
+      <select id="hidden-reason">
+        <option value="">Any reason</option>
+        <option value="model">The model only</option>
+        <option value="term">A safety term only</option>
+        <option value="both">The model and a safety term</option>
+      </select>
+      <p id="hidden-message" class="message" aria-live="polite"></p>
+      <ul id="hidden-groups" class="entries"></ul>
+      <button id="hidden-more" type="button" hidden>Show more</button>
     </section>
   </main>
 </body>

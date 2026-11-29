@@ -12,6 +12,7 @@ const SHELL = [
   "/js/ask.js",
   "/js/dashboard.js",
   "/js/dictation.js",
+  "/js/hidden.js",
   "/js/log.js",
   "/js/main.js",
   "/js/ondevice.js",

@@ -1,6 +1,7 @@
 import { pairWith, takeTokenFromUrl } from "./api.js";
 import { initAsk } from "./ask.js";
 import { loadDashboard } from "./dashboard.js";
+import { initHidden, loadHidden } from "./hidden.js";
 import { initLog } from "./log.js";
 import { startStatusLine } from "./status.js";
 import { initTabs } from "./tabs.js";
@@ -9,9 +10,11 @@ takeTokenFromUrl();
 startStatusLine();
 initTabs(document.querySelector('[role="tablist"]'), (panelId) => {
   if (panelId === "panel-dashboard") loadDashboard();
+  if (panelId === "panel-hidden") loadHidden();
 });
 initLog();
 initAsk();
+initHidden();
 // Wired last and optional, so a stale page without the form still starts everything above.
 document.getElementById("pair-form")?.addEventListener("submit", (event) => {
   event.preventDefault();
