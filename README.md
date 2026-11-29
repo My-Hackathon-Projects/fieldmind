@@ -2,212 +2,224 @@
 
 **Drilling know-how that works without the cloud.**
 
-Every rig writes a daily drilling report, hour by hour, in free text, by the crew. Those reports hold
-a company's hardest-won safety knowledge (every stuck pipe, every lost circulation, every kick, and
-what fixed it). But they are hard to search, and the data is too confidential to send to a cloud AI.
-
-FieldMind runs small models trained with [distil labs](https://www.distillabs.ai) on a laptop and a
-phone with no internet. A crew member speaks or types a log entry and sees what kind of operation it
-is and whether something went wrong. An engineer asks "when did we lose circulation before, and what
-fixed it?" and hears a short answer that cites the exact past reports.
-
-## How it works
-
-```mermaid
-flowchart LR
-    P["Phone (PWA)<br/>airplane mode + Wi-Fi"] -- "HTTPS, local network only" --> API
-    subgraph L["Laptop, no internet"]
-        API["FastAPI"] --> STT["faster-whisper<br/>speech to text"]
-        API --> C["2 distil-trained classifiers<br/>activity + problem (+ safety terms)"]
-        API --> G["Qwen3-4B-Instruct<br/>cited answers"]
-        API --> TTS["Gradium Phonon<br/>text to speech"]
-        API <--> DB[("ClickHouse chDB<br/>reports + labels")]
-    end
-```
-
-- **Trained on the crews' own labels.** distil labs fine-tunes Qwen3-0.6B students on 19,490 real
-  report entries, each read with the two entries before it (the activity model also gets 500
-  teacher-written rows). We convert them to GGUF and serve them with llama.cpp.
-- **Small and fast.** Each classifier has 0.6 billion parameters and is 610 MiB at Q8_0. On the
-  laptop it labels an entry in 24 ms (problem) and 39 ms (activity), median, one request at a time.
-  With "On this phone" switched on, the problem check runs inside the phone app itself (llama.cpp
-  compiled to WebAssembly), so it keeps working when the laptop is out of reach.
-- **A problem alert that does not depend on how crews log.** The alert fires when the problem
-  model's probability is at least 0.25, or when the entry names a safety term such as a kick, stuck
-  pipe, losses or overpull. The badge shows which reason fired.
-- **Answers only from the reports.** Retrieval picks matching past entries, and the answer model
-  must cite them or say the reports do not cover the question.
+Every rig writes a daily drilling report, hour by hour, in free text. Those reports hold a
+company's hardest-won safety knowledge (every stuck pipe, lost circulation and kick, and what fixed
+it), but they are hard to search and too confidential to send to a cloud AI. FieldMind is for the
+crews and drilling engineers on the rig: a crew member speaks or types a log entry on a phone and
+sees what kind of operation it is and whether something went wrong; an engineer asks "when did we
+lose circulation before, and what fixed it?" and hears a short answer that cites the past reports.
+Two small classifiers trained with [distil labs](https://www.distillabs.ai) run on a laptop and on
+the phone itself, with no internet.
 
 ## Results
 
-All scores are against the crews' own labels, on whole wells no model saw in training (F-11 with
-its sidetracks, and F-10). Brackets are 95% bootstrap intervals. Every number is re-checked in
-[docs/verification.md](docs/verification.md).
+Training lifts the same Qwen3-0.6B from 0.325 to **0.655 activity accuracy** (+0.330, 95%
+interval +0.265 to +0.390, exact McNemar p = 8.1e-22) and from -0.028 to **0.351 problem MCC**
+(Matthews correlation coefficient: 0 for any constant or random guess, 1 for perfect). All scores
+are on the same 400 entries from whole wells no model saw in training (F-10, and F-11 with its
+sidetracks), against the crews' own labels, with 95% bootstrap intervals in brackets.
 
-1. **Training doubles activity accuracy.** The base Qwen3-0.6B scores 0.32 on the laptop. After
-   training it scores **0.655** (macro-F1 0.627) on the same 400 entries.
-2. **The 0.6B student beats every large model on activity.** 0.655 [0.608, 0.700] against 0.520
-   [0.470, 0.573] for GPT-6.1 Terra, the best large model: +13.5 points [+8.3, +18.8], exact
-   McNemar p = 1.1e-6. It also beats its teacher GLM-5.3 (0.505), a model more than a thousand times
-   larger.
-3. **The problem alert catches 7 in 10 crew-flagged incidents.** On all 3,038 test-well entries (131
-   crew problem events over 244 report-days), the shipped detector catches **93 events (71%
-   [63%, 79%])**, 78 of them on their first entry. It raises **0.49 false-alarm events per
-   report-day** [0.39, 0.59], about one every two days. That is a trade: the model alone catches 83
-   events (63%) at 0.19 false alarms per report-day. The alert buys 10 more events with more false
-   alarms. Many of the extra alerts describe real overpull, pack-offs or losses that the crews
-   logged as ok.
-4. **Per entry, problem F1 ties the large models.** Crews flag a whole stretch of time, not one
-   sentence, so no method does well per entry (table below).
-5. **Ask.** On 25 questions about past events, 17 answers are correct, 5 partly correct and 3
-   wrong, with 67% of cited sources relevant. All 5 questions the reports cannot answer are
-   declined.
-
-Same 400 sampled test entries for every row:
-
-| Method | Activity accuracy / macro-F1 | Problem F1 (precision) |
+| | Activity accuracy (16 labels) | Problem MCC |
 | --- | --- | --- |
-| Keyword rules | n/a | 0.29 (0.29) |
-| TF-IDF + logistic regression | 0.56 / 0.53 | 0.40 (0.53) |
-| GLM-5.3 (the distil teacher), zero-shot, mean of 2 runs | 0.505 / 0.43 | 0.39 (0.31) |
-| GPT-6.1 Terra, zero-shot | 0.52 / 0.50 | 0.41 (0.33) |
-| Kimi K3.1 Pro, zero-shot | 0.495 / 0.45 | 0.45 (0.37) |
-| **FieldMind, Qwen3-0.6B on the laptop** | **0.655 / 0.627** | model alone 0.39 (0.59); shipped detector 0.37 (0.43) |
-| Same student before training (platform-reported) | 0.31 / n/a | n/a (accuracy 0.24 only) |
+| **Lift over the base model** | **+0.330 [+0.265, +0.390]** | **+0.379 [+0.188, +0.569]** |
+| Base Qwen3-0.6B, before training | 0.325 [0.280, 0.375] | -0.028 [-0.144, 0.072] |
+| Teacher GLM-5.3, zero-shot (mean of 2 runs) | 0.505 [0.455, 0.555] | 0.271 (runs 0.290 and 0.252) |
+| Best frontier model, GPT-6.1 Terra, zero-shot | 0.520 [0.470, 0.573] | 0.293 [0.184, 0.405] |
+| **FieldMind, Qwen3-0.6B on the laptop** | **0.655 [0.608, 0.700]** | **0.351 [0.186, 0.488]** |
 
-- The large models ran zero-shot with the same prompt; GLM-5.3 and Kimi at low reasoning effort,
-  GPT-6.1 Terra at its default. Any answer that is not a label counts as wrong.
-- The before-training row has no stored predictions. Our local re-check of the base Qwen3-0.6B
-  gives activity accuracy 0.32 and problem accuracy 0.165: it calls almost every entry a problem.
-- The laptop Q8_0 files agree with distil's own predictions on 90.0% (activity) and 98.75%
-  (problem) of rows. distil samples its answers (temperature 0.7, top_p 0.8); the laptop takes the
-  most likely label. distil scores the activity model 0.64 / 0.66; the difference is not
-  significant.
+- The 0.6B student beats every large model on activity: +0.135 [+0.083, +0.188] over GPT-6.1
+  Terra (exact McNemar p = 1.1e-6), and 15 points over its teacher.
+- On problems per entry it ties the best large model (Kimi K3.1 Pro, MCC 0.350) with higher
+  precision.
+- **Problem events.** Crews flag a whole stretch of time, so the alert is scored per event too. On
+  all 3,038 test-well entries (131 crew problem events over 244 report-days), the shipped detector
+  (model probability at least 0.25, or a safety term such as a kick, stuck pipe or overpull)
+  catches **93 of 131 events** (71% [63%, 79%]) at **0.488 false-alarm events per report-day**
+  [0.389, 0.586], about one every two days. On the 400 scored entries it has F1 0.364 and
+  precision 0.419 (after the safety-term change of 29 November 2026).
+- The laptop files agree with distil labs' own predictions on 90.0% (activity) and 98.75%
+  (problem) of the 400 entries. On the laptop each classifier labels an entry in a median 43 ms
+  (activity) and 29 ms (problem).
 
-Method, data mix and the problem detector: [docs/evaluation.md](docs/evaluation.md). Every training
-step: [docs/training-log.md](docs/training-log.md). Demo script: [docs/demo.md](docs/demo.md).
+Every number comes from `make evaluate`, which recomputes it from the raw predictions and writes
+[results/metrics.json](results/metrics.json). Chart:
+[docs/figures/contestants.png](docs/figures/contestants.png).
+
+## Documentation
+
+- [docs/model.md](docs/model.md): data, split, teacher rounds, every training iteration, synthetic
+  data, evaluation, the problem detector, quantisation, leakage checks and costs.
+- [docs/requirements.md](docs/requirements.md): every track and hackathon requirement with its
+  evidence and status, written by `make check-requirements`.
+- [docs/architecture.md](docs/architecture.md): components, request flows, data store and build
+  pipeline.
+- [docs/security.md](docs/security.md): threat model, each control with the test that proves it,
+  the Aikido result and residual risks.
+- [docs/demo.md](docs/demo.md): the 2-minute demo runbook.
+- [docs/changes-required.md](docs/changes-required.md): changes that need a retrain or a decision.
 
 ## What runs offline
 
-| Component | Where it runs | Network at run time |
+| Component | Where | Network at run time |
 | --- | --- | --- |
-| Activity classifier (distil-trained Qwen3-0.6B) | Laptop, llama-server on 127.0.0.1 | None |
-| Problem classifier and safety terms | Laptop; also in the phone browser (wllama) with "On this phone" | None |
-| Answer model (Qwen3-4B-Instruct-2507, Q4_K_M) | Laptop, llama-server on 127.0.0.1 | None |
+| Activity and problem classifiers (distil-trained Qwen3-0.6B, 8-bit Q8_0, 610 MiB each) | Laptop (llama-server on 127.0.0.1) and the phone (in the browser, with "On this phone") | None |
+| Problem alert (threshold and safety terms) | Laptop and phone, same rules | None |
+| Entries logged while the laptop is away | Phone, queued and sent when the laptop is back | Local Wi-Fi to the laptop, when it is reachable |
+| Answer model (Qwen3-4B-Instruct-2507, 4-bit Q4_K_M) | Laptop (llama-server on 127.0.0.1) | None |
 | Speech to text (faster-whisper small.en) | Laptop | None |
-| Text to speech (Gradium Phonon 31m-en) | Laptop | None (Gradium cloud voice only if `FM_VOICE_BACKEND=gradium` and a key are set) |
-| Report store and dashboard (ClickHouse chDB) | Laptop, in-process | None |
-| Phone app (PWA) | Phone, Safari or home-screen app | Local network to the laptop only |
-| distil labs training, Tavily glossary, Aikido scans | Build time | Build time only |
+| Text to speech (Gradium Phonon 31m-en) | Laptop | None (Gradium's cloud voice only with `FM_VOICE_BACKEND=gradium` and a key) |
+| Report store and dashboard (ClickHouse chDB) | Laptop, in the API process | None |
+| Phone app (progressive web app in Safari) | Phone | Local Wi-Fi to the laptop only |
+| distil labs training, Tavily glossary, Aikido scans, model downloads | Build time | Build time only |
 
-During a full run of the app, socket sampling saw no connection outside 127.0.0.1 and the Python
-audit hook saw no DNS lookup. The laptop's Wi-Fi stayed on during that check, so it shows that
-nothing was attempted.
+With the laptop out of reach, the phone still labels every entry with both classifiers and keeps
+it; Ask and voice wait for the laptop. `make e2e` runs every feature under macOS `sandbox-exec`
+with outbound network denied except loopback ([docs/requirements.md](docs/requirements.md),
+OFFLINE-1).
 
-**Tested on** an Apple M5 Pro laptop with 24 GB RAM (the whole stack peaks at about 6.5 GB) and an
-iPhone 17 in Safari, in airplane mode with Wi-Fi to the laptop. On the phone the problem check took
-489 ms after the model loaded in about 1 s; that was measured before the phone path changed to one
-request per label, and it has not been re-timed since.
+## Hardware
+
+Tested on an Apple M5 Pro laptop with 24 GB RAM and an iPhone 17 in Safari, in airplane mode with
+Wi-Fi to the laptop. The whole laptop stack peaked at about 6.5 GB of memory in the verification
+run of 28 November 2026.
 
 ## Run it yourself
 
-Requires macOS (tested) or Linux, Python 3.12 and [Homebrew](https://brew.sh). Only the downloads
-need internet; `make serve` runs offline.
+Needs macOS (tested) or Linux, Python 3.12 and [Homebrew](https://brew.sh). Only the downloads need
+internet; `make serve` runs offline.
 
-```bash
-python3.12 -m venv .venv
-make install install-build
-make lint typecheck test
-make raw-data data baselines db
+1. Clone, make the virtual environment, install, and run the checks:
 
-brew install llama.cpp mkcert
+   ```bash
+   git clone https://github.com/My-Hackathon-Projects/fieldmind.git && cd fieldmind
+   python3.12 -m venv .venv
+   make install install-build
+   make lint typecheck test
+   ```
 
-# Answer model, 2.50 GB
-.venv/bin/hf download unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/
+2. Download and prepare the data, the baselines and the report store:
 
-# Speech models, into the project cache that make serve reads
-export HF_HOME=$PWD/.cache/huggingface
-.venv/bin/hf download Systran/faster-whisper-small.en
-.venv/bin/hf download gradium/phonon-31m-en --revision 92741c5b07d085ff840e26fea8ce43110b87852f
-.venv/bin/hf download gradium/phonon-voices --local-dir models/hf/phonon-voices
+   ```bash
+   make raw-data data baselines db
+   ```
 
-# HTTPS certificate for the laptop's address on the router (the phone needs HTTPS for the mic)
-mkcert -install
-mkdir -p certs
-mkcert -cert-file certs/cert.pem -key-file certs/key.pem <laptop IP> localhost 127.0.0.1
-```
+3. Install llama.cpp and mkcert, and download the answer and speech models:
 
-On the iPhone, install `rootCA.pem` from the folder `mkcert -CAROOT` prints (never
-`rootCA-key.pem`): AirDrop it, install the profile, then turn on full trust in Settings, General,
-About, Certificate Trust Settings.
+   ```bash
+   brew install llama.cpp mkcert
 
-**The trained classifiers are not public.** The two GGUF files are built from models in the team's
-distil labs account. With access to that account (the distil CLI installed and logged in, plus the
-llama.cpp convert script in `tools/llama.cpp-src` and its Python environment in
-`tools/.venv-convert`):
+   # Answer model, 2.50 GB
+   .venv/bin/hf download unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/
 
-```bash
-make gguf TASK=activity SLM=0fa3da26-cde7-4a80-8df4-ba90bb5d6b80
-make gguf TASK=problem SLM=2142df14-dfe8-44c9-baca-3550ce79518b
-```
+   # Speech models, into the project cache that make serve reads
+   export HF_HOME=$PWD/.cache/huggingface
+   .venv/bin/hf download Systran/faster-whisper-small.en
+   .venv/bin/hf download gradium/phonon-31m-en --revision 92741c5b07d085ff840e26fea8ce43110b87852f
+   .venv/bin/hf download gradium/phonon-voices --local-dir models/hf/phonon-voices
+   ```
 
-Without them, `make serve` stops and names each missing file.
+4. Build the trained classifiers. They are not public: the two GGUF files (llama.cpp's model
+   format) are built from models in the team's distil labs account, with the distil CLI installed and logged in, the llama.cpp
+   convert script in `tools/llama.cpp-src` and its Python environment in `tools/.venv-convert`.
+   Without them, `make serve` stops and names each missing file.
 
-Then put a fixed pairing token and the laptop's router address in `.env`, so a restart does not
-unpair the phone and the server listens on that address. Without `FM_HOST_IP` (or
-`make serve HOST=<address>`) it listens on 127.0.0.1 only and no phone can reach it. Make the
-token with
-`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
+   ```bash
+   make gguf TASK=activity SLM=0fa3da26-cde7-4a80-8df4-ba90bb5d6b80
+   make gguf TASK=problem SLM=2142df14-dfe8-44c9-baca-3550ce79518b
+   ```
 
-```bash
-FM_TOKEN=<the token you made>
-FM_HOST_IP=<laptop IP, the same one as in the certificate>
-```
+5. Make an HTTPS certificate for the laptop's address on the router (the phone needs HTTPS for the
+   microphone):
 
-```bash
-make serve
-```
+   ```bash
+   mkcert -install
+   mkdir -p certs
+   mkcert -cert-file certs/cert.pem -key-file certs/key.pem <laptop IP> localhost 127.0.0.1
+   ```
 
-`make serve` starts the three model servers, waits until they are ready and serves the app over
-HTTPS. In a terminal it prints a pairing address and a QR code (never to a log file): scan it
-with the phone on the same network.
-Ctrl+C stops everything.
+   On the iPhone, install `rootCA.pem` from the folder `mkcert -CAROOT` prints (never
+   `rootCA-key.pem`): AirDrop it, install the profile, then turn on full trust in Settings,
+   General, About, Certificate Trust Settings.
 
-## Data
+6. Put a fixed pairing token of at least 32 characters and the laptop's router address in `.env`,
+   so a restart does not unpair the phone and the server listens on that address. Without
+   `FM_HOST_IP` (or `make serve HOST=<address>`) it listens on 127.0.0.1 only and no phone can
+   reach it. Make the token with
+   `python3 -c "import secrets; print(secrets.token_urlsafe(32))"`.
 
-The 1,759 Volve daily reports hold 23,447 activity entries, each with an activity code and a problem
-flag written by the crew. After dropping 8 near-empty entries and 911 repeated comments, 22,528
-remain: 19,490 for training and 3,038 for testing (12% are problems). The test set is whole wells
-the models never see (F-11 with its sidetracks, and F-10). Sidetracks stay with their parent well.
-Training entries that exactly repeat a test comment are removed; about 1% of test entries still have
-a near-identical generic line (such as "Performed choke drill.") in a training well.
+   ```bash
+   FM_TOKEN=<the token you made>
+   FM_HOST_IP=<laptop IP, the same one as in the certificate>
+   ```
 
-## Known limits
+7. Start everything:
 
-- The alert raises about one false alarm every two report-days against the crews' labels.
-- Ask answers are not always complete: 5 of 25 were partly correct and 3 wrong, and the answer
-  model can overstate how a problem was fixed.
-- Text to speech still runs wellbore names together ("NO 15/9-19 B").
-- An instruction written into an entry can flip a label (2 of 10 tries); labels always stay in the
-  label set.
+   ```bash
+   make serve
+   ```
 
-## Repository layout
+   It starts the three model servers, waits until they are ready and serves the app over HTTPS.
+   Ctrl+C stops everything.
 
-```text
-pipeline/   data preparation, baselines, distil export, GGUF build, evaluation
-distil/     distil labs job descriptions and configs
-server/     FastAPI app, safety terms and glossary
-web/        phone app (static files)
-tests/      test suite
-docs/       idea, architecture, training log, evaluation, demo
-```
+8. Pair the phone: `make serve` prints a pairing address and a QR code in the terminal (never to a
+   log file). Scan it with the phone on the same network. To use the phone without the laptop,
+   switch on **On this phone** on the Log tab once while the laptop is reachable.
 
-## Licences
+9. Verify:
 
-The code is [MIT licensed](LICENSE). Volve data © Equinor and the Volve licence partners, under the
-Equinor Open Data Licence. The data is not included in this repository; scripts download it from
-[bengsoon/volve_daily_drilling_report](https://huggingface.co/datasets/bengsoon/volve_daily_drilling_report).
-Every model and its licence is listed in [NOTICE](NOTICE).
+   ```bash
+   make evaluate            # recompute every reported number into results/metrics.json
+   make check-requirements  # PASS, FAIL or MANUAL per requirement, writes docs/requirements.md
+   make e2e                 # every feature with outbound network denied (macOS, models needed)
+   make lint-web            # ESLint over the phone app (needs Node: brew install node)
+   ```
+
+   `make evaluate` reads the distil labs predictions and laptop runs in the git-ignored
+   `distil/runs` and `logs/` folders, and names any file that is missing.
+
+## Partner technologies
+
+| Partner | What it does in FieldMind | Files | When |
+| --- | --- | --- | --- |
+| distil labs | Trains both classifiers: teacher GLM-5.3, synthetic data, LoRA (low-rank adaptation) fine-tuning of Qwen3-0.6B | `distil/activity/`, `distil/problem/`, `pipeline/data/distil_export.py`, `pipeline/inference/merge_lora.py`, `distil/provenance.json` | Build time; the trained models run offline at run time |
+| Gradium | Phonon 31m-en reads answers aloud on the laptop; optional cloud voice | `server/voice/local.py`, `server/voice/gradium.py` | Run time |
+| ClickHouse chDB | In-process store of every report and field entry, and the dashboard | `server/store.py`, `pipeline/data/load_chdb.py` | Run time (loaded by `make db`) |
+| Aikido | Scans the code, secrets and dependencies and runs a penetration test from its dashboard | [docs/security.md](docs/security.md), `make scan` | Build time |
+| Tavily | Searches public definitions for the drilling glossary | `pipeline/data/glossary.py`, `server/glossary.json` | Build time |
+
+## Tools and libraries
+
+| Name | Used for | When |
+| --- | --- | --- |
+| FastAPI, uvicorn | HTTPS API and its server | Run time |
+| python-multipart | Reading the recording upload | Run time |
+| httpx | Calls to the local model servers and the optional Gradium API | Run time |
+| chdb | ClickHouse chDB report store | Run time |
+| pandas, pyarrow | Reading the Parquet reports and preparing data | Build and run time |
+| scikit-learn | TF-IDF (word-weight features) retrieval and the TF-IDF baseline | Build and run time |
+| faster-whisper | Speech to text | Run time |
+| ptts | Gradium Phonon text to speech | Run time |
+| python-dotenv | Reading `.env` | Run time |
+| qrcode | The pairing QR code | Run time |
+| huggingface_hub (Hugging Face Hub and its `hf` CLI) | Downloading the dataset and models | Build time |
+| torch, transformers, peft, Hugging Face `accelerate` | Merging the LoRA adapter into Qwen3-0.6B | Build time |
+| Hugging Face `datasets` | Installed with the build tools; no FieldMind module imports it | Build time |
+| tavily-python | Tavily search for the glossary | Build time |
+| llama.cpp | `llama-server` on the laptop, `convert_hf_to_gguf.py` and `llama-quantize` for the GGUF files, and wllama (llama.cpp in WebAssembly) on the phone | Build and run time |
+| distil CLI | Training and downloading the models (`distil slm download`) | Build time |
+| mkcert | The local HTTPS certificate | Setup |
+| Homebrew | Installing llama.cpp, mkcert and Node | Setup |
+| Node and ESLint | `make lint-web` over the phone app | Development |
+| ruff, mypy, pytest, pip-tools, pip-audit, bandit, gitleaks | Lint, type checks, tests, locked installs, dependency and secret scans | Development and CI |
+
+## Licence and data
+
+The code is [MIT licensed](LICENSE). Volve data (c) Equinor and the Volve licence partners, under
+the Equinor Open Data Licence; the Hugging Face dataset card
+([bengsoon/volve_daily_drilling_report](https://huggingface.co/datasets/bengsoon/volve_daily_drilling_report))
+lists CC BY 4.0, and the data may not be sold. The dataset is not committed to this repository; the
+documentation quotes a few short entries as examples, under the same attribution. Every model and
+its licence is listed in [NOTICE](NOTICE).
 
 ## Authors
 
