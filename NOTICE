@@ -11,7 +11,8 @@ Volve daily drilling reports
   data release (https://www.equinor.com/en/energy/volve-data-sharing).
   Volve data (c) Equinor and the Volve licence partners, licensed under the Equinor Open Data Licence.
   The Hugging Face dataset card (bengsoon/volve_daily_drilling_report) lists CC BY 4.0.
-  The data may not be sold. It is never committed to this repository.
+  The data may not be sold. The dataset is not committed to this repository; the documentation
+  quotes a few short entries as examples, under this same attribution.
 
 MODELS
 
