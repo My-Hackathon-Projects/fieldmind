@@ -4,6 +4,8 @@ PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 PYTEST_ARGS ?=
 CI_MARKERS = not models and not e2e
 EVAL_ARGS ?=
+# A free port of your own for the problem model server that make flags starts.
+FLAGS_PORT ?= 8090
 DATASET = bengsoon/volve_daily_drilling_report
 DATASET_REVISION = f0cbe11bfebb23f007b57a52cb903d9075db777c
 DISTIL ?= $(if $(wildcard tools/bin/distil),tools/bin/distil,distil)
@@ -18,7 +20,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e
+.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -40,6 +42,9 @@ data:
 
 db:
 	$(PY) -m pipeline.data.load_chdb
+
+flags:
+	$(PY) -m pipeline.evaluation.flags --port $(FLAGS_PORT)
 
 baselines:
 	$(PY) -m pipeline.evaluation.baseline_report
