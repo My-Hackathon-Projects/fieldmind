@@ -93,7 +93,7 @@ export function sourceItem(source, prefix = SOURCE_PREFIX) {
   return item;
 }
 
-function render(result) {
+export function renderAnswer(result) {
   const numbers = new Set(result.sources.map((source) => source.n));
   byId("ask-answer").replaceChildren(
     ...citationParts(result.answer).map((part) => citationNode(part, numbers)));
@@ -200,7 +200,7 @@ export function initAsk() {
     showStatus(message, "Travis is searching past reports...");
     try {
       const result = await postJson("/api/ask", { question, wellbore: null });
-      render(result);
+      renderAnswer(result);
       dispatch({ type: "answered", result });
     } catch (err) {
       if (err.status === UNREACHABLE) showStatus(message, ASK_AWAY);
