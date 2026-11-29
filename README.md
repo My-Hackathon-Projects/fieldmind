@@ -27,6 +27,23 @@ sidetracks), against the crews' own labels, with 95% bootstrap intervals in brac
 | Best frontier model, GPT-6.1 Terra, zero-shot | 0.520 [0.470, 0.573] | 0.293 [0.184, 0.405] |
 | **FieldMind, Qwen3-0.6B on the laptop** | **0.655 [0.608, 0.700]** | **0.351 [0.186, 0.488]** |
 
+**These 400-row figures are optimistic.** distil labs scored every teacher prompt round, the
+500-row synthetic top-up and the student sizes on the same 400 test-well rows, and the team kept
+what scored best. On the other 2,638 test-well entries, which informed no choice, the lift still
+holds, and the student still beats TF-IDF (a word-weight classifier trained on the crews' labels)
+on activity and ties it on problem MCC:
+
+| 2,638 test-well entries that informed no choice | Activity accuracy | Problem MCC |
+| --- | --- | --- |
+| **Lift over the base model** | **+0.275 [+0.250, +0.300]**, McNemar p = 6e-96 | **+0.381 [+0.319, +0.450]** |
+| Base Qwen3-0.6B, before training | 0.331 [0.313, 0.349] | 0.014 [-0.024, 0.046] |
+| TF-IDF and logistic regression | 0.562 [0.543, 0.580] | 0.347 [0.293, 0.401] |
+| **FieldMind, Qwen3-0.6B on the laptop** | **0.605 [0.588, 0.623]** | **0.395 [0.339, 0.450]** |
+| FieldMind minus TF-IDF | +0.044 [+0.024, +0.064] | +0.048 [-0.016, +0.115] |
+
+The teacher and the frontier models were scored only on the 400 rows, so the comparison with them
+exists only there:
+
 - The 0.6B student beats every large model on activity: +0.135 [+0.083, +0.188] over GPT-6.1
   Terra (exact McNemar p = 1.1e-6), and 15 points over its teacher.
 - On problems per entry it ties the best large model (Kimi K3.1 Pro, MCC 0.350) with higher
