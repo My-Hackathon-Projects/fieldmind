@@ -6,7 +6,7 @@ import httpx
 import numpy as np
 import pytest
 
-from server.settings import load_settings
+from server.settings import TRAVIS_VOICE, load_settings
 from server.voice import select
 from server.voice.base import SAMPLE_RATE, Transcript, VoiceError, wav_bytes
 from server.voice.gradium import GradiumClient
@@ -37,8 +37,11 @@ class LocalVoice:
 
 def catalog(tmp_path: Path) -> Path:
     path = tmp_path / "voices.jsonl"
-    path.write_text(json.dumps({"name": "Everly", "voice_id": "voice-everly",
-                                "filename": "voices/voice-everly.safetensors"}) + "\n")
+    voices = [{"name": "Everly", "voice_id": "voice-everly",
+               "filename": "voices/voice-everly.safetensors"},
+              {"name": TRAVIS_VOICE, "voice_id": "voice-travis",
+               "filename": "voices/voice-travis.safetensors"}]
+    path.write_text("".join(json.dumps(voice) + "\n" for voice in voices))
     return path
 
 

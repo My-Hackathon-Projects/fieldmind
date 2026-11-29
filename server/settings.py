@@ -46,6 +46,8 @@ MIN_SECRET_CHARS = 32
 RANDOM_STRING_COMMAND = (
     f'python3 -c "import secrets; print(secrets.token_urlsafe({TOKEN_BYTES}))"')
 VOICE_BACKENDS = ("local", "gradium")
+# Travis, the Ask voice, is a man: a steady, low-set Phonon voice that carries through a phone.
+TRAVIS_VOICE = "Preston"
 KIBIBYTE = 1024
 MEBIBYTE = 1024 * KIBIBYTE
 
@@ -162,7 +164,7 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         logs_dir=ROOT / "logs",
         whisper_model=env.get("FM_WHISPER_MODEL", "small.en"),
         whisper_compute="int8",
-        voice=env.get("FM_VOICE", "Everly"),
+        voice=env.get("FM_VOICE", TRAVIS_VOICE),
         voice_backend=voice_backend,
         gradium_api_key=env.get("GRADIUM_API_KEY", ""),
         voice_cloud_timeout_s=_seconds(env, "FM_VOICE_CLOUD_TIMEOUT_S", 8.0),
