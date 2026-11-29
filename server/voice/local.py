@@ -126,8 +126,10 @@ class PhononTTS:
             except OSError as unusable:
                 raise VoiceError(f"Phonon could not load ({err}) and {self._command} cannot be "
                                  f"used: {unusable}") from unusable
+            # ptts is a native extension that documents no exception types, so any failure to
+            # load falls back to the command, with the traceback logged.
             log.warning("Phonon could not load in process, using %s: %s", command, err,
-                        extra={"command": command, "reason": str(err)})
+                        exc_info=True, extra={"command": command, "reason": str(err)})
             return lambda text: self._speak_with_command(command, text)
         # ptts does not document whether one model may synthesize on two threads at once.
         synth_lock = threading.Lock()
