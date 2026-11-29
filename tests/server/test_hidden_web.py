@@ -142,6 +142,25 @@ def test_flags_that_are_not_ready_show_the_laptops_message() -> None:
     assert shown == {"message": message, "days": 0, "more": False}
 
 
+@needs_node
+@pytest.mark.parametrize("stale", ["page", "error"])
+def test_a_page_asked_for_before_the_filters_changed_is_dropped(stale: str) -> None:
+    setup = """
+let release;
+const slow = new Promise((resolve, reject) => { release = inputs.stale === "page"
+  ? () => resolve({ ...inputs.page, ready: false, message: "old" })
+  : () => reject(Object.assign(new Error("old"), { status: 0 })); });
+const first = m.loadHidden({ fetchPage: () => slow });
+await m.loadHidden({ fetchPage: async () => inputs.page });
+release();
+await first;
+"""
+    shown = _hidden("""{ message: el("hidden-message").textContent,
+  days: el("hidden-groups").children.length, away: !el("hidden-away").hidden }""",
+                    {"page": PAGE, "stale": stale}, setup)
+    assert shown == {"message": "1 entry on 1 report day.", "days": 1, "away": False}
+
+
 class _Text(HTMLParser):
     def __init__(self, element_id: str) -> None:
         super().__init__()

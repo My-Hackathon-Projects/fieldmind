@@ -89,6 +89,15 @@ function summaryText(page) {
     counted(page.total_groups, "report day", "report days")}.`;
 }
 
+function showFailure(message, away, err) {
+  if (err.status === UNREACHABLE) {
+    away.hidden = false;
+    showStatus(message, "");
+  } else {
+    showError(message, new Error(`Could not load hidden problems: ${err.message}`));
+  }
+}
+
 export async function loadHidden({ more = false, fetchPage = getJson } = {}) {
   const message = byId("hidden-message");
   const list = byId("hidden-groups");
@@ -115,13 +124,7 @@ export async function loadHidden({ more = false, fetchPage = getJson } = {}) {
     moreButton.hidden = nextOffset === null;
     showStatus(message, summaryText(page));
   } catch (err) {
-    if (request !== latest) return;
-    if (err.status === UNREACHABLE) {
-      away.hidden = false;
-      showStatus(message, "");
-    } else {
-      showError(message, new Error(`Could not load hidden problems: ${err.message}`));
-    }
+    if (request === latest) showFailure(message, away, err);
   }
 }
 
