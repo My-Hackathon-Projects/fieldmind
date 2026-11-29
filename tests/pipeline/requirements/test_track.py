@@ -119,6 +119,10 @@ def test_comparison_lists_teacher_base_and_student(tmp_path: Path, metrics_file:
     result = track.compared_on_same_data(make_ctx(tmp_path, metrics=metrics_file))
 
     assert result.status is Status.PASS
+    assert result.how.startswith(
+        "base and student scored on the same 2,638 held-out test-well entries that informed no "
+        "choice (sha256 000000000000): activity accuracy base 0.330, student 0.610; problem MCC "
+        "base 0.010, student 0.400; ")
     assert ("activity accuracy on 400 rows (sha256 000000000000): teacher 0.500, base 0.300, "
             "student 0.600") in result.how
 
@@ -168,8 +172,36 @@ def test_lift_shows_the_gain_and_its_interval(tmp_path: Path, metrics_file: Path
     result = track.lift_reported(make_ctx(tmp_path, metrics=metrics_file))
 
     assert result.status is Status.PASS
-    assert "activity accuracy 0.300 to 0.600 (+0.300) [95% interval 0.250 to 0.350]" in result.how
+    assert result.how.startswith(
+        "lift over the base model on the 2,638 held-out test-well entries that informed no "
+        "choice: activity accuracy 0.330 to 0.610 (+0.280) [95% interval 0.250 to 0.300]; "
+        "problem MCC 0.010 to 0.400 (+0.390) [95% interval 0.320 to 0.450]; ")
+    assert ("on the 400 test-well rows the platform scored and the choices followed, so "
+            "optimistic: activity accuracy 0.300 to 0.600 (+0.300) [95% interval 0.250 to "
+            "0.350]") in result.how
     assert result.how.endswith("problem accuracy 0.200 to 0.800 (+0.600)")
+
+
+@pytest.mark.parametrize("check", [track.compared_on_same_data, track.lift_reported])
+def test_lift_needs_the_clean_holdout(tmp_path: Path, metrics_file: Path, make_ctx: MakeContext,
+                                      check: Callable[[Context], Result]) -> None:
+    data = json.loads(metrics_file.read_text())
+    data["clean_holdout"]["problem"]["methods"]["base"]["n"] = 2637
+    metrics_file.write_text(json.dumps(data))
+
+    result = check(make_ctx(tmp_path, metrics=metrics_file))
+
+    assert result.status is Status.FAIL
+    assert "clean_holdout.problem: base was scored on 2637 of 2638 rows" in result.how
+
+
+def test_lift_fails_when_the_student_is_not_better_on_the_clean_holdout(
+        tmp_path: Path, metrics_file: Path, make_ctx: MakeContext) -> None:
+    data = json.loads(metrics_file.read_text())
+    data["clean_holdout"]["activity"]["lift"]["student"] = 0.3
+    metrics_file.write_text(json.dumps(data))
+
+    assert track.lift_reported(make_ctx(tmp_path, metrics=metrics_file)).status is Status.FAIL
 
 
 def test_lift_fails_when_the_student_is_not_better(tmp_path: Path, metrics_file: Path,

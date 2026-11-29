@@ -41,7 +41,6 @@ SHORT_DIGEST = 12
 ITERATIONS_DOC = f"{DEMO}, Training iterations"
 LEDGER_COLUMNS = ("Hypothesis", "Change", "SLM")
 QUANT_FIELDS = ("f16", "q8_0")
-INTERVAL_ENDS = 2
 TEACHER_FIELDS = ("teacher_wrong_rows", "student_repeats_teacher", "student_matches_crew")
 
 
@@ -53,40 +52,72 @@ def _lifts(data: dict[str, Any]) -> dict[str, metrics.Lift]:
     return {task: metrics.lift(data, task) for task in TASKS}
 
 
+def _clean_lifts(data: dict[str, Any]) -> dict[str, metrics.CleanLift]:
+    return {task: metrics.clean_lift(data, task) for task in TASKS}
+
+
+def _clean_entries(data: dict[str, Any]) -> str:
+    return (f"{metrics.clean_rows(data).rows:,} held-out test-well entries that informed no "
+            "choice")
+
+
+def _scored_rows(data: dict[str, Any]) -> str:
+    """The rows the platform scored, which the choices followed; MetricsError when missing."""
+    counts = sorted({metrics.scored_rows(data, task).rows for task in TASKS})
+    return (f"{' and '.join(map(str, counts))} test-well rows the platform scored and the "
+            "choices followed, so optimistic")
+
+
+def _gain(base: float, student: float, ci: object) -> str:
+    interval = (f" [95% interval {ci[0]:.3f} to {ci[1]:.3f}]"
+                if isinstance(ci, list | tuple) and len(ci) == metrics.INTERVAL_ENDS else "")
+    return f"{base:.3f} to {student:.3f} ({student - base:+.3f}){interval}"
+
+
 def compared_on_same_data(ctx: Context) -> Result:
     try:
         data = metrics.load(ctx.metrics)
         lifts = _lifts(data)
+        clean = _clean_lifts(data)
+        clean_rows = metrics.clean_rows(data)
         rows = {task: metrics.scored_rows(data, task) for task in TASKS}
+        optimistic = _scored_rows(data)
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
+    headline = "; ".join(f"{task} {lift.metric_name} base {lift.base:.3f}, student "
+                         f"{lift.student:.3f}" for task, lift in clean.items())
     summary = "; ".join(
-        f"{task} {lift.metric} on {rows[task].rows} rows (sha256 "
+        f"{task} {lift.metric_name} on {rows[task].rows} rows (sha256 "
         f"{rows[task].sha256[:SHORT_DIGEST]}): teacher {lift.teacher:.3f}, base {lift.base:.3f}, "
         f"student {lift.student:.3f}" for task, lift in lifts.items())
-    return Result(Status.PASS, f"teacher, base and student scored on the same held-out "
-                               f"test-well rows: {summary}", (shown(ctx, ctx.metrics),
-                                                              "make evaluate"))
+    return Result(Status.PASS, f"base and student scored on the same {_clean_entries(data)} "
+                               f"(sha256 {clean_rows.sha256[:SHORT_DIGEST]}): {headline}; "
+                               f"teacher, base and student together on the {optimistic}: "
+                               f"{summary}", (shown(ctx, ctx.metrics), "make evaluate"))
 
 
 def lift_reported(ctx: Context) -> Result:
     try:
         data = metrics.load(ctx.metrics)
         lifts = _lifts(data)
+        clean = _clean_lifts(data)
+        optimistic = _scored_rows(data)
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
-    parts = []
-    for task, lift in lifts.items():
-        interval = data["lift"][task].get("ci")
-        ci = (f" [95% interval {interval[0]:.3f} to {interval[1]:.3f}]"
-              if isinstance(interval, list) and len(interval) == INTERVAL_ENDS else "")
-        parts.append(f"{task} {lift.metric} {lift.base:.3f} to {lift.student:.3f} "
-                     f"({lift.student - lift.base:+.3f}){ci}")
+    headline = "; ".join(f"{task} {lift.metric_name} {_gain(lift.base, lift.student, lift.ci)}"
+                         for task, lift in clean.items())
+    secondary = "; ".join(
+        f"{task} {lift.metric_name} "
+        f"{_gain(lift.base, lift.student, data['lift'][task].get('ci'))}"
+        for task, lift in lifts.items())
+    how = (f"lift over the base model on the {_clean_entries(data)}: {headline}; on the "
+           f"{optimistic}: {secondary}")
     evidence = (shown(ctx, ctx.metrics), str(README))
-    if any(lift.student <= lift.base for lift in lifts.values()):
-        return Result(Status.FAIL, "student does not beat the base model: " + "; ".join(parts),
-                      evidence)
-    return Result(Status.PASS, "lift over the base model: " + "; ".join(parts), evidence)
+    gains = [(lift.base, lift.student) for lift in lifts.values()]
+    gains += [(lift.base, lift.student) for lift in clean.values()]
+    if any(student <= base for base, student in gains):
+        return Result(Status.FAIL, "student does not beat the base model: " + how, evidence)
+    return Result(Status.PASS, how, evidence)
 
 
 def hardware_stated(ctx: Context) -> Result:

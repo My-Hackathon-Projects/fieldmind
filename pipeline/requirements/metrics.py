@@ -2,6 +2,8 @@
 
 Shape (optional keys may be missing):
   lift.<task>: metric, base, student, teacher, ci [lo, hi]
+  clean_holdout: rows, rows_sha256, <task>.methods.<laptop|base>.n,
+    <task>.lift: metric, base, student, ci [lo, hi]
   parity.<task>: share of rows where the laptop and the platform agree
   quantisation.<task>: f16, q8_0
   teacher_errors.<task>: teacher_wrong_rows, student_repeats_teacher, student_matches_crew
@@ -18,6 +20,11 @@ from pipeline.config import TASKS
 
 TaskNumbers = dict[str, dict[str, float]]
 CONTESTANTS = ("teacher", "base", "student")
+CLEAN_HOLDOUT = "clean_holdout"
+# The clean holdout names the student by where it ran: the shipped Q8_0 on the laptop.
+CLEAN_METHODS = ("laptop", "base")
+METRIC_NAMES = {"mcc": "MCC"}
+INTERVAL_ENDS = 2
 SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -39,6 +46,24 @@ class Lift:
     base: float
     student: float
     teacher: float
+
+    @property
+    def metric_name(self) -> str:
+        return METRIC_NAMES.get(self.metric, self.metric)
+
+
+@dataclass(frozen=True)
+class CleanLift:
+    """Base and student on the test-well entries that informed no choice."""
+
+    metric: str
+    base: float
+    student: float
+    ci: tuple[float, float]
+
+    @property
+    def metric_name(self) -> str:
+        return METRIC_NAMES.get(self.metric, self.metric)
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -116,3 +141,40 @@ def scored_rows(data: dict[str, Any], task: str) -> RowSet:
     if not isinstance(digest, str) or not SHA256_HEX.match(digest):
         raise MetricsError(f"{where}.rows_sha256 must be a sha256 hex digest, got {digest!r}")
     return RowSet(count, digest)
+
+
+def clean_rows(data: dict[str, Any]) -> RowSet:
+    holdout = data.get(CLEAN_HOLDOUT)
+    if not isinstance(holdout, dict):
+        raise MetricsError(f"metrics.json has no {CLEAN_HOLDOUT}")
+    count, digest = holdout.get("rows"), holdout.get("rows_sha256")
+    if isinstance(count, bool) or not isinstance(count, int) or count <= 0:
+        raise MetricsError(f"{CLEAN_HOLDOUT}.rows must be a positive whole number, got {count!r}")
+    if not isinstance(digest, str) or not SHA256_HEX.match(digest):
+        raise MetricsError(f"{CLEAN_HOLDOUT}.rows_sha256 must be a sha256 hex digest, "
+                           f"got {digest!r}")
+    return RowSet(count, digest)
+
+
+def clean_lift(data: dict[str, Any], task: str) -> CleanLift:
+    """clean_holdout.<task>.lift, refused unless base and student were scored on every row."""
+    rows = clean_rows(data).rows
+    where = f"{CLEAN_HOLDOUT}.{task}"
+    holdout = section(data, CLEAN_HOLDOUT, task)
+    methods = holdout.get("methods")
+    for method in CLEAN_METHODS:
+        scored = methods.get(method, {}).get("n") if isinstance(methods, dict) else None
+        if scored != rows:
+            raise MetricsError(f"{where}: {method} was scored on {scored} of {rows} rows")
+    values = holdout.get("lift")
+    if not isinstance(values, dict):
+        raise MetricsError(f"metrics.json has no {where}.lift")
+    interval = values.get("ci")
+    if not (isinstance(interval, list) and len(interval) == INTERVAL_ENDS
+            and all(isinstance(end, int | float) and not isinstance(end, bool)
+                    for end in interval)):
+        raise MetricsError(f"metrics.json has no interval {where}.lift.ci")
+    return CleanLift(metric=str(values.get("metric", "accuracy")),
+                     base=number(values, "base", f"{where}.lift"),
+                     student=number(values, "student", f"{where}.lift"),
+                     ci=(float(interval[0]), float(interval[1])))

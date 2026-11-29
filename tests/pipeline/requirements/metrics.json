@@ -6,6 +6,15 @@
     "problem": {"metric": "accuracy", "base": 0.2, "student": 0.8, "teacher": 0.7,
                 "rows": 400, "rows_sha256": "0000000000000000000000000000000000000000000000000000000000000001"}
   },
+  "clean_holdout": {
+    "rows": 2638,
+    "rows_sha256": "0000000000000000000000000000000000000000000000000000000000000002",
+    "activity": {"methods": {"laptop": {"n": 2638}, "base": {"n": 2638}},
+                 "lift": {"metric": "accuracy", "base": 0.33, "student": 0.61,
+                          "ci": [0.25, 0.3]}},
+    "problem": {"methods": {"laptop": {"n": 2638}, "base": {"n": 2638}},
+                "lift": {"metric": "mcc", "base": 0.01, "student": 0.4, "ci": [0.32, 0.45]}}
+  },
   "parity": {"activity": 0.9, "problem": 0.95},
   "quantisation": {
     "activity": {"f16": 0.61, "q8_0": 0.6},
