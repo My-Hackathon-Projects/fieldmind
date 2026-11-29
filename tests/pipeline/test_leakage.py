@@ -46,12 +46,16 @@ TEST_WELL_NAME = re.compile(r"F[-_ ]?1[01]\b")
 QUOTED = re.compile(r"'([^']+)'")
 
 # make data writes distil/<task>/train*.jsonl; the mixes and the distil labs downloads come only
-# from the team's distil labs account. With either present every upload check is strict.
-PRIVATE_UPLOAD_DIRS = (ROOT / "data" / "mixes", ROOT / "distil" / "runs")
+# from the team's distil labs account. With either present every upload check is strict. The run
+# ledgers in distil/runs are tracked, so the downloads are told apart by their own folders.
+PRIVATE_UPLOAD_DIRS = (ROOT / "data" / "mixes",
+                       *(ROOT / "distil" / "runs" / task / "synthetic-data-generation-train"
+                         for task in TASKS))
 needs_private_uploads = pytest.mark.skipif(
     not any(folder.is_dir() for folder in PRIVATE_UPLOAD_DIRS),
-    reason="needs the team's distil labs downloads (data/mixes and distil/runs), which a fresh "
-           "clone does not have; make data alone covers the other leakage checks")
+    reason="needs the team's distil labs downloads (data/mixes and the generations in "
+           "distil/runs), which a fresh clone does not have; make data alone covers the other "
+           "leakage checks")
 
 pytestmark = [pytest.mark.data,
               pytest.mark.skipif(not ACTIVITIES_FILE.exists(), reason="needs make data")]
