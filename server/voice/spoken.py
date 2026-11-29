@@ -6,6 +6,7 @@ glossary.
 """
 
 import re
+from collections.abc import Mapping
 from functools import cache
 
 from server.prompts import GLOSSARY_FILE, GlossaryTerm, read_glossary
@@ -109,7 +110,7 @@ def _said(name: str, glossary: tuple[GlossaryTerm, ...]) -> str:
 
 
 @cache
-def _shorthand() -> tuple[re.Pattern[str], dict[str, str]]:
+def _shorthand() -> tuple[re.Pattern[str], Mapping[str, str]]:
     glossary = read_glossary(GLOSSARY_FILE)
     words = {name.casefold(): _said(name, glossary) for name in SPOKEN_IN_FULL}
     words.update({name.casefold(): said for name, said in NOT_IN_GLOSSARY.items()})
