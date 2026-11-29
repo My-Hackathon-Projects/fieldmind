@@ -404,28 +404,30 @@ def test_answer_is_spoken_from_a_wav(laptop: Page, stack: Stack) -> None:
     expect(laptop.locator("#ask-message")).not_to_contain_text("failed")
 
 
+def spoken_by_laptop(response: Response) -> bool:
+    return response.url.endswith("/api/tts")
+
+
 def test_asking_travis_by_voice_shows_and_speaks_the_answer(
         laptop: Page, stack: Stack, speech: tuple[Path, float]) -> None:
     _, seconds = speech
-    spoken: list[Response] = []
-    laptop.on("response", lambda response: spoken.append(response)
-              if response.url.endswith("/api/tts") else None)
     open_paired(laptop, stack)
     tab(laptop, "Ask Travis").click()
     travis = laptop.locator("#ask-speak")
-    travis.click()
+    with laptop.expect_response(spoken_by_laptop, timeout=ANSWER_TIMEOUT_MS) as hello:
+        travis.click()
+    assert hello.value.status == httpx.codes.OK, "the hello was not said in the laptop voice"
     expect(travis).to_have_attribute("data-state", "listening", timeout=TRANSCRIBE_TIMEOUT_MS)
-    assert len(spoken) == 1, "the hello was not said in the laptop voice"
     laptop.wait_for_timeout((seconds + RECORDING_MARGIN_S) * MS_PER_S)
-    travis.click()
+    with laptop.expect_response(spoken_by_laptop, timeout=ANSWER_TIMEOUT_MS) as answer:
+        travis.click()
+    assert answer.value.status == httpx.codes.OK, "the answer was not spoken in the laptop voice"
     question = laptop.locator("#ask-question")
-    expect(question).to_contain_text("You asked", timeout=TRANSCRIBE_TIMEOUT_MS)
+    expect(question).to_contain_text("You asked")
     assert HEARD_WORD in question.inner_text().lower()
-    expect(laptop.locator("#ask-answer")).not_to_be_empty(timeout=ANSWER_TIMEOUT_MS)
+    expect(laptop.locator("#ask-answer")).not_to_be_empty()
     expect(laptop.locator("#ask-text")).to_have_value("")
     laptop.wait_for_function(AUDIO_PLAYABLE)
-    assert len(spoken) == 2, "the answer was not spoken in the laptop voice"
-    assert all(response.status == httpx.codes.OK for response in spoken)
 
 
 def test_spoken_entry_is_transcribed(laptop: Page, stack: Stack,
