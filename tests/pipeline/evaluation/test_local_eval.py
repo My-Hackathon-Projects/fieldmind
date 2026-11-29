@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from pipeline.data.distil_export import Row
+from pipeline.data.labels import PROBLEM_LABELS
 from pipeline.evaluation.local_eval import (
     Endpoint,
     Prediction,
@@ -11,6 +12,7 @@ from pipeline.evaluation.local_eval import (
     latency_ms,
     run,
     summary,
+    task_prompt,
 )
 
 PROMPT = TaskPrompt(system="sys", labels=("problem", "ok"))
@@ -50,3 +52,9 @@ def test_summary_scores_the_labels_and_their_agreement_with_the_platform() -> No
 def test_latency_is_the_median_and_the_nearest_rank_95th_percentile() -> None:
     result = latency_ms([float(ms) for ms in range(100, 0, -10)])
     assert result == {"median": 55.0, "p95": 90.0}
+
+
+def test_the_problem_prompt_is_the_trained_system_prompt_with_the_two_labels() -> None:
+    prompt = task_prompt("problem")
+    assert prompt.labels == PROBLEM_LABELS
+    assert prompt.system

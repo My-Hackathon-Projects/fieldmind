@@ -1,16 +1,29 @@
+import asyncio
+import json
+import math
 from dataclasses import replace
+from pathlib import Path
 
+import httpx
 import pandas as pd
 import pytest
 
+from pipeline.config import PrepareConfig
+from pipeline.evaluation.local_eval import Endpoint
 from pipeline.evaluation.problem_alerts import (
+    VALIDATION_SLOTS,
     alert_scores,
     choose_threshold,
     entry_intervals,
     event_intervals,
     events,
     ordered,
+    probabilities,
+    scored_400,
+    scored_frame,
+    validation_entries,
 )
+from server.safety import load_terms
 
 REPORTS = ["d1", "d1", "d1", "d1", "d2", "d2", "d3"]
 GOLD = [True, True, False, False, True, False, False]
@@ -70,3 +83,56 @@ def test_entries_are_put_in_report_and_time_order_keeping_their_position() -> No
                           "t_start": ["2001-01-01T01:00", "2001-01-01T02:00",
                                       "2001-01-01T01:00"]})
     assert list(ordered(frame)["position"]) == [2, 1, 0]
+
+
+def test_validation_entries_are_the_validation_slots_of_the_training_wells() -> None:
+    slot = VALIDATION_SLOTS[0]
+    entries = pd.DataFrame({"split": ["train", "train", "test", "train"],
+                            "wellbore": [slot, f"{slot} A", slot, "NO 15/9-F-1"]})
+    assert list(validation_entries(entries).index) == [0, 1]
+
+
+def test_the_scored_400_are_the_rows_the_distil_test_file_was_sampled_from() -> None:
+    config = PrepareConfig()
+    test = pd.DataFrame({"input": [f"entry {i}" for i in range(config.distil_test_rows * 2)]})
+    positions = scored_400(test)
+    expected = test.sample(config.distil_test_rows, random_state=config.seed)
+    assert positions == list(expected.index)
+
+
+def test_scored_frame_adds_probabilities_gold_and_safety_terms_in_report_order(
+        tmp_path: Path) -> None:
+    rows = pd.DataFrame({"doc": ["b", "a"], "t_start": ["2001-01-01T01:00", "2001-01-01T01:00"],
+                         "comment": ["Drilled ahead", "Stuck pipe, worked free"],
+                         "problem": ["ok", "problem"]})
+    predictions = tmp_path / "p.jsonl"
+    predictions.write_text("".join(json.dumps({"position": i, "p_problem": p, "label": label})
+                                   + "\n" for i, (p, label) in enumerate([(0.1, "ok"),
+                                                                          (0.8, "problem")])))
+    frame = scored_frame(rows, predictions, load_terms())
+    assert list(frame["position"]) == [1, 0]
+    assert list(frame["p_problem"]) == [0.8, 0.1]
+    assert list(frame["gold"]) == [True, False]
+    assert list(frame["safety"]) == [True, False]
+
+
+def test_a_predictions_file_of_another_length_is_refused(tmp_path: Path) -> None:
+    predictions = tmp_path / "p.jsonl"
+    predictions.write_text(json.dumps({"position": 0, "p_problem": 0.1, "label": "ok"}) + "\n")
+    with pytest.raises(ValueError, match="has 1 rows, expected 2"):
+        scored_frame(pd.DataFrame({"comment": ["a", "b"]}), predictions, load_terms())
+
+
+def test_probabilities_read_the_first_token_alternatives_of_every_entry() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        problem = 0.9 if b"stuck" in request.content else 0.2
+        top = [{"token": "problem", "logprob": math.log(problem)},
+               {"token": "ok", "logprob": math.log(1 - problem)}]
+        label = "problem" if problem > 0.5 else "ok"
+        return httpx.Response(200, json={"choices": [{
+            "message": {"content": label}, "logprobs": {"content": [{"top_logprobs": top}]}}]})
+
+    endpoint = Endpoint("http://test", "k", httpx.MockTransport(handler))
+    found = asyncio.run(probabilities(["stuck pipe", "RIH"], endpoint, "sys"))
+    assert [label for _, label in found] == ["problem", "ok"]
+    assert [p for p, _ in found] == pytest.approx([0.9, 0.2])
