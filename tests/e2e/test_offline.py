@@ -38,7 +38,7 @@ E2E_MARKER = "e2e"
 pytestmark = pytest.mark.e2e
 
 PROBE_OFFSET = 19
-DATA_FILES = ("labels.json",)
+DATA_FILES = ("labels.json", "activities.parquet", "flags.parquet")
 RESULT_ENV = "FM_E2E_RESULT"
 OUTSIDE_TCP = ("1.1.1.1:443", "140.82.112.3:443")
 OUTSIDE_UDP = "8.8.8.8:53"
@@ -180,6 +180,19 @@ class Features:
         return (f"recorded, then not recorded again on resend; activity "
                 f"{first['entry']['activity']}; {wellbore} entries {before} to {after}")
 
+    def incidents(self) -> str:
+        result = self.post("/api/incidents", {"text": ENTRY}).json()
+        assert result["incidents"], result
+        assert all(incident["happened"] for incident in result["incidents"]), result
+        return f"{len(result['incidents'])} past incidents, {result['summary']!r}"
+
+    def hidden(self) -> str:
+        result = self.get("/api/hidden")
+        assert result["ready"], result
+        assert result["groups"], result
+        return (f"{result['total_entries']} hidden problems on {result['total_groups']} report "
+                f"days in {len(result['wellbores'])} wellbores")
+
     def ask(self) -> str:
         result = self.post("/api/ask", {"question": QUESTION}).json()
         assert result["answer"], result
@@ -212,6 +225,8 @@ class Features:
         self.record("/api/classify", lambda: self.classify(None))
         self.record("/api/classify with wellbore", lambda: self.classify(wellbores[0]))
         self.record("/api/entries", lambda: self.field_entry(wellbores[0]))
+        self.record("/api/incidents", self.incidents)
+        self.record("/api/hidden", self.hidden)
         self.record("/api/ask", self.ask)
         self.record("/api/tts", self.tts)
         self.record("/api/stt", self.stt)

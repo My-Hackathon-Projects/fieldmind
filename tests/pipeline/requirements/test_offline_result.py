@@ -3,6 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from fastapi.routing import APIRoute, APIRouter
 
 from pipeline.requirements import offline
 from pipeline.requirements.model import (
@@ -15,6 +16,8 @@ from pipeline.requirements.model import (
 )
 from pipeline.requirements.report import evaluate, markdown
 from pipeline.requirements.rules import GENERATED_DOC
+from server.app import build_app
+from server.settings import load_settings
 
 MakeContext = Callable[..., Context]
 
@@ -170,3 +173,14 @@ def test_only_a_regenerated_table_may_follow_the_run(tmp_path: Path, make_ctx: M
                                                                      changed=changed)))
 
     assert result.status is status
+
+
+def test_the_offline_run_records_every_api_route() -> None:
+    # FastAPI keeps each included router whole; its routes carry their full paths.
+    routers = [getattr(included, "original_router", None)
+               for included in build_app(load_settings({"FM_TOKEN": "t" * 32})).routes]
+    paths = {route.path for router in routers if isinstance(router, APIRouter)
+             for route in router.routes if isinstance(route, APIRoute)
+             and route.path.startswith("/api/")}
+    assert paths
+    assert paths <= set(offline.FEATURES)

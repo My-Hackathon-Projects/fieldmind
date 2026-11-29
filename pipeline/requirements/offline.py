@@ -16,7 +16,8 @@ from pipeline.requirements.rules import GENERATED_DOC
 E2E_COMMAND = "make e2e"
 FEATURES = ("/api/health", "/api/wellbores", "/api/stats", "/api/ondevice",
             "/models/activity.gguf", "/models/problem.gguf", "/api/classify",
-            "/api/classify with wellbore", "/api/entries", "/api/ask", "/api/tts", "/api/stt")
+            "/api/classify with wellbore", "/api/entries", "/api/incidents", "/api/hidden",
+            "/api/ask", "/api/tts", "/api/stt")
 LOOPBACK = "loopback"
 HEAD_COMMIT = ("git", "rev-parse", "HEAD")
 DIRTY_TREE = ("git", "status", "--porcelain")
