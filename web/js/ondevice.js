@@ -3,9 +3,12 @@ import { Wllama } from "/vendor/wllama/index.js";
 const ASSETS = { default: "/vendor/wllama/wllama.wasm" };
 // Safari has neither JSPI nor wasm relaxed SIMD, so it needs the compat build.
 const COMPAT = { wasm: "/vendor/wllama/compat/wllama.wasm" };
-// The longest test entry with the activity prompt is about 1,240 tokens; every token of
-// context costs KV cache memory, which a phone tab cannot spare.
-const CONTEXT_TOKENS = 2048;
+// The longest real prompt (the activity system prompt and the longest entry with its two
+// earlier entries) is about 1,225 tokens. Every token of context costs KV cache memory, and an
+// iPhone tab killed itself loading both models with 2,048.
+const CONTEXT_TOKENS = 1536;
+// An 8-bit KV cache halves its memory; llama.cpp needs flash attention for a quantised V cache.
+const KV_CACHE_TYPE = "q8_0";
 const NO_EARLIER = "none";
 const REPLY_EXCERPT_CHARS = 200;
 // The chosen token's log probability comes from the logits before the grammar, but is only
@@ -167,6 +170,9 @@ export function decideProblem(probability, text, rules) {
 function loadParams(onProgress) {
   return {
     n_ctx: CONTEXT_TOKENS,
+    cache_type_k: KV_CACHE_TYPE,
+    cache_type_v: KV_CACHE_TYPE,
+    flash_attn: true,
     n_parallel: 1,
     n_gpu_layers: 0,
     jinja: true,

@@ -1,0 +1,35 @@
+{
+ "about": "How the phone's settings change the classifiers' answers on the 400 scored test-well rows.",
+ "tasks": {
+  "activity": {
+   "rows": 400,
+   "runs": {
+    "laptop": {
+     "accuracy": 0.6525,
+     "macro_f1": 0.6239,
+     "same_label_as_laptop": 400
+    },
+    "phone": {
+     "accuracy": 0.6525,
+     "macro_f1": 0.6311,
+     "same_label_as_laptop": 340
+    }
+   }
+  },
+  "problem": {
+   "rows": 400,
+   "runs": {
+    "laptop": {
+     "accuracy": 0.8725,
+     "macro_f1": 0.6572,
+     "same_label_as_laptop": 400
+    },
+    "phone": {
+     "accuracy": 0.8775,
+     "macro_f1": 0.6635,
+     "same_label_as_laptop": 396
+    }
+   }
+  }
+ }
+}

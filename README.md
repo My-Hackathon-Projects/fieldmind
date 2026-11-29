@@ -28,8 +28,8 @@ nothing leaves the two devices; the optional Gradium cloud voice is off unless c
   the entries he retrieved, with citations, in the local Phonon voice "Trevor", or says they do not
   cover the question.
 - **Hidden problems:** past entries the crews logged as OK that FieldMind flags.
-- **Phone mode:** both classifiers run in the phone's browser; entries wait in an outbox while the
-  laptop is away.
+- **Phone mode:** both classifiers run in the phone's browser as 4-bit copies that fit an iPhone 17;
+  entries wait in an outbox while the laptop is away.
 - **Voice in and out, and a dashboard** of problem hours.
 
 <p>

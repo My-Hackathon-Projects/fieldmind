@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -64,6 +65,10 @@ SYNC_WINDOW_DAYS = 30
 CLOCK_TOLERANCE = timedelta(minutes=5)
 MODELS_PATH = "/models"
 GGUF_SUFFIX = ".gguf"
+# make gguf writes the laptop's fm-<task>-q8_0.gguf; make phone-gguf writes the phone's copy
+# fm-<task>-phone-q4_k_m.gguf beside it.
+LAPTOP_SUFFIX = "-q8_0.gguf"
+PHONE_SUFFIX = "-phone-q4_k_m.gguf"
 UNKNOWN_WELLBORE = "unknown wellbore"
 
 
@@ -195,10 +200,18 @@ def model_url(task: str, served: ModelFiles) -> str:
     return f"{MODELS_PATH}/{_model_file(task)}?v={identity.size:x}-{identity.mtime_ns:x}"
 
 
+def phone_file(laptop: Path) -> Path:
+    """The phone's 4-bit copy beside the laptop's file when make phone-gguf built it, else the
+    laptop's file: both 8-bit files do not fit an iPhone tab together."""
+    phone = laptop.with_name(laptop.name.removesuffix(LAPTOP_SUFFIX) + PHONE_SUFFIX)
+    return phone if phone.is_file() else laptop
+
+
 def classifier_files(settings: Settings) -> ModelFiles:
     """Exactly the two classifier files, for the phone to run them; nothing else in models/."""
-    return ModelFiles(settings.models_dir, {_model_file(ACTIVITY): settings.activity_model,
-                                            _model_file(PROBLEM): settings.problem_model})
+    return ModelFiles(settings.models_dir, {
+        _model_file(ACTIVITY): phone_file(settings.activity_model),
+        _model_file(PROBLEM): phone_file(settings.problem_model)})
 
 
 def model_files(served: ModelFiles) -> APIRouter:

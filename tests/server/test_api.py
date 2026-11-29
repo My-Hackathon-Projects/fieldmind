@@ -616,6 +616,19 @@ def test_the_classifier_files_are_served_without_a_token(model_api: Api, task: s
     assert head.headers["content-length"] == str(len(GGUF[task]))
 
 
+def test_the_phone_gets_its_smaller_copy_when_it_was_built(tmp_path: Path) -> None:
+    laptop = {task: tmp_path / f"fm-{task}-q8_0.gguf" for task in GGUF}
+    for task, weights in GGUF.items():
+        laptop[task].write_bytes(weights)
+    (tmp_path / "fm-activity-phone-q4_k_m.gguf").write_bytes(b"GGUF activity 4-bit")
+    (tmp_path / "labels.json").write_text(json.dumps({"labels": ["other"]}))
+    api = Api(settings=replace(SETTINGS, models_dir=tmp_path, data_dir=tmp_path,
+                               activity_model=laptop["activity"], problem_model=laptop["problem"]))
+
+    assert api.client.get("/models/activity.gguf").content == b"GGUF activity 4-bit"
+    assert api.client.get("/models/problem.gguf").content == GGUF["problem"]
+
+
 def test_a_range_request_gets_only_those_bytes(model_api: Api) -> None:
     resp = model_api.client.get("/models/problem.gguf", headers={"Range": "bytes=5-11"})
 

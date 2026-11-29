@@ -22,7 +22,7 @@ evaluation of a large model cost about 1.64 US dollars (teacher) to 3.25 (cloud 
 | Noisy reference labels | A one-reader review on 28 November 2026 found the crew's activity code plainly wrong on 2 of 50 test entries (not recomputed by make evaluate) | Scores against crew labels can be a few points off either way |
 | The 400 scored rows guided choices | They chose the prompt round, the top-up and the size | Their figures are optimistic; the 2,638-entry figures are clean |
 | Fragile 400-row macro-F1 | Three activity labels have one scored row each | The stable figure covers all 3,038 test-well entries (item 5) |
-| Phone speed not measured | The last timing (489 milliseconds for the problem check) predates one request per label | Not a reported figure |
+| Phone speed read by hand only | On the iPhone 17 both 4-bit copies load in about 31 seconds and label an entry in 2 to 3 seconds, read from the screen | A scripted on-device timing is not yet in results |
 | Labels can be steered by the text | An instruction in an entry changed the label in 2 of 10 crafted entries per classifier on 28 November 2026 | The answer stays in the label set, but a hostile entry can change it |
 | English speech only | The speech to text model is English-only | Other crews must type |
 

@@ -14,7 +14,8 @@ algorithms in plain words, the API and the trade-offs. The system view is in
 - **llama.cpp** runs the three models as GGUF files (llama.cpp's model file format) with llama-server
   on Apple Metal (the Mac's graphics processor), with a grammar that limits answers to the labels and
   the probability of the first token. **wllama**, llama.cpp compiled to WebAssembly (a portable
-  binary format browsers run at near-native speed), runs the same files and prompts in Safari.
+  binary format browsers run at near-native speed), runs the same prompts in Safari on 4-bit
+  copies of the classifiers (make phone-gguf) with a 1,536-token context, so both fit an iPhone tab.
 - **faster-whisper and Gradium Phonon** give local speech in and out, with the voice "Trevor" for
   Travis; the Gradium cloud voice is used only when FM_VOICE_BACKEND is gradium and a key is set.
 - **A safety layer** of terms next to the problem model flags kicks, stuck pipe and losses that the

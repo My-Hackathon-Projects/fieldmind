@@ -22,7 +22,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e e2e-browser check-regression
+.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e e2e-browser check-regression phone-gguf
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -74,6 +74,11 @@ gguf:
 	$(CONVERT_PY) $(LLAMA_SRC)/convert_hf_to_gguf.py models/$(TASK)/merged \
 		--outfile models/fm-$(TASK)-f16.gguf --outtype f16
 	llama-quantize models/fm-$(TASK)-f16.gguf models/fm-$(TASK)-q8_0.gguf Q8_0
+
+# The phone's 4-bit copies of both classifiers, from the full-precision files make gguf leaves.
+phone-gguf:
+	for task in activity problem; do \
+		llama-quantize models/fm-$$task-f16.gguf models/fm-$$task-phone-q4_k_m.gguf Q4_K_M || exit 1; done
 
 provenance:
 	$(PY) -m pipeline.requirements.provenance build $(if $(REBUILD_DIR),--rebuild-dir $(REBUILD_DIR))

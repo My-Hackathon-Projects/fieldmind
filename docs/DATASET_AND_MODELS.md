@@ -274,9 +274,19 @@ No quantisation changes accuracy significantly (every exact McNemar p against F1
 Q4_K_M changes about one activity label in seven, so Q8_0 was shipped. This Q8_0 re-run and the
 stored laptop run (0.655) agree on 399 of 400 rows [reproducibility].
 
+**The phone's copies** (results/phone-parity.json). An iPhone 17 browser tab could not hold both
+Q8_0 files: the tab was killed while the second loaded. So the phone gets Q4_K_M copies built by
+make phone-gguf, with a 1,536-token context (the longest real prompt is about 1,225 tokens) and an
+8-bit KV (key and value) cache; the laptop keeps Q8_0. On the 400 rows with one request slot, as on
+the phone: activity accuracy 0.6525 for both, macro-F1 0.631 against 0.624, 340 of 400 labels the
+same; problem accuracy 0.8775 against 0.8725, 396 of 400 the same. An entry logged on the phone is
+labelled again by the laptop's Q8_0 models when it syncs. On the iPhone 17 both copies loaded from
+the phone's storage in about 31 seconds and labelled an entry in 2 to 3 seconds, as read from the
+screen, not scripted.
+
 **Speed** [latency_ms]. One request at a time, warm, on a shared laptop: activity median 43 ms
-(milliseconds), 95th percentile 87 ms; problem median 29 ms, 95th percentile 44 ms. Phone speed has
-not been measured since the phone moved to one request per label [phone_latency].
+(milliseconds), 95th percentile 87 ms; problem median 29 ms, 95th percentile 44 ms. Phone speed is not
+scripted; the phone's copies above give what the iPhone 17 showed.
 
 ## Cost
 
