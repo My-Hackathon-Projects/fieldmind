@@ -2,6 +2,10 @@ export const LAPTOP = "laptop";
 export const DEVICE = "device";
 export const SILENT = "silent";
 const ENGLISH = /^en([-_]|$)/i;
+// Travis is a British man, as the laptop's voice is: system voices known to be male, by the
+// start of their names, British ones first and in order of preference.
+export const MALE_VOICES = ["Daniel", "Arthur", "Oliver", "Google UK English Male", "Alex",
+  "Aaron", "Fred", "Rishi", "Gordon", "Microsoft Guy"];
 const LANGUAGE = "en-US";
 
 // The laptop's voice while it answers; the browser's own voice when the laptop is away or its
@@ -11,10 +15,16 @@ export function speechRoute({ reachable, laptopFailed, onDevice }) {
   return onDevice ? DEVICE : SILENT;
 }
 
-// An English voice on the device first: iOS and macOS speak those without a network.
+// The first male English voice in the order of MALE_VOICES, then any English one; a voice on
+// the device comes before a network one, since iOS and macOS speak those without a network.
 export function chooseVoice(voices) {
   const english = voices.filter((voice) => ENGLISH.test(voice.lang));
-  return english.find((voice) => voice.localService) ?? english[0] ?? null;
+  const local = (list) => list.find((voice) => voice.localService);
+  for (const name of MALE_VOICES) {
+    const named = english.filter((voice) => voice.name.startsWith(name));
+    if (named.length) return local(named) ?? named[0];
+  }
+  return local(english) ?? english[0] ?? null;
 }
 
 // The browser's speech synthesis. say() settles when the speech ends or is stopped, and reports
