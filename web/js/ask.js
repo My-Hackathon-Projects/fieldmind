@@ -1,7 +1,15 @@
-import { LAPTOP_EVENT, UNREACHABLE, isLaptopReachable, postJson, request } from "./api.js";
-import { bindDictation } from "./dictation.js";
 import {
-  ASK_AWAY, SPEECH_AWAY, byId, entryItem, formatMs, showError, showStatus,
+  LAPTOP_EVENT, UNREACHABLE, isLaptopReachable, postJson, request, transcribe,
+} from "./api.js";
+import {
+  ASK, CANCEL, CHECK, HUSH, LISTENING, RECORD, SPEAK, SPEAKING, START, STOP, THINKING, TRANSCRIBE,
+  UNHEARD,
+  createMicrophoneLevel, createOrbView, followLevel, levelAt, spokenLevels, transition, viewOf,
+} from "./orb.js";
+import { NOTHING_RECORDED, createRecorder } from "./recorder.js";
+import { checkHealth } from "./status.js";
+import {
+  ASK_AWAY, SPEECH_AWAY, VOICE_AWAY, byId, entryItem, formatMs, showError, showStatus,
 } from "./ui.js";
 
 const CITATION = /\[(\d+)\]/g;
@@ -9,6 +17,12 @@ const MAX_TTS_CHARS = 1200;
 const SILENCE_RATE_HZ = 8000;
 const SILENCE_SAMPLES = 800;
 const SOURCE_PREFIX = "source";
+const MIC_BLOCKED = "The microphone is blocked for FieldMind. Allow it in the browser settings, "
+  + "or type the question.";
+const NO_SPEECH = "No clear speech was heard. Tap the orb and speak, or type the question.";
+const DENIED = "NotAllowedError";
+// The laptop answers a recording without usable speech with 422 Unprocessable Content.
+const UNUSABLE_RECORDING = 422;
 let silenceUrl = "";
 const spokenUrls = new WeakMap();
 
@@ -111,48 +125,157 @@ export async function speak(audio, answer) {
   audio.src = url;
   audio.hidden = false;
   await audio.play();
+  return wav;
 }
 
+// The orb and the Ask button share one state machine (orb.js); this wires its effects to the
+// recorder, the laptop and the audio element.
 export function initAsk() {
   const textbox = byId("ask-text");
   const send = byId("ask-send");
   const message = byId("ask-message");
   const audio = byId("ask-audio");
   const away = byId("ask-away");
+  const orb = createOrbView(byId("ask-speak"), byId("orb-caption"));
+  const microphone = createMicrophoneLevel();
+  let state = START;
+  let stopLevel = () => {};
 
-  bindDictation(byId("ask-speak"), textbox, message);
-  away.hidden = isLaptopReachable();
-  window.addEventListener(LAPTOP_EVENT, (event) => {
-    away.hidden = event.detail.reachable;
+  function follow(read, close = () => {}) {
+    stopLevel();
+    const stop = followLevel(orb, read);
+    stopLevel = () => {
+      stop();
+      close();
+      stopLevel = () => {};
+    };
+  }
+
+  function dispatch(event) {
+    const next = transition(state, event);
+    state = next.state;
+    orb.show(viewOf(state));
+    send.disabled = state.phase === LISTENING || state.phase === THINKING;
+    if (state.phase !== LISTENING && state.phase !== SPEAKING) stopLevel();
+    if (next.effect) effects[next.effect](event);
+  }
+
+  function recordingFailed(err) {
+    if (err.cause?.name === DENIED) showStatus(message, MIC_BLOCKED);
+    else if (err.message === NOTHING_RECORDED) showStatus(message, NO_SPEECH);
+    else showError(message, err);
+    dispatch({ type: "failed" });
+  }
+
+  const recorder = createRecorder({
+    onBlob: (blob) => dispatch({ type: "recorded", blob }),
+    onError: recordingFailed,
+    onStart(stream) {
+      const level = microphone.follow(stream);
+      if (level) follow(level.read, level.close);
+    },
   });
 
-  send.addEventListener("click", async () => {
+  async function heard(blob) {
+    showStatus(message, "Transcribing...");
+    try {
+      const { text } = await transcribe(blob);
+      if (text.trim()) textbox.value = text.trim();
+      dispatch({ type: "heard", text });
+    } catch (err) {
+      if (err.status === UNREACHABLE) showStatus(message, VOICE_AWAY);
+      else if (err.status === UNUSABLE_RECORDING) showStatus(message, NO_SPEECH);
+      else showError(message, err);
+      dispatch({ type: "failed" });
+    }
+  }
+
+  async function ask(question) {
+    audio.pause();
+    clearResult(audio);
+    showStatus(message, "Searching past reports...");
+    try {
+      const result = await postJson("/api/ask", { question, wellbore: null });
+      render(result);
+      dispatch({ type: "answered", result });
+    } catch (err) {
+      if (err.status === UNREACHABLE) showStatus(message, ASK_AWAY);
+      else showError(message, err);
+      dispatch({ type: "failed" });
+    }
+  }
+
+  function pulse(wav) {
+    spokenLevels(wav)
+      .then((frames) => {
+        if (frames && state.phase === SPEAKING) follow(() => levelAt(frames, audio.currentTime));
+      })
+      .catch((err) => console.warn("The orb pulses without the answer's loudness", err));
+  }
+
+  async function say(result) {
+    const answered = `Answered in ${formatMs(result.ms)}.`;
+    showStatus(message, `${answered} Preparing the spoken answer...`);
+    try {
+      const wav = await speak(audio, result.answer);
+      if (state.phase !== SPEAKING) {
+        audio.pause();
+        return;
+      }
+      showStatus(message, answered);
+      if (!wav || audio.paused) {
+        dispatch({ type: "ended" });
+        return;
+      }
+      // Pausing ends the answer as playing to the end does: every way out of speaking pauses.
+      audio.addEventListener("pause", () => dispatch({ type: "ended" }), { once: true });
+      pulse(wav);
+    } catch (err) {
+      if (err.status === UNREACHABLE) showStatus(message, `${answered} ${SPEECH_AWAY}`);
+      else showError(message, new Error(`${answered} The spoken answer failed: ${err.message}`));
+      dispatch({ type: "ended" });
+    }
+  }
+
+  const effects = {
+    [RECORD]: () => {
+      microphone.wake();
+      unlockAudio(audio);
+      showStatus(message, "");
+      recorder.start();
+    },
+    [STOP]: () => recorder.stop(),
+    [CANCEL]: () => recorder.cancel(),
+    [TRANSCRIBE]: (event) => heard(event.blob),
+    [ASK]: (event) => ask(event.text.trim()),
+    [SPEAK]: (event) => say(event.result),
+    [HUSH]: () => audio.pause(),
+    [CHECK]: () => {
+      showStatus(message, VOICE_AWAY);
+      checkHealth();
+    },
+    [UNHEARD]: () => showStatus(message, NO_SPEECH),
+  };
+
+  away.hidden = isLaptopReachable();
+  dispatch({ type: away.hidden ? "back" : "away" });
+  window.addEventListener(LAPTOP_EVENT, (event) => {
+    away.hidden = event.detail.reachable;
+    dispatch({ type: event.detail.reachable ? "back" : "away" });
+  });
+
+  byId("ask-speak").addEventListener("click", () => {
+    if (!recorder.isStarting()) dispatch({ type: "tap" });
+  });
+
+  send.addEventListener("click", () => {
     const question = textbox.value.trim();
     if (!question) {
       showError(message, new Error("Type or speak a question first."));
       return;
     }
-    clearResult(audio);
+    dispatch({ type: "typed", text: question });
+    // After the ask has stopped any answer still playing, inside the tap for iOS.
     unlockAudio(audio);
-    send.disabled = true;
-    showStatus(message, "Searching past reports...");
-    let answered = "";
-    try {
-      const result = await postJson("/api/ask", { question, wellbore: null });
-      render(result);
-      answered = `Answered in ${formatMs(result.ms)}.`;
-      showStatus(message, `${answered} Preparing the spoken answer...`);
-      await speak(audio, result.answer);
-      showStatus(message, answered);
-    } catch (err) {
-      if (err.status === UNREACHABLE) {
-        showStatus(message, answered ? `${answered} ${SPEECH_AWAY}` : ASK_AWAY);
-      } else {
-        const prefix = answered ? `${answered} The spoken answer failed: ` : "";
-        showError(message, new Error(prefix + err.message));
-      }
-    } finally {
-      send.disabled = false;
-    }
   });
 }

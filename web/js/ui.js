@@ -4,12 +4,18 @@ export const SPEECH_AWAY = "The spoken answer comes back when the laptop is reac
 
 export const byId = (id) => document.getElementById(id);
 
+// Every message for work under way ends in an ellipsis, so the style can show it as busy.
+const BUSY_SUFFIX = "...";
+
 export function showStatus(element, text) {
   element.classList.remove("error");
+  if (text.endsWith(BUSY_SUFFIX)) element.classList.add("busy");
+  else element.classList.remove("busy");
   element.textContent = text;
 }
 
 export function showError(element, err) {
+  element.classList.remove("busy");
   element.classList.add("error");
   element.textContent = err.message;
 }

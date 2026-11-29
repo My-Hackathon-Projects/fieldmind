@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0f14">
+  <meta name="theme-color" content="#0b1220">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FieldMind</title>
@@ -15,10 +15,18 @@
 </head>
 <body>
   <header class="statusbar">
-    <h1>FieldMind</h1>
-    <span id="net-badge" class="badge bad" hidden>Offline</span>
-    <span id="health-badge" class="badge">Checking models</span>
-    <span id="cloud-badge" class="badge warn" hidden>Cloud voice</span>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>FieldMind</h1>
+        <p class="tagline">Offline drilling report assistant</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span id="net-badge" class="badge bad" hidden>Offline</span>
+      <span id="health-badge" class="badge">Checking models</span>
+      <span id="cloud-badge" class="badge warn" hidden>Cloud voice</span>
+    </div>
   </header>
   <div id="pairing" class="notice" role="alert" hidden>
     <p>Not paired. Scan the pairing QR code shown on the laptop, or paste its address here.</p>
@@ -43,47 +51,60 @@
 
   <main>
     <section id="panel-log" class="panel" role="tabpanel" aria-labelledby="tab-log">
-      <div class="switch">
-        <input id="log-ondevice" type="checkbox" role="switch"
-               aria-describedby="log-ondevice-hint log-ondevice-status">
-        <label for="log-ondevice">On this phone</label>
-      </div>
-      <p id="log-ondevice-hint" class="hint">
-        Labels entries with models stored on this phone. The first download needs the laptop;
-        after that it works offline, and entries are sent to the laptop when it is reachable.
-      </p>
-      <progress id="log-ondevice-progress" max="1" value="0" hidden></progress>
-      <p id="log-ondevice-status" class="message" aria-live="polite"></p>
-      <label for="log-wellbore">Wellbore</label>
-      <select id="log-wellbore">
-        <option value="">Any wellbore</option>
-      </select>
-      <label for="log-text">Report entry</label>
-      <textarea id="log-text" rows="4" maxlength="2000"
-                placeholder="Type the entry or tap to speak"></textarea>
-      <div class="actions">
-        <button id="log-speak" class="speak" type="button">Tap to speak</button>
-        <button id="log-classify" class="primary" type="button">Classify</button>
-      </div>
-      <p id="log-message" class="message" aria-live="polite"></p>
-      <p id="log-outbox" class="hint" aria-live="polite" hidden></p>
-      <div id="log-result" class="result" hidden>
-        <p id="log-entry" class="quote"></p>
-        <p class="verdict">
-          <span id="log-activity" class="activity"></span>
-          <span id="log-problem"></span>
-          <span id="log-reason" class="muted"></span>
-          <span id="log-ms" class="muted"></span>
-        </p>
-        <div id="log-incidents" hidden>
-          <h2>What fixed it last time</h2>
-          <p id="log-incidents-message" class="message" aria-live="polite"></p>
-          <p id="log-incidents-summary" class="answer"></p>
-          <audio id="log-incidents-audio" controls hidden></audio>
-          <ol id="log-incidents-list" class="entries"></ol>
+      <div class="split">
+        <div class="card">
+          <div class="switch">
+            <input id="log-ondevice" type="checkbox" role="switch"
+                   aria-describedby="log-ondevice-hint log-ondevice-status">
+            <label for="log-ondevice">On this phone</label>
+          </div>
+          <p id="log-ondevice-hint" class="hint">
+            Labels entries with models stored on this phone. The first download needs the laptop;
+            after that it works offline, and entries are sent to the laptop when it is reachable.
+          </p>
+          <progress id="log-ondevice-progress" max="1" value="0" hidden></progress>
+          <p id="log-ondevice-status" class="message" aria-live="polite"></p>
+          <label for="log-wellbore">Wellbore</label>
+          <select id="log-wellbore">
+            <option value="">Any wellbore</option>
+          </select>
+          <label for="log-text">Report entry</label>
+          <textarea id="log-text" rows="4" maxlength="2000"
+                    placeholder="Type the entry or tap to speak"></textarea>
+          <div class="actions">
+            <button id="log-speak" class="speak" type="button">Tap to speak</button>
+            <button id="log-classify" class="primary" type="button">Classify</button>
+          </div>
+          <p id="log-message" class="message" aria-live="polite"></p>
+          <p id="log-outbox" class="hint" aria-live="polite" hidden></p>
         </div>
-        <h2 id="log-similar-title">Similar past entries</h2>
-        <ul id="log-similar" class="entries"></ul>
+        <div class="output">
+          <div id="log-result" class="card result" hidden>
+            <p id="log-entry" class="quote"></p>
+            <p class="verdict">
+              <span id="log-activity" class="activity"></span>
+              <span id="log-ms" class="muted"></span>
+            </p>
+            <p class="alert-line">
+              <span id="log-problem"></span>
+              <span id="log-reason" class="reason"></span>
+            </p>
+            <div id="log-incidents" hidden>
+              <h2>What fixed it last time</h2>
+              <p id="log-incidents-message" class="message" aria-live="polite"></p>
+              <p id="log-incidents-summary" class="answer"></p>
+              <audio id="log-incidents-audio" controls hidden></audio>
+              <ol id="log-incidents-list" class="entries"></ol>
+            </div>
+            <h2 id="log-similar-title">Similar past entries</h2>
+            <ul id="log-similar" class="entries"></ul>
+          </div>
+          <div class="card empty">
+            <p class="empty-title">No entry classified yet</p>
+            <p class="hint">Type or speak a report entry and tap Classify. The activity, the
+              problem alert with its reason and what fixed it last time appear here.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -91,60 +112,96 @@
       <p id="ask-away" class="notice" hidden>
         Ask and voice come back when the laptop is reachable.
       </p>
-      <label for="ask-text">Question</label>
-      <textarea id="ask-text" rows="3" maxlength="500"
-                placeholder="Ask about past drilling reports"></textarea>
-      <div class="actions">
-        <button id="ask-speak" class="speak" type="button">Tap to speak</button>
-        <button id="ask-send" class="primary" type="button">Ask</button>
-      </div>
-      <p id="ask-message" class="message" aria-live="polite"></p>
-      <div id="ask-result" class="result" hidden>
-        <p id="ask-answer" class="answer"></p>
-        <audio id="ask-audio" controls hidden></audio>
-        <h2>Sources</h2>
-        <ul id="ask-sources" class="entries"></ul>
+      <div class="split">
+        <div class="card voice">
+          <button id="ask-speak" class="orb" type="button" data-state="idle"
+                  aria-label="Ask by voice" aria-describedby="orb-caption">
+            <span class="orb-halo" aria-hidden="true"></span>
+            <span class="orb-level" aria-hidden="true">
+              <span class="orb-sphere">
+                <span class="orb-swirl"></span>
+                <span class="orb-core"></span>
+                <span class="orb-shine"></span>
+              </span>
+            </span>
+          </button>
+          <p id="orb-caption" class="orb-caption" aria-live="polite">Tap the orb and ask a
+            question</p>
+          <div class="typed">
+            <label for="ask-text">Or type the question</label>
+            <div class="typed-row">
+              <textarea id="ask-text" rows="2" maxlength="500"
+                        placeholder="Ask about past drilling reports"></textarea>
+              <button id="ask-send" class="primary" type="button">Ask</button>
+            </div>
+          </div>
+          <p id="ask-message" class="message" aria-live="polite"></p>
+        </div>
+        <div class="output">
+          <div id="ask-result" class="card result" hidden>
+            <h2 class="result-title">Answer</h2>
+            <p id="ask-answer" class="answer"></p>
+            <audio id="ask-audio" controls hidden></audio>
+            <h2>Sources</h2>
+            <ul id="ask-sources" class="entries"></ul>
+          </div>
+          <div class="card empty">
+            <p class="empty-title">Ask the past reports</p>
+            <p class="hint">The answer appears here with numbered citations to the report entries
+              it comes from, and is read aloud.</p>
+          </div>
+        </div>
       </div>
     </section>
 
     <section id="panel-dashboard" class="panel" role="tabpanel" aria-labelledby="tab-dashboard"
              hidden>
-      <h2>Problem hours by wellbore and activity</h2>
-      <p id="dash-message" class="message" aria-live="polite"></p>
-      <div class="table-wrap">
-        <table id="dash-table" hidden>
-          <thead>
-            <tr>
-              <th scope="col">Wellbore</th>
-              <th scope="col">Activity</th>
-              <th scope="col" class="num">Hours</th>
-              <th scope="col" class="num">Entries</th>
-            </tr>
-          </thead>
-          <tbody id="dash-body"></tbody>
-        </table>
+      <div class="card">
+        <h2 class="card-title">Problem hours by wellbore and activity</h2>
+        <p id="dash-message" class="message" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table id="dash-table" hidden>
+            <thead>
+              <tr>
+                <th scope="col">Wellbore</th>
+                <th scope="col">Activity</th>
+                <th scope="col" class="num">Hours</th>
+                <th scope="col" class="num">Entries</th>
+              </tr>
+            </thead>
+            <tbody id="dash-body"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
     <section id="panel-hidden" class="panel" role="tabpanel" aria-labelledby="tab-hidden" hidden>
       <p id="hidden-away" class="notice" hidden>Hidden problems need the laptop.</p>
-      <h2>Logged as OK by the crew. FieldMind flags it.</h2>
-      <p id="hidden-measured" class="hint">
-        Measured on the test wells: of 50 sampled entries the crew logged as OK and FieldMind
-        flagged, 28 described real trouble, 18 did not and 4 were unclear. A model reading the
-        text judged them, not a drilling engineer.
-      </p>
-      <label for="hidden-wellbore">Wellbore</label>
-      <select id="hidden-wellbore">
-        <option value="">Any wellbore</option>
-      </select>
-      <label for="hidden-reason">Flagged by</label>
-      <select id="hidden-reason">
-        <option value="">Any reason</option>
-        <option value="model">The model only</option>
-        <option value="term">A safety term only</option>
-        <option value="both">The model and a safety term</option>
-      </select>
+      <div class="card">
+        <h2 class="card-title">Logged as OK by the crew. FieldMind flags it.</h2>
+        <p id="hidden-measured" class="hint">
+          Measured on the test wells: of 50 sampled entries the crew logged as OK and FieldMind
+          flagged, 28 described real trouble, 18 did not and 4 were unclear. A model reading the
+          text judged them, not a drilling engineer.
+        </p>
+        <div class="filters">
+          <div>
+            <label for="hidden-wellbore">Wellbore</label>
+            <select id="hidden-wellbore">
+              <option value="">Any wellbore</option>
+            </select>
+          </div>
+          <div>
+            <label for="hidden-reason">Flagged by</label>
+            <select id="hidden-reason">
+              <option value="">Any reason</option>
+              <option value="model">The model only</option>
+              <option value="term">A safety term only</option>
+              <option value="both">The model and a safety term</option>
+            </select>
+          </div>
+        </div>
+      </div>
       <p id="hidden-message" class="message" aria-live="polite"></p>
       <ul id="hidden-groups" class="entries"></ul>
       <button id="hidden-more" type="button" hidden>Show more</button>
