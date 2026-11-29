@@ -18,16 +18,27 @@ const MAX_TTS_CHARS = 1200;
 const SILENCE_RATE_HZ = 8000;
 const SILENCE_SAMPLES = 800;
 const SOURCE_PREFIX = "source";
-const MIC_BLOCKED = "The microphone is blocked for FieldMind. Allow it in the browser settings, "
-  + "or type the question.";
-const NO_SPEECH = "Travis heard no clear speech. Tap Travis and speak, or type the question.";
-const DENIED = "NotAllowedError";
-const AUTOPLAY_REFUSED = "NotAllowedError";
-// The laptop answers a recording without usable speech with 422 Unprocessable Content.
-const UNUSABLE_RECORDING = 422;
+// What Travis says, on screen and aloud, when a turn does not end in an answer.
+const MIC_BLOCKED = "I can't hear you: the microphone is blocked for FieldMind. Allow it in the "
+  + "browser settings, or type your question.";
+const NO_MICROPHONE = "I can't use the microphone here. Type your question instead.";
+const DIDNT_CATCH = "Sorry, I didn't catch that. Tap me and try again.";
+const NOT_TRANSCRIBED = "I couldn't make out the recording. Tap me and try again.";
+const MODEL_DOWN = "I can't reach my answer model on the laptop right now. Start FieldMind on the "
+  + "laptop and ask me again.";
+const NOT_ANSWERED = "Something went wrong while I looked through the reports. Please ask me "
+  + "again.";
 // The answer model runs on the laptop, so without it Travis can only say so.
 const NEEDS_LAPTOP = "I need the laptop to look through the reports. Connect to its Wi-Fi and "
   + "ask me again.";
+const DENIED = "NotAllowedError";
+const AUTOPLAY_REFUSED = "NotAllowedError";
+// The laptop answers a recording without usable speech with 422 Unprocessable Content, and a
+// model server that is not running with 503 Service Unavailable.
+const UNUSABLE_RECORDING = 422;
+const SERVICE_UNAVAILABLE = 503;
+const VOICE_KEY = "fieldmind.travis.voice";
+const VOICE_OFF = "off";
 // The device voice reports only word boundaries: each word lifts the orb, which then settles.
 const WORD_LEVEL = 0.6;
 const WORD_DECAY = 0.92;
@@ -146,6 +157,8 @@ export function initAsk() {
   const message = byId("ask-message");
   const audio = byId("ask-audio");
   const away = byId("ask-away");
+  const asked = byId("ask-question");
+  const voiceToggle = byId("ask-voice");
   const orb = createOrbView(byId("ask-speak"), byId("orb-caption"));
   const microphone = createMicrophoneLevel();
   const device = createDeviceVoice();
@@ -171,11 +184,17 @@ export function initAsk() {
     if (next.effect) effects[next.effect](event);
   }
 
+  // Every turn that ends without an answer ends with Travis saying why, calmly.
+  function explain(line, err) {
+    console.warn(line, err);
+    showStatus(message, line);
+    dispatch({ type: "explain", line });
+  }
+
   function recordingFailed(err) {
-    if (err.cause?.name === DENIED) showStatus(message, MIC_BLOCKED);
-    else if (err.message === NOTHING_RECORDED) showStatus(message, NO_SPEECH);
-    else showError(message, err);
-    dispatch({ type: "failed" });
+    if (err.cause?.name === DENIED) explain(MIC_BLOCKED, err);
+    else if (err.message === NOTHING_RECORDED) explain(DIDNT_CATCH, err);
+    else explain(NO_MICROPHONE, err);
   }
 
   const recorder = createRecorder({
@@ -187,49 +206,34 @@ export function initAsk() {
     },
   });
 
+  // A spoken question is shown above the answer, never written into the typed question box.
   async function heard(blob) {
     showStatus(message, "Transcribing...");
     try {
       const { text } = await transcribe(blob);
-      if (text.trim()) textbox.value = text.trim();
       dispatch({ type: "heard", text });
     } catch (err) {
-      if (err.status === UNREACHABLE) {
-        needsLaptop(err);
-        return;
-      }
-      if (err.status === UNUSABLE_RECORDING) {
-        console.warn("The spoken question was not transcribed", err);
-        showStatus(message, NO_SPEECH);
-      } else {
-        showError(message, err);
-      }
-      dispatch({ type: "failed" });
+      if (err.status === UNREACHABLE) explain(NEEDS_LAPTOP, err);
+      else if (err.status === UNUSABLE_RECORDING) explain(DIDNT_CATCH, err);
+      else explain(NOT_TRANSCRIBED, err);
     }
   }
 
   async function ask(question) {
     hush();
     clearResult(audio);
+    asked.textContent = `You asked: ${question}`;
+    asked.hidden = false;
     showStatus(message, "Travis is searching past reports...");
     try {
       const result = await postJson("/api/ask", { question, wellbore: null });
       renderAnswer(result);
       dispatch({ type: "answered", result });
     } catch (err) {
-      if (err.status === UNREACHABLE) {
-        needsLaptop(err);
-        return;
-      }
-      showError(message, err);
-      dispatch({ type: "failed" });
+      if (err.status === UNREACHABLE) explain(NEEDS_LAPTOP, err);
+      else if (err.status === SERVICE_UNAVAILABLE) explain(MODEL_DOWN, err);
+      else explain(NOT_ANSWERED, err);
     }
-  }
-
-  function needsLaptop(err) {
-    console.warn("Travis needs the laptop", err);
-    showStatus(message, NEEDS_LAPTOP);
-    dispatch({ type: "answered", line: NEEDS_LAPTOP });
   }
 
   function pulse(wav) {
@@ -241,6 +245,7 @@ export function initAsk() {
   }
 
   const speaking = () => state.phase === SPEAKING || state.phase === GREETING;
+  const voiceOn = () => localStorage.getItem(VOICE_KEY) !== VOICE_OFF;
   const ended = () => dispatch({ type: "ended" });
 
   function onDevice(text) {
@@ -259,6 +264,10 @@ export function initAsk() {
   // Says text in the laptop's voice, or the device's when the laptop is away or its voice fails,
   // and ends the speaking phase when done. onStart is told once the speech has begun.
   async function voice(text, onStart = () => {}) {
+    if (!voiceOn()) {
+      ended();
+      return SILENT;
+    }
     let laptopFailed = false;
     const route = () => speechRoute({ reachable: isLaptopReachable(), laptopFailed,
       onDevice: device.available() });
@@ -308,9 +317,10 @@ export function initAsk() {
     showStatus(message, `${answered} Preparing the spoken answer...`);
     try {
       const route = await voice(result.answer, () => showStatus(message, answered));
-      if (route === SILENT) showStatus(message, `${answered} ${SPEECH_AWAY}`);
+      if (route === SILENT && voiceOn()) showStatus(message, `${answered} ${SPEECH_AWAY}`);
     } catch (err) {
-      showError(message, new Error(`${answered} The spoken answer failed: ${err.message}`));
+      console.warn("The answer was not spoken", err);
+      showStatus(message, `${answered} The spoken answer failed: ${err.message}`);
     }
   }
 
@@ -354,7 +364,10 @@ export function initAsk() {
       sayLine(NEEDS_LAPTOP);
       checkHealth();
     },
-    [UNHEARD]: () => showStatus(message, NO_SPEECH),
+    [UNHEARD]: () => {
+      showStatus(message, DIDNT_CATCH);
+      sayLine(DIDNT_CATCH);
+    },
   };
 
   away.hidden = isLaptopReachable();
@@ -365,6 +378,15 @@ export function initAsk() {
     if (event.detail.reachable && message.textContent === NEEDS_LAPTOP) {
       showStatus(message, "");
     }
+  });
+
+  const showVoice = () => voiceToggle.setAttribute("aria-pressed", String(voiceOn()));
+  showVoice();
+  voiceToggle.addEventListener("click", () => {
+    const on = voiceToggle.getAttribute("aria-pressed") === "true";
+    localStorage.setItem(VOICE_KEY, on ? VOICE_OFF : "");
+    if (on) hush();
+    showVoice();
   });
 
   byId("ask-speak").addEventListener("click", () => {

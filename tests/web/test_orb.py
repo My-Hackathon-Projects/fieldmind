@@ -57,10 +57,11 @@ def test_a_recording_that_stops_on_its_own_is_transcribed() -> None:
 
 
 @needs_node
-def test_no_speech_heard_returns_to_idle_and_says_so() -> None:
-    assert _run(TAP, TAP, {"type": "recorded"}, {"type": "heard", "text": "  "}) == [
+def test_when_no_speech_is_heard_travis_says_so_and_then_waits() -> None:
+    assert _run(TAP, TAP, {"type": "recorded"}, {"type": "heard", "text": "  "},
+                {"type": "ended"}) == [
         ["listening", "record"], ["thinking", "stop"], ["thinking", "transcribe"],
-        ["idle", "unheard"]]
+        ["speaking", "unheard"], ["idle", None]]
 
 
 @needs_node
@@ -77,11 +78,17 @@ def test_a_typed_question_while_speaking_asks_again() -> None:
 
 
 @needs_node
-@pytest.mark.parametrize("taps", [1, 2, 4])
-def test_a_failure_in_any_phase_returns_to_idle(taps: int) -> None:
-    before = [TAP, TAP, {"type": "recorded"}, {"type": "heard", "text": "kick"},
-              {"type": "answered"}][:taps]
-    assert _run(*before, {"type": "failed"})[-1] == ["idle", None]
+@pytest.mark.parametrize("taps", [0, 1, 2, 4])
+def test_travis_explains_every_failure_aloud_and_then_waits(taps: int) -> None:
+    before = [TAP, TAP, {"type": "recorded"}, {"type": "heard", "text": "kick"}][:taps]
+    steps = _run(*before, {"type": "explain"}, {"type": "ended"})
+    assert steps[-2:] == [["speaking", "speak"], ["idle", None]]
+
+
+@needs_node
+def test_a_failure_while_travis_is_speaking_does_not_interrupt_him() -> None:
+    assert _run({"type": "typed"}, {"type": "answered"}, {"type": "explain"}) == [
+        ["thinking", "ask"], ["speaking", "speak"], ["speaking", None]]
 
 
 @needs_node

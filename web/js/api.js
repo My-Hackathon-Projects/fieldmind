@@ -68,6 +68,8 @@ function describe(detail) {
   return detail ? String(detail) : "";
 }
 
+const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
 function errorMessage(path, status, detail) {
   switch (status) {
     case UNAUTHORIZED:
@@ -80,7 +82,8 @@ function errorMessage(path, status, detail) {
     case UNPROCESSABLE:
       return `The server rejected the input: ${detail || "invalid request"}.`;
     case SERVICE_UNAVAILABLE:
-      return `${detail || "A model server is not reachable"}. Start it on the laptop and retry.`;
+      return `${sentence(detail || "a model server is not reachable")}. Start it on the laptop and `
+        + "retry.";
     default:
       return `${path} failed with HTTP ${status}${detail ? `: ${detail}` : ""}.`;
   }

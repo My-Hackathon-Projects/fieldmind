@@ -914,6 +914,37 @@ details[open] > summary::before {
   max-width: var(--reading);
 }
 
+/* Whether Travis speaks his answers: blue while on, muted and without sound waves while off. */
+.voice-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-min);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border-color: transparent;
+  border-radius: var(--pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.voice-toggle[aria-pressed="true"] .icon {
+  color: var(--blue);
+}
+
+.voice-toggle[aria-pressed="false"] .voice-waves {
+  display: none;
+}
+
+.asked {
+  max-width: var(--reading);
+  margin: 0 auto var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
 .answer-card,
 .typed {
   width: 100%;

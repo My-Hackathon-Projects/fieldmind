@@ -79,7 +79,7 @@ export function transition(state, event) {
         ? into(state, THINKING, TRANSCRIBE) : step(state);
     case "heard":
       if (phase !== THINKING) return step(state);
-      return event.text.trim() ? step(state, ASK) : into(state, IDLE, UNHEARD);
+      return event.text.trim() ? step(state, ASK) : into(state, SPEAKING, UNHEARD);
     case "typed":
       return [IDLE, GREETING, SPEAKING].includes(phase) ? into(state, THINKING, ASK) : step(state);
     case "answered":
@@ -87,8 +87,9 @@ export function transition(state, event) {
     case "ended":
       if (phase === GREETING && !state.away) return into(state, LISTENING, RECORD);
       return phase === SPEAKING || phase === GREETING ? into(state, IDLE) : step(state);
-    case "failed":
-      return into(state, IDLE);
+    // Travis says what went wrong, then waits.
+    case "explain":
+      return phase === SPEAKING || phase === GREETING ? step(state) : into(state, SPEAKING, SPEAK);
     case "away": {
       const away = { ...state, away: true };
       return phase === LISTENING ? into(away, IDLE, CANCEL) : step(away);

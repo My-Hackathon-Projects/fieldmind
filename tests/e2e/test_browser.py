@@ -186,7 +186,12 @@ def open_paired(page: Page, stack: Stack) -> None:
 
 
 def tab(page: Page, name: str) -> Locator:
-    return page.get_by_role("tab", name=name, exact=True)
+    """The section's tab; on a phone the menu drawer is opened first, as a person would."""
+    section = page.get_by_role("tab", name=name, exact=True)
+    if not section.is_visible():
+        page.locator("#nav-toggle").click()
+        expect(section).to_be_visible()
+    return section
 
 
 def classify(page: Page, entry: str) -> None:
@@ -215,7 +220,7 @@ def expect_links_resolve(page: Page, area: Locator) -> None:
 
 
 def ask(page: Page, question: str) -> None:
-    tab(page, "Ask").click()
+    tab(page, "Ask Travis").click()
     page.locator("#ask-text").fill(question)
     page.locator("#ask-send").click()
 
@@ -284,6 +289,9 @@ def phone_page(playwright: Playwright, stack: Stack,
     outside.guard(context)
     page = context.new_page()
     open_paired(page, stack)
+    # The page hides the phone-only switch when it is opened on the laptop's own address, which
+    # the sandboxed phone has to use; a real phone reaches the laptop's Wi-Fi address instead.
+    page.evaluate("document.documentElement.classList.remove('on-laptop')")
     yield page
     context.close()
     assert not outside.urls, f"the phone tried to leave 127.0.0.1: {outside.urls}"
@@ -450,7 +458,7 @@ def test_hidden_problems_expand_the_next_entries(laptop: Page, stack: Stack) -> 
 
 def test_phone_mode_loads_both_models_on_the_phone(phone: Page) -> None:
     status = phone.locator("#log-ondevice-status")
-    phone.get_by_role("switch", name="On this phone").check()
+    phone.get_by_role("switch", name="Run models on this phone").check()
     expect(status).to_have_text(PHONE_SETTLED, timeout=PHONE_LOAD_TIMEOUT_MS)
     expect(status).to_contain_text(PHONE_READY)
 
@@ -480,9 +488,9 @@ def test_laptop_away_phone_still_labels_and_queues(phone: Page, stack: Stack) ->
     ask(phone, CITED_QUESTION)
     expect(phone.locator("#ask-away")).to_be_visible()
     expect(phone.locator("#ask-away")).to_contain_text(
-        "Ask and voice come back when the laptop is reachable.")
+        "Travis comes back when the laptop is reachable.")
     expect(phone.locator("#ask-message")).to_have_text(
-        "Ask comes back when the laptop is reachable.")
+        "I need the laptop to look through the reports. Connect to its Wi-Fi and ask me again.")
     tab(phone, "Hidden problems").click()
     expect(phone.locator("#hidden-away")).to_be_visible()
     tab(phone, "Log").click()

@@ -83,7 +83,7 @@ def test_a_model_server_that_is_down_keeps_the_start_it_message_and_the_alarm() 
     run = _page(API_GET, {"status": SERVICE_UNAVAILABLE,
                           "detail": "activity server is not reachable"})
 
-    assert run == {"shown": "activity server is not reachable. Start it on the laptop and retry.",
+    assert run == {"shown": "Activity server is not reachable. Start it on the laptop and retry.",
                    "serverDown": 1}
 
 

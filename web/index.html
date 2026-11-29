@@ -151,8 +151,13 @@
         </button>
         <p id="orb-caption" class="orb-caption" aria-live="polite">Hi, I’m Travis. How can I
           help you?</p>
+        <button id="ask-voice" class="voice-toggle" type="button" aria-pressed="true">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="voice-waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+          Speak answers
+        </button>
         <p id="ask-message" class="message" aria-live="polite"></p>
       </div>
+      <p id="ask-question" class="asked" hidden></p>
       <div id="ask-result" class="card result answer-card" hidden>
         <h2 class="result-title">Answer</h2>
         <p id="ask-answer" class="answer"></p>
