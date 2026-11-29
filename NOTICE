@@ -14,19 +14,30 @@ Volve daily drilling reports
   The data may not be sold. The dataset is not committed to this repository; the documentation
   quotes a few short entries as examples, under this same attribution.
 
-MODELS
+MODELS (downloaded and run on the laptop or the phone)
 
 Qwen3-0.6B (Qwen team, Alibaba Cloud)                 Apache License 2.0
   Base model of the fine-tuned classifiers and of the benchmark baseline.
   The activity classifier's training data includes 500 rows written by the distil labs teacher
   GLM-5.3 (zai.glm-5.3-low-thinking) through the distil labs platform; all other rows are
-  crew-labelled Volve entries.
-Qwen3-4B-Instruct-2507 (Qwen team, Alibaba Cloud)  Apache License 2.0
-  Answer model, run as a GGUF file converted by unsloth.
+  crew-labelled Volve entries. The problem classifier trained on crew-labelled rows only.
+Qwen3-4B-Instruct-2507 (Qwen team, Alibaba Cloud)     Apache License 2.0
+  Answer model, run as a GGUF file converted by unsloth (unsloth/Qwen3-4B-Instruct-2507-GGUF).
 Gradium Phonon 31m English (gradium/phonon-31m-en)    Apache License 2.0
   Text to speech. The multilingual 40m model (CC BY-NC) is not used.
-Whisper small.en (OpenAI), CTranslate2 conversion by Systran    MIT License
+Gradium Phonon voices (gradium/phonon-voices)         see the model card gradium/phonon-voices
+  The voice catalogue Phonon reads, including the voice "Trevor".
+Whisper small.en (OpenAI), CTranslate2 conversion by Systran (Systran/faster-whisper-small.en)
+                                                      MIT License
   Speech to text through faster-whisper.
+Gemma 3 1B and Gemma 3 4B, instruction-tuned (Google) Gemma Terms of Use; see the model cards
+                                                      google/gemma-3-1b-it and google/gemma-3-4b-it
+  Untrained baselines in the evaluation only, run on the build laptop; not part of the app.
+
+Run on the distil labs platform for training or comparison, not shipped or redistributed: the
+teacher GLM-5.3,
+the other student sizes trained for comparison (Qwen3.5-0.8B, Qwen3-1.7B, Qwen3.5-2B) and the cloud
+models compared (GPT-6.1 Terra, Kimi K3.1 Pro, Claude Sonnet 5.5).
 
 SOFTWARE VENDORED IN THIS REPOSITORY (web/vendor/wllama, run in the browser)
 
