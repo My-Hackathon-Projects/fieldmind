@@ -7,13 +7,13 @@ intervals equal those of the verification run of 28 November 2026.
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 
 import numpy as np
 
 RESAMPLES = 1000
 SEED = 20261128
 CI_PERCENTILES = (2.5, 97.5)
-HALF = 0.5
 
 Interval = tuple[float, float]
 Statistic = Callable[[np.ndarray], float]
@@ -61,5 +61,6 @@ def mcnemar(a_correct: Sequence[bool], b_correct: Sequence[bool]) -> McNemar:
     b_only = sum(b and not a for a, b in zip(a_correct, b_correct, strict=True))
     discordant = a_only + b_only
     smaller = min(a_only, b_only)
-    tail = sum(math.comb(discordant, k) for k in range(smaller + 1)) * HALF ** discordant
-    return McNemar(a_only=a_only, b_only=b_only, p_value=min(1.0, 2 * tail))
+    # An exact fraction: the binomial sum outgrows a float beyond about a thousand rows.
+    tail = Fraction(sum(math.comb(discordant, k) for k in range(smaller + 1)), 2 ** discordant)
+    return McNemar(a_only=a_only, b_only=b_only, p_value=min(1.0, float(2 * tail)))
