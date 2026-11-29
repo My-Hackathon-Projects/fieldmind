@@ -115,17 +115,17 @@ export function initPhoneMode(toggle, status, progress) {
   async function load() {
     showStatus(status, "Getting the models...");
     try {
-      const settings = await onDeviceModels();
-      const rules = { threshold: settings.alert.threshold,
-        terms: parseTerms(settings.alert.safety_terms) };
+      const spec = await onDeviceModels();
+      const rules = { threshold: spec.alert.threshold,
+        terms: parseTerms(spec.alert.safety_terms) };
       const onProgress = (step) => {
         if (toggle.checked) showProgress(status, progress, step);
       };
-      const problem = await warmModel(settings.problem, onProgress, problemProbability);
+      const problem = await warmModel(spec.problem, onProgress, problemProbability);
       showStatus(status, "Preparing the activity model on this phone...");
-      const { model: activity, missing } = await warmActivity(settings.activity, onProgress,
+      const { model: activity, missing } = await warmActivity(spec.activity, onProgress,
         { mark });
-      loaded = { problem, activity, settings, rules };
+      loaded = { problem, activity, spec, rules };
       showStatus(status, readyText(problem, activity, missing));
     } catch (err) {
       toggle.checked = false;
@@ -168,12 +168,12 @@ export function initPhoneMode(toggle, status, progress) {
     isReady: () => loaded !== null,
     // The activity is null when its model is not on this phone.
     async classify(text, earlier) {
-      const { problem, activity, settings, rules } = loaded;
+      const { problem, activity, spec, rules } = loaded;
       const input = modelInput(text, earlier);
       const begun = performance.now();
-      const probability = await problemProbability(problem.chat, settings.problem, input);
+      const probability = await problemProbability(problem.chat, spec.problem, input);
       const label = activity
-        ? await activityLabel(activity.chat, settings.activity, input) : null;
+        ? await activityLabel(activity.chat, spec.activity, input) : null;
       return { activity: label, decision: decideProblem(probability, text, rules),
         ms: performance.now() - begun };
     },
