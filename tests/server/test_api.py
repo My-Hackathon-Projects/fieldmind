@@ -505,13 +505,40 @@ def test_an_unreachable_model_server_is_named_in_a_503(path: str, body: dict[str
     assert api.store.inserted == []
 
 
-def test_a_model_server_error_is_a_502_without_its_reply() -> None:
+@pytest.mark.parametrize(("path", "body"), [
+    ("/api/classify", CLASSIFY),
+    ("/api/ask", ASK),
+    ("/api/entries", FIELD_ENTRY),
+])
+def test_a_model_server_error_is_a_502_without_its_reply(path: str, body: dict[str, Any]) -> None:
     api = Api(FakeLlm(ModelError("activity", f"returned HTTP 500: {SERVER_LEAK}")))
 
-    resp = api.client.post("/api/classify", headers=AUTH, json=CLASSIFY)
+    resp = api.client.post(path, headers=AUTH, json=body)
 
     assert resp.status_code == 502
     assert resp.json() == {"detail": "the activity model server returned an error"}
+    assert api.store.inserted == []
+
+
+@pytest.mark.parametrize(("headers", "status_code"), [({}, 401), (AUTH, 404)])
+def test_an_unknown_api_path_is_named_only_to_a_paired_phone(
+        api: Api, headers: dict[str, str], status_code: int) -> None:
+    assert api.client.get("/api/missing", headers=headers).status_code == status_code
+
+
+@pytest.mark.parametrize("path", ["/api/wellbores", "/api/stats", "/api/ondevice",
+                                  "/api/health"])
+def test_a_read_only_api_route_refuses_a_post(api: Api, path: str) -> None:
+    assert api.client.post(path, headers=AUTH).status_code == 405
+
+
+# A GET that matches no API route falls through to the app files, which have no such file.
+@pytest.mark.parametrize("path", ["/api/classify", "/api/entries", "/api/ask", "/api/tts",
+                                  "/api/stt"])
+def test_a_get_on_a_post_only_api_route_is_not_found(api: Api, path: str) -> None:
+    assert api.client.get(path, headers=AUTH).status_code == 404
+    assert api.llm.calls == 0
+    assert api.voice.heard == []
 
 
 @pytest.mark.parametrize(("path", "body"), [
@@ -606,6 +633,53 @@ def test_a_file_that_is_not_served_is_not_named_in_the_404(model_api: Api) -> No
     resp = model_api.client.get("/models/other.gguf")
 
     assert resp.json() == {"detail": "not served"}
+
+
+def test_a_model_file_takes_only_get_and_head(model_api: Api) -> None:
+    assert model_api.client.post("/models/problem.gguf").status_code == 405
+
+
+def test_ondevice_fails_without_naming_a_classifier_file_removed_after_start(
+        model_api: Api, tmp_path: Path) -> None:
+    removed = tmp_path / "fm-problem-q8_0.gguf"
+    removed.unlink()
+    client = TestClient(model_api.client.app, raise_server_exceptions=False)
+
+    resp = client.get("/api/ondevice", headers=AUTH)
+
+    assert resp.status_code == 500
+    assert str(tmp_path) not in resp.text
+
+
+def test_an_unknown_app_file_is_404_with_the_security_headers(api: Api) -> None:
+    resp = api.client.get("/missing.js")
+
+    assert resp.status_code == 404
+    assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+def test_the_app_shell_refuses_a_write(api: Api) -> None:
+    assert api.client.post("/").status_code == 405
+
+
+@pytest.mark.parametrize("path", ["/../server/settings.py", "/js/../../server/settings.py",
+                                  "/../.env"])
+def test_a_raw_dot_dot_path_outside_the_app_folder_is_not_found(api: Api, path: str) -> None:
+    statuses: list[int] = []
+
+    async def receive() -> dict[str, Any]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: MutableMapping[str, Any]) -> None:
+        if message["type"] == "http.response.start":
+            statuses.append(message["status"])
+
+    async def fetch() -> None:
+        await api.client.app(asgi_scope("GET", path, []), receive, send)
+
+    asyncio.run(fetch())
+
+    assert statuses == [404]
 
 
 @pytest.mark.parametrize("path", ["/models/../models/other.gguf", "/models/../README.md",
