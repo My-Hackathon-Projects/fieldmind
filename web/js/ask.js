@@ -262,6 +262,9 @@ export function initAsk() {
   window.addEventListener(LAPTOP_EVENT, (event) => {
     away.hidden = event.detail.reachable;
     dispatch({ type: event.detail.reachable ? "back" : "away" });
+    if (event.detail.reachable && [ASK_AWAY, VOICE_AWAY].includes(message.textContent)) {
+      showStatus(message, "");
+    }
   });
 
   byId("ask-speak").addEventListener("click", () => {

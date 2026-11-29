@@ -9,6 +9,7 @@
   /* Glass surfaces. --surface-solid stands in where backdrop blur is not supported. */
   --surface: rgb(22 32 52 / 62%);
   --surface-solid: #131c2e;
+  --surface-sticky: rgb(14 21 36 / 88%);
   --surface-raised: rgb(255 255 255 / 4%);
   --field: rgb(6 10 20 / 55%);
   --border: rgb(148 163 184 / 18%);
@@ -251,11 +252,22 @@ h3 {
     -webkit-backdrop-filter: blur(18px) saturate(140%);
     backdrop-filter: blur(18px) saturate(140%);
   }
+
+  /* The tabs stay on top of scrolling content, so they let less of it through. */
+  .tabs {
+    background: var(--surface-sticky);
+  }
 }
 
 .card {
   padding: var(--space-5);
   border-radius: var(--radius-lg);
+}
+
+/* Clear of the sticky tabs when a card or a cited entry is scrolled to. */
+.card,
+.entry {
+  scroll-margin-top: 96px;
 }
 
 .card-title {
@@ -405,6 +417,10 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+.actions button {
+  padding: 0 var(--space-3);
 }
 
 .primary {
@@ -788,10 +804,30 @@ tbody tr:hover {
 summary {
   display: flex;
   align-items: center;
+  gap: var(--space-3);
   min-height: var(--tap-min);
   color: var(--accent-text);
   font-weight: 700;
+  list-style: none;
   cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(-45deg);
+  transition: transform var(--fast) ease;
+}
+
+details[open] > summary::before {
+  transform: rotate(45deg);
 }
 
 #hidden-more {
@@ -843,11 +879,12 @@ summary {
   pointer-events: none;
 }
 
+/* The halo fades through its gradient alone: a blur filter here is clipped to a visible box
+   inside the blurred glass card. */
 .orb-halo {
-  inset: -12%;
-  background: radial-gradient(circle, rgb(255 176 32 / 42%), rgb(255 122 69 / 16%) 45%,
+  inset: -14%;
+  background: radial-gradient(circle, rgb(255 176 32 / 42%) 30%, rgb(255 122 69 / 14%) 52%,
     transparent 70%);
-  filter: blur(22px);
   opacity: calc(0.55 + var(--level) * 0.45);
   transition: opacity var(--fast) ease, background var(--slow) ease;
 }
@@ -871,35 +908,33 @@ summary {
       transparent 46%),
     radial-gradient(circle at 44% 38%, var(--accent) 0%, #ff8a1f 30%, #e8551b 55%, #7c240a 80%,
       #1f0a04 100%);
-  box-shadow: inset -22px -30px 60px rgb(6 10 24 / 70%), inset 10px 14px 30px rgb(255 236 200 / 22%),
-    0 24px 80px -12px rgb(255 140 40 / 45%);
+  box-shadow: inset -22px -30px 60px rgb(6 10 24 / 70%), inset 10px 14px 30px rgb(255 236 200 / 22%);
   transition: filter var(--slow) ease;
   animation: breathe 6s ease-in-out infinite;
 }
 
+/* Soft colour blobs that turn inside the sphere. The layers use no blur filter or blend mode:
+   inside the blurred glass card those render in visible tiles on some GPUs. */
 .orb-swirl {
-  inset: -25%;
-  background: conic-gradient(from 0deg, rgb(255 176 32 / 0%), rgb(255 220 140 / 90%),
-    rgb(125 211 252 / 80%), rgb(255 90 40 / 85%), rgb(255 176 32 / 0%));
-  filter: blur(20px);
-  mix-blend-mode: overlay;
-  opacity: 0.9;
+  inset: -10%;
+  background:
+    radial-gradient(circle at 28% 72%, rgb(255 80 30 / 70%), transparent 38%),
+    radial-gradient(circle at 70% 26%, rgb(255 226 150 / 60%), transparent 36%),
+    radial-gradient(circle at 74% 76%, rgb(125 211 252 / 55%), transparent 34%);
   animation: spin 18s linear infinite;
 }
 
 .orb-core {
   inset: 24%;
-  background: radial-gradient(circle, rgb(255 250 235 / 85%), rgb(255 200 90 / 35%) 42%,
+  background: radial-gradient(circle, rgb(255 250 235 / 70%), rgb(255 200 90 / 28%) 38%,
     transparent 70%);
-  filter: blur(10px);
   opacity: calc(0.4 + var(--level) * 0.6);
   transition: opacity var(--fast) ease;
 }
 
 .orb-shine {
   inset: 9% 32% 58% 16%;
-  background: radial-gradient(ellipse at center, rgb(255 255 255 / 55%), transparent 70%);
-  filter: blur(6px);
+  background: radial-gradient(ellipse at center, rgb(255 255 255 / 50%), transparent 70%);
 }
 
 .orb::before,
@@ -936,7 +971,6 @@ summary {
 }
 
 .orb[data-state="thinking"] .orb-swirl {
-  opacity: 0.95;
   animation-duration: 1.4s;
 }
 
@@ -954,8 +988,8 @@ summary {
 }
 
 .orb[data-state="speaking"] .orb-halo {
-  background: radial-gradient(circle, rgb(255 190 80 / 50%), rgb(125 211 252 / 18%) 50%,
-    transparent 72%);
+  background: radial-gradient(circle, rgb(255 190 80 / 50%) 30%, rgb(125 211 252 / 18%) 54%,
+    transparent 70%);
 }
 
 .orb[data-state="speaking"]::after {
@@ -1128,7 +1162,10 @@ summary {
     transform: none;
   }
 
+  /* Without the ripples, listening shows as a still ring outside the sphere. */
   .orb[data-state="listening"]::before {
+    inset: -2%;
+    border-width: 3px;
     opacity: 1;
   }
 }
