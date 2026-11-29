@@ -43,6 +43,9 @@ the phone itself; nothing leaves those two devices.
 
 Demo video: link to come.
 
+Trained classifiers and their model card:
+[Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers) on Hugging Face.
+
 ## Results
 
 All scores are on whole wells no model trained on (F-10, and F-11 with its sidetracks), against the
@@ -155,7 +158,19 @@ Before make serve, once:
    .cache/huggingface folder, download Systran/faster-whisper-small.en and gradium/phonon-31m-en
    (revision 92741c5b07d085ff840e26fea8ce43110b87852f), and gradium/phonon-voices into
    models/hf/phonon-voices.
-3. Build the two classifiers with the make gguf command, once with TASK set to activity and SLM to
+3. Download the two classifiers, 639 MB each, from the Hugging Face repository
+   [Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers) into
+   models/, and check them against their SHA-256 sums:
+
+   ```bash
+   .venv/bin/hf download Icon1c/fieldmind-classifiers fm-activity-q8_0.gguf fm-problem-q8_0.gguf --local-dir models/
+   shasum -a 256 -c <<'EOF'
+   bb362a1634046cfbc28e9ca79f0b3d7a69692007ea720a309844159097054ad8  models/fm-activity-q8_0.gguf
+   994f65799f742eea7227bcb3faee1c14bc9d0c978715c6ca10dd4543189efd39  models/fm-problem-q8_0.gguf
+   EOF
+   ```
+
+   To rebuild them instead, run the make gguf command, once with TASK set to activity and SLM to
    0fa3da26-cde7-4a80-8df4-ba90bb5d6b80, once with TASK set to problem and SLM to
    2142df14-dfe8-44c9-baca-3550ce79518b. This needs the distil CLI (command-line tool) logged in to
    the team's distil labs account, and llama.cpp's converter; without the files, make serve names
