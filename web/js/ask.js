@@ -183,9 +183,13 @@ export function initAsk() {
       if (text.trim()) textbox.value = text.trim();
       dispatch({ type: "heard", text });
     } catch (err) {
-      if (err.status === UNREACHABLE) showStatus(message, VOICE_AWAY);
-      else if (err.status === UNUSABLE_RECORDING) showStatus(message, NO_SPEECH);
-      else showError(message, err);
+      const calm = { [UNREACHABLE]: VOICE_AWAY, [UNUSABLE_RECORDING]: NO_SPEECH }[err.status];
+      if (calm) {
+        console.warn("The spoken question was not transcribed", err);
+        showStatus(message, calm);
+      } else {
+        showError(message, err);
+      }
       dispatch({ type: "failed" });
     }
   }
@@ -231,8 +235,12 @@ export function initAsk() {
       audio.addEventListener("pause", () => dispatch({ type: "ended" }), { once: true });
       pulse(wav);
     } catch (err) {
-      if (err.status === UNREACHABLE) showStatus(message, `${answered} ${SPEECH_AWAY}`);
-      else showError(message, new Error(`${answered} The spoken answer failed: ${err.message}`));
+      if (err.status === UNREACHABLE) {
+        console.warn("The answer was not spoken", err);
+        showStatus(message, `${answered} ${SPEECH_AWAY}`);
+      } else {
+        showError(message, new Error(`${answered} The spoken answer failed: ${err.message}`));
+      }
       dispatch({ type: "ended" });
     }
   }
