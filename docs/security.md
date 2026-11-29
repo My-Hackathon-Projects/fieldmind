@@ -210,7 +210,9 @@ audit.
   page headers disagree with its footer is not refused by those checks. `make raw-data` downloads
   the dataset at a pinned revision.
 - **GitHub IP allow list.** Restricting the organisation to known addresses needs GitHub
-  Enterprise Cloud, which the team does not have.
+  Enterprise Cloud, which the team does not have, and would also block the GitHub-hosted runners
+  that CI uses. Instead, every organisation member must use two-factor authentication (required
+  since 29 November 2026). Aikido records this finding as accepted with that reason.
 - **Labels can be steered by the text.** An instruction written into an entry changed the label in
   2 of 10 crafted entries for each classifier in the verification run of 28 November 2026; the
   grammar keeps every answer inside the label set.
