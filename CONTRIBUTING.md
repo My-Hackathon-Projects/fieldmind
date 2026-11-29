@@ -27,7 +27,7 @@ When the change touches the models, the data or the problem decision, also run:
 - make evaluate, and check that results/metrics.json has no diff unless the change is meant to
   move a number; say which number moved and why in the pull request
 - make e2e on a Mac with the models present (every feature with outbound network denied)
-- make check-requirements, which rewrites docs/requirements.md
+- make check-requirements, which rewrites docs/REQUIREMENTS.md
 
 To run the same checks in Linux, build the image from a git clone with docker build -t
 fieldmind-checks . and run it with docker run --rm fieldmind-checks. The app itself needs

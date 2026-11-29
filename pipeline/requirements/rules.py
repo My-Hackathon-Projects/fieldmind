@@ -9,7 +9,7 @@ from pipeline.requirements.model import README, Context, Result, Status
 from pipeline.requirements.partners import AIKIDO, aikido_screenshots
 
 DOCS = Path("docs")
-GENERATED_DOC = DOCS / "requirements.md"
+GENERATED_DOC = DOCS / "REQUIREMENTS.md"
 REQUIREMENT_FILES = (Path("requirements.in"), Path("requirements-build.in"))
 REPO_VIEW = ("gh", "repo", "view", "--json", "visibility,url")
 PUBLIC = "PUBLIC"

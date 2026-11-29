@@ -79,7 +79,7 @@ def test_every_tool_must_be_named(tmp_path: Path, make_ctx: MakeContext) -> None
 
 def test_missing_tools_are_listed(tmp_path: Path, make_ctx: MakeContext) -> None:
     _docs_root(tmp_path, "FastAPI. We use many datasets.")
-    (tmp_path / "docs" / "requirements.md").write_text(TOOLS + "python-dotenv `datasets`")
+    (tmp_path / rules.GENERATED_DOC).write_text(TOOLS + "python-dotenv `datasets`")
 
     result = rules.every_tool_documented(make_ctx(tmp_path))
 

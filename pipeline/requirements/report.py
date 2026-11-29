@@ -1,4 +1,4 @@
-"""Run every check and render the results for the terminal and for docs/requirements.md."""
+"""Run every check and render the results for the terminal and for docs/REQUIREMENTS.md."""
 
 from collections import Counter
 from collections.abc import Sequence

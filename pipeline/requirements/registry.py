@@ -3,13 +3,13 @@
 from pipeline.requirements import distillation, offline, partners, rules, track
 from pipeline.requirements.model import Check, Entry, Requirement
 
-TRACK = "Going Offline track (distil labs hackathon guide, docs/workshop-transcript.md)"
-WORKSHOP = "docs/workshop-transcript.md"
-HACKATHON_GUIDE = "distil labs hackathon guide (installed with distil skill install)"
+WORKSHOP = "the distil labs workshop of 28 November 2026"
+HACKATHON_GUIDE = "the distil labs hackathon guide"
+TRACK = f"Going Offline track ({HACKATHON_GUIDE} and {WORKSHOP})"
 PROOF = "Proof of distillation (distil/provenance.json)"
-PARTNER = "Big Berlin Hack partner technologies (README.md, Partner technologies)"
-RULES = "Big Berlin Hack rules (docs/architecture.md, Hackathon requirements)"
-OFFLINE = "FieldMind offline claim (README, What runs offline)"
+PARTNER = "Big Berlin Hack partner technologies (README.md, Tech stack and partners)"
+RULES = "Big Berlin Hack rules"
+OFFLINE = "FieldMind offline claim (docs/ARCHITECTURE.md, the offline boundary)"
 DATA = "Volve data licence (NOTICE)"
 
 
@@ -26,7 +26,7 @@ REQUIREMENTS = (
            track.lift_reported),
     _entry("TRACK-4", WORKSHOP, "The final model runs on the team's own hardware",
            offline.runs_on_own_hardware),
-    _entry("TRACK-5", f"{WORKSHOP}; docs/architecture.md, Hackathon requirements",
+    _entry("TRACK-5", f"{WORKSHOP}; {RULES}",
            "The hardware is stated at submission (chip, RAM and phone)", track.hardware_stated),
     _entry("TRACK-6", WORKSHOP, "Thinking is the same in training and in use",
            track.thinking_consistent),

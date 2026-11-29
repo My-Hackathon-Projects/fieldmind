@@ -1,4 +1,4 @@
-"""Check every requirement, print the table, write docs/requirements.md; exit 1 on any FAIL."""
+"""Check every requirement, print the table, write docs/REQUIREMENTS.md; exit 1 on any FAIL."""
 
 import sys
 
@@ -6,8 +6,9 @@ from pipeline.config import ROOT
 from pipeline.requirements.model import default_context
 from pipeline.requirements.registry import REQUIREMENTS
 from pipeline.requirements.report import console, evaluate, failed, markdown
+from pipeline.requirements.rules import GENERATED_DOC
 
-DOC = ROOT / "docs" / "requirements.md"
+DOC = ROOT / GENERATED_DOC
 
 
 def main() -> int:

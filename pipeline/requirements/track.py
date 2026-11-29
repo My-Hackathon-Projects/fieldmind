@@ -34,11 +34,11 @@ THINKING_ON = re.compile(r"enable_thinking[\"']?\s*:\s*(true|True)")
 THINKING_KEY = re.compile(r"^\s*-?\s*[\w.]*(think|reason)[\w.]*\s*:", re.MULTILINE | re.IGNORECASE)
 THINK_TAG = "<think>"
 CLIENT_THINKING_OFF = '"enable_thinking": False'
-DEMO = Path("docs") / "demo.md"
-# The header row of the table the demo shows on stage: the student's score next to the teacher's.
+DEMO = Path("docs") / "DATASET_AND_MODELS.md"
+# The header row of the table the demo shows: the student's score next to the teacher's.
 STAGE_TABLE_HEADER = "| | Teacher GLM-5.3 | FieldMind |"
 SHORT_DIGEST = 12
-ITERATIONS_DOC = "docs/model.md, section 4 (Training iterations)"
+ITERATIONS_DOC = f"{DEMO}, Training iterations"
 LEDGER_COLUMNS = ("Hypothesis", "Change", "SLM")
 QUANT_FIELDS = ("f16", "q8_0")
 INTERVAL_ENDS = 2
