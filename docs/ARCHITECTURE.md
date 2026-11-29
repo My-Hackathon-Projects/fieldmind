@@ -11,7 +11,7 @@ out of reach. How each part is built and why: [Technical design](TECHNICAL_DESIG
 ```mermaid
 flowchart LR
     subgraph PHONE["Phone: Safari or home-screen app"]
-        UI["Log, Ask Travis, Hidden problems<br/>and Dashboard tabs"]
+        UI["Log, Ask Travis, Hidden problems<br/>and Dashboard"]
         OD["Both classifiers on the phone<br/>wllama: llama.cpp in WebAssembly"]
         OB[("Outbox<br/>entries waiting for the laptop")]
         UI --> OD
@@ -54,8 +54,8 @@ flowchart LR
 **Log an entry.** The phone sends the entry, up to two earlier entries and an optional wellbore.
 The laptop asks the activity and problem servers and looks up three similar past entries at the same
 time, applies the problem decision, and returns the label, the decision with its reasons, and the
-similar entries. With a wellbore, the entry is stored and added to the index. With "On this phone"
-switched on, the phone labels the entry itself with the same files, prompts, threshold and safety
+similar entries. With a wellbore, the entry is stored and added to the index. With "Run models on this
+phone" switched on, the phone labels the entry itself with the same files, prompts, threshold and safety
 terms, and puts an entry logged with a wellbore in its outbox.
 
 **What fixed it last time.** For a problem entry the laptop returns up to three past crew-flagged

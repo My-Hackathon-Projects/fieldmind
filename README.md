@@ -165,7 +165,7 @@ Before make serve, once:
 
 make serve starts the three model servers, waits until they are ready, serves the app over HTTPS and
 prints a pairing QR (quick response) code in the terminal; scan it with the phone on the same
-network. To use the phone without the laptop, switch on "On this phone" on the Log tab once while the
+network. To use the phone without the laptop, switch on "Run models on this phone" in Log once while the
 laptop is reachable. Ctrl+C stops everything. The make e2e command runs every feature with outbound
 network denied; make check-requirements writes [Requirements](docs/REQUIREMENTS.md). To run the
 checks in Linux, build the Dockerfile (see [Contributing](CONTRIBUTING.md)).

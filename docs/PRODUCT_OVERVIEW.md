@@ -37,11 +37,11 @@ directions, and nothing leaves the laptop and the phone.
 
 | Feature | Where it runs | What the user sees |
 | --- | --- | --- |
-| Activity label (16 labels) | Laptop, or the phone with "On this phone" switched on | The activity code for the entry and the time it took |
+| Activity label (16 labels) | Laptop, or the phone with "Run models on this phone" switched on | The activity code for the entry and the time it took |
 | Problem alert | Laptop and phone, same rules | A red Problem or green OK badge and the reason: the crew-convention model, a named safety term (for example stuck pipe or overpull), or both, with the model's problem probability |
 | Similar past entries | Laptop | The three past report entries most like the new one |
 | What fixed it last time | Laptop | For a problem entry: up to three past incidents, each with "What happened" and "What the report logged next", numbered citations, and a spoken summary quoted from the top incident's own entries (no model writes it) |
-| Ask Travis | Laptop, from the voice orb at the centre of the Ask Travis tab or by typing | A short answer that cites numbered past entries, a Sources list, and the answer read aloud |
+| Ask Travis | Laptop, by voice (tap Travis, speak, tap again) or by typing | Travis greets on the first tap; then the question shown as "You asked", a short answer that cites numbered past entries, a Sources list, and the answer read aloud in Travis's voice |
 | Hidden problems | Laptop | Past entries logged as OK by the crew that FieldMind flags, grouped by wellbore and day, filterable by wellbore and by reason (model, safety term or both), with the next entries of the same report |
 | Dashboard | Laptop | Problem hours by wellbore and activity |
 | Voice in and out | Laptop | Speech to text for entries and questions (with an editable transcript), text to speech for answers |
@@ -63,8 +63,8 @@ flowchart TD
     E --> F["Next morning: toolpusher checks Hidden problems; engineer uses Ask Travis"]
 ```
 
-1. **Before the shift.** The phone is paired with the laptop. On the Log tab the driller has
-   switched on "On this phone" once, so both classifiers are stored on the phone, and has chosen
+1. **Before the shift.** The phone is paired with the laptop. In Log the driller has switched on
+   "Run models on this phone" once, so both classifiers are stored on the phone, and has chosen
    the wellbore.
 2. **02:40, the string will not come up.** The driller taps "Tap to speak" and says: "Pipe stuck at
    2,750 m. Worked pipe with 40 tonnes overpull, no success." The laptop turns the speech into
