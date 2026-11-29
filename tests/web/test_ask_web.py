@@ -72,3 +72,11 @@ def test_every_citation_in_the_answer_links_to_a_source_shown_under_it() -> None
     assert shown["links"] == ["#source-1", "#source-2"]
     assert {link.removeprefix("#") for link in shown["links"]} <= set(shown["ids"])
     assert shown["shown"] is True
+
+
+@needs_node
+def test_audio_that_started_counts_as_the_laptop_speaking() -> None:
+    playing = "m.laptopAudioStarted({ paused: false, currentTime: 0 })"
+    played_then_paused = "m.laptopAudioStarted({ paused: true, currentTime: 1.2 })"
+    never_started = "m.laptopAudioStarted({ paused: true, currentTime: 0 })"
+    assert _ask(f"[{playing}, {played_then_paused}, {never_started}]", None) == [True, True, False]

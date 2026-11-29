@@ -76,6 +76,13 @@ function silentWav() {
 
 // iOS Safari lets a media element play from script only after it has played inside a tap.
 // The spoken answer arrives after several awaits, so the element plays silence here first.
+// iOS can reject play() while the clip goes on playing, for example when an earlier play() of
+// the same element is interrupted. Audio that started is the laptop's voice speaking, so the
+// device voice must not say the line again.
+export function laptopAudioStarted(audio) {
+  return !audio.paused || audio.currentTime > 0;
+}
+
 export function unlockAudio(audio) {
   silenceUrl ||= URL.createObjectURL(silentWav());
   audio.src = silenceUrl;
@@ -296,6 +303,12 @@ export function initAsk() {
         if (err.name === AUTOPLAY_REFUSED) {
           console.warn("The browser held Travis's voice until the next tap", err);
           ended();
+          return LAPTOP;
+        }
+        if (laptopAudioStarted(audio)) {
+          console.warn("The laptop voice reported an error but is playing; not repeating it", err);
+          if (audio.paused) ended();
+          else audio.addEventListener("pause", ended, { once: true });
           return LAPTOP;
         }
         console.warn("Travis speaks with the device voice: the laptop voice failed", err);
