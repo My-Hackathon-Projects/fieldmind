@@ -8,6 +8,10 @@ cost $1.35 for both tasks together (about $0.68 per task), and one 400-row evalu
 model cost about $1.64 (GLM-5.3) to $3.25 (the frontier group average). Converting and quantising
 a model on the laptop costs nothing.
 
+Terms: a GGUF file is llama.cpp's model format; F16 stores the weights at 16 bits, Q8_0 (the
+shipped files) at 8 bits and Q4_K_M at about 4 bits. Macro-F1 is the F1 score (the balance of
+precision and recall) of each activity label, averaged over the 16 labels.
+
 | # | Change | Why (evidence) | Impact | Cost |
 | --- | --- | --- | --- | --- |
 | 1 | Remove training rows whose entry is near-identical to a test-well entry, and blank earlier-entry lines that repeat a test-well entry; then retrain both students | Exact repeats are already removed. Still, 33 of 3,038 test-well entries (1.1%) have a training entry at word-and-pair cosine 0.9 or above (19 of them identical after removing case and punctuation), and 419 training rows carry a test-well entry's text, after removing case and punctuation, as an earlier entry (58 test-well entries) [leakage in results/metrics.json]. All are generic rig-floor lines from training wells ("Performed choke drill."). Pinned in `tests/pipeline/fixtures/known_overlap.json` | 5 of the 400 scored rows are affected, so accuracy can move by at most 1.25 points; the held-out claim becomes clean rather than "no exact repeats" | Both students, about $1.35; then update the fixture |
