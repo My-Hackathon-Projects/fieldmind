@@ -162,6 +162,9 @@ Before make serve, once:
 5. In a .env file, set FM_TOKEN to a random pairing token of at least 32 characters and FM_HOST_IP to
    the laptop's address in the certificate. Without FM_HOST_IP the server listens on 127.0.0.1 only
    and no phone can reach it. Every other setting is listed in server/settings.py.
+6. Once the classifiers are in models/, run make flags. It labels every past entry with the problem
+   model for Hidden problems (about 10 minutes on the laptop above); until then that view says it is
+   not ready.
 
 make serve starts the three model servers, waits until they are ready, serves the app over HTTPS and
 prints a pairing QR (quick response) code in the terminal; scan it with the phone on the same
