@@ -37,42 +37,43 @@ def test_travis_speaks_with_the_laptop_voice_and_falls_back_to_the_device(
     assert _speech("m.speechRoute(inputs)", case) == route
 
 
-VOICES = [
-    {"name": "Thomas", "lang": "fr-FR", "localService": True, "default": True},
-    {"name": "Google UK English Female", "lang": "en-GB", "localService": False, "default": False},
-    {"name": "Samantha", "lang": "en-US", "localService": True, "default": False},
-    {"name": "Google UK English Male", "lang": "en-GB", "localService": False, "default": False},
-    {"name": "Daniel (Enhanced)", "lang": "en_GB", "localService": True, "default": False},
-]
+def _voice(name: str, lang: str = "en-US", *, local: bool = True) -> dict[str, Any]:
+    return {"name": name, "lang": lang, "localService": local, "default": False}
+
+
+def _chosen(voices: list[dict[str, Any]], *, online: bool = True) -> Any:
+    return _speech("m.chooseVoice(inputs.voices, { online: inputs.online })?.name ?? null",
+                   {"voices": voices, "online": online})
 
 
 @needs_node
-def test_travis_speaks_with_a_male_english_voice_on_the_device_first() -> None:
-    assert _speech("m.chooseVoice(inputs)?.name", VOICES) == "Daniel (Enhanced)"
+def test_fred_and_the_other_novelty_voices_are_never_chosen() -> None:
+    assert _chosen([_voice("Fred"), _voice("Zarvox"), _voice("Grandpa (English (US))")]) is None
+    assert _chosen([_voice("Fred"), _voice("Samantha")]) == "Samantha"
 
 
 @needs_node
-def test_an_american_male_voice_comes_before_a_british_one() -> None:
-    voices = [{"name": "Daniel", "lang": "en-GB", "localService": True, "default": True},
-              {"name": "Aaron", "lang": "en-US", "localService": True, "default": False}]
-    assert _speech("m.chooseVoice(inputs)?.name", voices) == "Aaron"
+def test_an_enhanced_voice_beats_a_plain_one() -> None:
+    assert _chosen([_voice("Aaron"), _voice("Samantha (Enhanced)")]) == "Samantha (Enhanced)"
 
 
 @needs_node
-def test_a_male_network_voice_comes_before_an_english_voice_that_is_not_known_male() -> None:
-    assert _speech("m.chooseVoice(inputs)?.name", VOICES[:4]) == "Google UK English Male"
+def test_a_natural_male_voice_comes_before_any_other_american_voice() -> None:
+    assert _chosen([_voice("Samantha"), _voice("Evan"), _voice("Daniel", "en-GB")]) == "Evan"
 
 
 @needs_node
-def test_without_a_known_male_voice_an_english_voice_on_the_device_is_used() -> None:
-    assert _speech("m.chooseVoice(inputs)?.name", VOICES[:3]) == "Samantha"
+def test_an_online_voice_is_chosen_only_while_the_network_is_there() -> None:
+    voices = [_voice("Microsoft Guy Online (Natural)", local=False), _voice("Samantha")]
+    assert _chosen(voices, online=True) == "Microsoft Guy Online (Natural)"
+    assert _chosen(voices, online=False) == "Samantha"
 
 
 @needs_node
-def test_a_network_english_voice_is_used_when_no_english_voice_is_on_the_device() -> None:
-    assert _speech("m.chooseVoice(inputs)?.name", VOICES[:2]) == "Google UK English Female"
+def test_another_english_voice_is_used_when_there_is_no_american_one() -> None:
+    assert _chosen([_voice("Thomas", "fr-FR"), _voice("Daniel", "en_GB")]) == "Daniel"
 
 
 @needs_node
 def test_without_an_english_voice_the_browser_default_is_left_to_choose() -> None:
-    assert _speech("m.chooseVoice(inputs) ?? null", VOICES[:1]) is None
+    assert _chosen([_voice("Thomas", "fr-FR")]) is None

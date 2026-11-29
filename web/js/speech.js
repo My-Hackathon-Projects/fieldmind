@@ -2,12 +2,20 @@ export const LAPTOP = "laptop";
 export const DEVICE = "device";
 export const SILENT = "silent";
 const ENGLISH = /^en([-_]|$)/i;
-// Travis is an American man, as the laptop's voice is: system voices known to be male, by the
-// start of their names, American ones first, then British, in order of preference.
-export const MALE_VOICES = ["Aaron", "Alex", "Fred", "Microsoft Guy", "Microsoft Andrew",
-  "Microsoft Christopher", "Microsoft Eric", "Daniel", "Arthur", "Oliver",
-  "Google UK English Male", "Rishi", "Gordon"];
+const AMERICAN = /^en[-_]US$/i;
+const QUALITY = /\((Enhanced|Premium)\)/;
+// Old macOS novelty and Eloquence voices sound robotic or comic; Travis never uses them.
+export const NOVELTY_VOICES = ["Fred", "Albert", "Bad News", "Bahh", "Bells", "Boing", "Bubbles",
+  "Cellos", "Good News", "Jester", "Junior", "Kathy", "Organ", "Ralph", "Superstar", "Trinoids",
+  "Whisper", "Wobble", "Zarvox", "Eddy", "Flo", "Grandma", "Grandpa", "Reed", "Rocko", "Sandy",
+  "Shelley"];
+// Travis is an American man, as the laptop's voice is: natural male voices, by the start of
+// their names, in order of preference. The Microsoft ones are online voices.
+export const MALE_VOICES = ["Aaron", "Evan", "Nathan", "Tom", "Alex", "Google US English",
+  "Microsoft Guy", "Microsoft Andrew", "Microsoft Christopher", "Microsoft Eric"];
 const LANGUAGE = "en-US";
+const RATE = 1;
+const PITCH = 1;
 
 // The laptop's voice while it answers; the browser's own voice when the laptop is away or its
 // voice failed, so Travis is always heard where the device can speak at all.
@@ -16,16 +24,19 @@ export function speechRoute({ reachable, laptopFailed, onDevice }) {
   return onDevice ? DEVICE : SILENT;
 }
 
-// The first male English voice in the order of MALE_VOICES, then any English one; a voice on
-// the device comes before a network one, since iOS and macOS speak those without a network.
-export function chooseVoice(voices) {
-  const english = voices.filter((voice) => ENGLISH.test(voice.lang));
-  const local = (list) => list.find((voice) => voice.localService);
-  for (const name of MALE_VOICES) {
-    const named = english.filter((voice) => voice.name.startsWith(name));
-    if (named.length) return local(named) ?? named[0];
-  }
-  return local(english) ?? english[0] ?? null;
+const named = (voice, names) => names.some((name) => voice.name.startsWith(name));
+
+// An Enhanced or Premium voice first, then a natural male one, then any American voice, then any
+// English one; a voice that needs the network only while there is one.
+export function chooseVoice(voices, { online = true } = {}) {
+  const usable = voices.filter((voice) => ENGLISH.test(voice.lang)
+    && !named(voice, NOVELTY_VOICES) && (voice.localService || online));
+  const quality = usable.filter((voice) => QUALITY.test(voice.name));
+  const maleFirst = (list) => list.find((voice) => named(voice, MALE_VOICES)) ?? list[0];
+  const male = MALE_VOICES.map((name) => usable.find((voice) => voice.name.startsWith(name)))
+    .find(Boolean);
+  return maleFirst(quality) ?? male ?? usable.find((voice) => AMERICAN.test(voice.lang))
+    ?? usable[0] ?? null;
 }
 
 // The browser's speech synthesis. say() settles when the speech ends or is stopped, and reports
@@ -44,7 +55,9 @@ export function createDeviceVoice(synthesis = window.speechSynthesis) {
       return new Promise((resolve, reject) => {
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = LANGUAGE;
-        utterance.voice = chooseVoice(synthesis.getVoices());
+        utterance.voice = chooseVoice(synthesis.getVoices(), { online: navigator.onLine });
+        utterance.rate = RATE;
+        utterance.pitch = PITCH;
         utterance.onboundary = onWord;
         utterance.onend = resolve;
         utterance.onerror = (event) => {

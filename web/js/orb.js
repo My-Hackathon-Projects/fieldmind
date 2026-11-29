@@ -4,7 +4,9 @@ export const THINKING = "thinking";
 export const SPEAKING = "speaking";
 export const AWAY = "away";
 export const GREETING = "greeting";
-export const VIEWS = [IDLE, GREETING, LISTENING, THINKING, SPEAKING, AWAY];
+// Idle before Travis has said hello: the hello is shown, and the first tap says it.
+export const HELLO_VIEW = "hello";
+export const VIEWS = [IDLE, HELLO_VIEW, GREETING, LISTENING, THINKING, SPEAKING, AWAY];
 export const HELLO = "Hi, I\u2019m Travis. How can I help you?";
 export const START = Object.freeze({ phase: IDLE, away: false, greeted: false });
 
@@ -21,6 +23,7 @@ export const GREET = "greet";
 
 const TEXT = {
   [IDLE]: { label: "Ask Travis by voice", caption: "Tap Travis and ask a question" },
+  [HELLO_VIEW]: { label: "Tap to meet Travis", caption: HELLO },
   [GREETING]: { label: "Travis is saying hello. Tap to ask", caption: HELLO },
   [LISTENING]: {
     label: "Travis is listening. Tap to ask", caption: "Listening. Tap Travis when you are done.",
@@ -42,8 +45,10 @@ const DECODE_RATE = 22050;
 
 export const orbText = (view) => TEXT[view];
 
-export function viewOf({ phase, away }) {
-  return away && phase === IDLE ? AWAY : phase;
+export function viewOf({ phase, away, greeted }) {
+  if (phase !== IDLE) return phase;
+  if (away) return AWAY;
+  return greeted ? IDLE : HELLO_VIEW;
 }
 
 const step = (state, effect = null) => ({ state, effect });
@@ -51,16 +56,15 @@ const into = (state, phase, effect = null) => step({ ...state, phase }, effect);
 
 const greet = (state) => into({ ...state, greeted: true }, GREETING, GREET);
 
-// One tap control: Travis says hello the first time, then a tap listens and the next asks; a tap
+// One tap control: the first tap has Travis say hello inside the tap, so the browser lets him
+// speak, and he listens when he has said it; then a tap listens and the next asks, and a tap
 // while he speaks stops him. With the laptop away a tap has him say that he needs it. A
 // transcript and an answer only move the orb on in the phase that waits for them.
 export function transition(state, event) {
   const { phase } = state;
   switch (event.type) {
-    case "greet":
-      return phase === IDLE && !state.greeted ? greet(state) : step(state);
     case "tap":
-      if (phase === IDLE && !state.greeted) return greet(state);
+      if (phase === IDLE && !state.greeted && !state.away) return greet(state);
       if (phase === IDLE) {
         return state.away ? into(state, SPEAKING, CHECK) : into(state, LISTENING, RECORD);
       }
@@ -81,6 +85,7 @@ export function transition(state, event) {
     case "answered":
       return phase === THINKING ? into(state, SPEAKING, SPEAK) : step(state);
     case "ended":
+      if (phase === GREETING && !state.away) return into(state, LISTENING, RECORD);
       return phase === SPEAKING || phase === GREETING ? into(state, IDLE) : step(state);
     case "failed":
       return into(state, IDLE);

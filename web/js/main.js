@@ -15,11 +15,10 @@ initNav({ toggle: document.getElementById("nav-toggle"),
   tabs: document.getElementById("sections"), scrim: document.getElementById("nav-scrim"),
   content: document.querySelector(".workspace") });
 initLog();
-const ask = initAsk();
+initAsk();
 initTabs(document.querySelector('[role="tablist"]'), (panelId) => {
   if (panelId === "panel-dashboard") loadDashboard();
   if (panelId === "panel-hidden") loadHidden();
-  if (panelId === "panel-ask") ask.open();
 });
 initHidden();
 // Wired last and optional, so a stale page without the form still starts everything above.

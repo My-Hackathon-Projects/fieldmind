@@ -22,6 +22,7 @@ const MIC_BLOCKED = "The microphone is blocked for FieldMind. Allow it in the br
   + "or type the question.";
 const NO_SPEECH = "Travis heard no clear speech. Tap Travis and speak, or type the question.";
 const DENIED = "NotAllowedError";
+const AUTOPLAY_REFUSED = "NotAllowedError";
 // The laptop answers a recording without usable speech with 422 Unprocessable Content.
 const UNUSABLE_RECORDING = 422;
 // The answer model runs on the laptop, so without it Travis can only say so.
@@ -138,8 +139,7 @@ export async function speak(audio, answer) {
 }
 
 // The orb and the Ask button share one state machine (orb.js); this wires its effects to the
-// recorder, the laptop, the audio element and the device voice. open() is called when the view
-// is shown, inside the tap that showed it.
+// recorder, the laptop, the audio element and the device voice.
 export function initAsk() {
   const textbox = byId("ask-text");
   const send = byId("ask-send");
@@ -279,6 +279,13 @@ export function initAsk() {
         pulse(wav);
         return LAPTOP;
       } catch (err) {
+        // A browser that refuses to play outside a tap has not lost the laptop's voice: the next
+        // tap plays it.
+        if (err.name === AUTOPLAY_REFUSED) {
+          console.warn("The browser held Travis's voice until the next tap", err);
+          ended();
+          return LAPTOP;
+        }
         console.warn("Travis speaks with the device voice: the laptop voice failed", err);
         laptopFailed = true;
         if (!speaking()) return LAPTOP;
@@ -325,6 +332,7 @@ export function initAsk() {
   const effects = {
     [GREET]: () => {
       unlock();
+      microphone.wake();
       sayLine(HELLO);
     },
     [RECORD]: () => {
@@ -373,6 +381,4 @@ export function initAsk() {
     dispatch({ type: "typed", text: question });
     unlock();
   });
-
-  return { open: () => dispatch({ type: "greet" }) };
 }
