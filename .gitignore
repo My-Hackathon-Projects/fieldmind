@@ -11,7 +11,27 @@ __pycache__/
 *.pem
 *.wav
 distil/**/*.jsonl
-distil/runs/
+# Run folders stay local (predictions, job logs, downloads); only the ledgers, the id list and
+# the configs distil/provenance.json hashes are tracked.
+distil/runs/*
+!distil/runs/ids.sh
+!distil/runs/activity/
+distil/runs/activity/*
+!distil/runs/activity/log.md
+!distil/runs/activity/mix-sweep/
+distil/runs/activity/mix-sweep/*
+!distil/runs/activity/mix-sweep/config.yaml
+!distil/runs/problem/
+distil/runs/problem/*
+!distil/runs/problem/log.md
+!distil/runs/problem/model-training/
+distil/runs/problem/model-training/*
+!distil/runs/problem/model-training/realall-Qwen3-0.6B/
+distil/runs/problem/model-training/realall-Qwen3-0.6B/*
+!distil/runs/problem/model-training/realall-Qwen3-0.6B/input/
+distil/runs/problem/model-training/realall-Qwen3-0.6B/input/*
+!distil/runs/problem/model-training/realall-Qwen3-0.6B/input/config.yaml
+!distil/runs/problem/model-training/realall-Qwen3-0.6B/input/job_description.json
 
 # Local tools, caches and logins kept next to the code
 .cache/

@@ -1,0 +1,47 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3-0.6B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+tuning:
+  num_train_epochs: 3
+  per_device_train_batch_size: 16
+  gradient_accumulation_steps: 1
+  learning_rate: 2e-4
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+synthgen:
+  train_generation_target: 1500
+  validation_instructions: >-
+    Decide the label of the last entry yourself from the task description and the earlier
+    entries before reading the answer. Reject the example if your label differs, if the answer
+    is anything other than exactly one label from the list, if the user message does not follow
+    the format 'Earlier entries in this report:' then 'Entry to classify:', if the earlier
+    entries contradict the operation in progress, or if the entry names its own label or code.
+  mutators:
+    - name: label
+      description: which activity code the entry to classify has
+      values:
+        - "a report whose last entry's correct label is drilling_drill"
+        - "a report whose last entry's correct label is drilling_trip"
+        - "a report whose last entry's correct label is drilling_casing"
+        - "a report whose last entry's correct label is drilling_bop_wellhead_equipment"
+        - "a report whose last entry's correct label is completion_completion_string"
+        - "a report whose last entry's correct label is completion_bop_wellhead_equipment"
+        - "a report whose last entry's correct label is completion_circulating_conditioning"
+        - "a report whose last entry's correct label is plug_abandon_cement_plug"
+        - "a report whose last entry's correct label is plug_abandon_cut"
+        - "a report whose last entry's correct label is plug_abandon_other"
+        - "a report whose last entry's correct label is workover_wire_line"
+        - "a report whose last entry's correct label is workover_rig_up_down"
+        - "a report whose last entry's correct label is interruption_repair"
+        - "a report whose last entry's correct label is interruption_waiting_on_weather"
+        - "a report whose last entry's correct label is interruption_other"
+        - "a report whose last entry's correct label is other"
+    - name: context
+      values:
+        - "a report with two earlier entries that make the operation in progress clear"
+        - "a report with one earlier entry"
+        - "a report where the entry to classify is the first of the day, so earlier entries is none"
+        - "a report written entirely in upper case, as older reports are"
+      target_distribution: [4, 2, 1, 1]
