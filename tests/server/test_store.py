@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -114,16 +115,6 @@ def test_stats_sums_problem_hours_per_wellbore_and_label(store: Store) -> None:
     ]
 
 
-def test_stats_filters_by_a_known_wellbore(store: Store) -> None:
-    assert [row["label"] for row in store.stats("NO 2/2-B")] == ["drilling_trip",
-                                                                 "interruption_wait"]
-
-
-def test_an_unknown_wellbore_filter_is_rejected(store: Store) -> None:
-    with pytest.raises(ValueError, match="NO 9/9-Z' OR 1=1"):
-        store.stats("NO 9/9-Z' OR 1=1")
-
-
 def test_an_entry_for_an_unknown_wellbore_is_rejected(store: Store) -> None:
     before = store.entries()
     with pytest.raises(ValueError, match="NO 9/9-Z"):
@@ -169,7 +160,7 @@ def test_a_store_built_before_problem_types_asks_for_a_rebuild(tmp_path: Path) -
 
 def test_opening_a_missing_store_names_the_path(tmp_path: Path) -> None:
     missing = tmp_path / "missing.chdb"
-    with pytest.raises(FileNotFoundError, match="missing.chdb"):
+    with pytest.raises(FileNotFoundError, match=re.escape("missing.chdb")):
         Store(missing, MAX_FIELD_ENTRIES)
     assert not missing.exists()
 

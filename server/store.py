@@ -1,8 +1,8 @@
 """The chDB activity store: one session behind a lock, wellbores checked against an allow-list.
 
-No request text is ever written into SQL. Wellbore filters must be in the allow-list read at
-start-up and are bound as query parameters; new entries reach chDB through a JSONEachRow file
-the server writes itself.
+No request text is ever written into SQL: every query is a fixed string and values are bound as
+query parameters. New entries, whose wellbore must be in the allow-list read at start-up, reach
+chDB through a JSONEachRow file the server writes itself.
 """
 
 import json
@@ -38,25 +38,34 @@ CREATE TABLE {TABLE} (
     split LowCardinality(String)
 ) ENGINE = MergeTree ORDER BY (wellbore, t_start)
 """
-WELLBORES = f"SELECT DISTINCT wellbore FROM {TABLE} ORDER BY wellbore"
-SPLIT_ROWS = f"SELECT count() AS rows FROM {TABLE} WHERE split = {{split:String}}"
-ENTRY_COLUMNS = (
-    "id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m")
-ENTRIES = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} ORDER BY wellbore, t_start, id"
-# Reading no rows still fails on a store built before a column was added.
-SCHEMA_CHECK = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} LIMIT 0"
-FOLLOWING = f"""
-SELECT {ENTRY_COLUMNS}, toUInt32(substring(id, length(doc) + 2)) AS row
-FROM {TABLE} WHERE doc = {{doc:String}} AND row > {{row:UInt32}}
-ORDER BY row LIMIT {{count:UInt32}}
+# Written out in full rather than built from TABLE, so no query text is ever formatted.
+WELLBORES = "SELECT DISTINCT wellbore FROM fm.activity ORDER BY wellbore"
+SPLIT_ROWS = "SELECT count() AS rows FROM fm.activity WHERE split = {split:String}"
+ENTRIES = """
+SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
+FROM fm.activity ORDER BY wellbore, t_start, id
 """
-STATS = f"""
+# Reading no rows still fails on a store built before a column was added.
+SCHEMA_CHECK = """
+SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
+FROM fm.activity LIMIT 0
+"""
+FOLLOWING = """
+SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m,
+    toUInt32(substring(id, length(doc) + 2)) AS row
+FROM fm.activity WHERE doc = {doc:String} AND row > {row:UInt32}
+ORDER BY row LIMIT {count:UInt32}
+"""
+STATS = """
 SELECT wellbore, label, sum(hours) AS hours, count() AS entries
-FROM {TABLE} WHERE {{where}}
+FROM fm.activity WHERE problem
 GROUP BY wellbore, label ORDER BY hours DESC, wellbore, label
 """
-INSERT = f"INSERT INTO {TABLE} SELECT * FROM file({{path:String}}, JSONEachRow)"
-BY_ID = f"SELECT {ENTRY_COLUMNS} FROM {TABLE} WHERE id = {{id:String}} LIMIT 1"
+INSERT = "INSERT INTO fm.activity SELECT * FROM file({path:String}, JSONEachRow)"
+BY_ID = """
+SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
+FROM fm.activity WHERE id = {id:String} LIMIT 1
+"""
 
 
 @dataclass(frozen=True)
@@ -132,14 +141,9 @@ class Store:
             raise FieldLogFull(f"{self._path} holds {self._field_entries} field entries, the "
                                f"limit of {self._max_field_entries}; run make db to clear them")
 
-    def stats(self, wellbore: str | None = None) -> list[dict[str, Any]]:
-        if wellbore is None:
-            sql, params = STATS.format(where="problem"), None
-        else:
-            sql = STATS.format(where="problem AND wellbore = {wellbore:String}")
-            params = {"wellbore": self.require_wellbore(wellbore)}
+    def stats(self) -> list[dict[str, Any]]:
         with self._lock:
-            rows = query_rows(self._session, sql, params)
+            rows = query_rows(self._session, STATS)
         return [{"wellbore": row["wellbore"], "label": row["label"], "hours": float(row["hours"]),
                  "entries": int(row["entries"])} for row in rows]
 
