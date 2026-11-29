@@ -33,7 +33,7 @@ nothing leaves the two devices; the optional Gradium cloud voice is off unless c
 - **Voice in and out, and a dashboard** of problem hours.
 
 <p>
-  <img src="docs/images/after-log-laptop.png" width="620" alt="Log on the laptop: an entry flagged as a problem with its reason, and what fixed it last time, cited">
+  <img src="docs/images/after-log-laptop.png" width="620" alt="Log on the laptop: an entry flagged as a problem with its reason, and the nearest past reports offered for reference">
   <img src="docs/images/after-ask-orb-speaking-phone.png" width="200" alt="Ask Travis on the phone: a question asked by voice, answered with citations and read aloud">
 </p>
 
@@ -121,7 +121,7 @@ Before make serve, once:
    Systran/faster-whisper-small.en and gradium/phonon-31m-en (revision
    92741c5b07d085ff840e26fea8ce43110b87852f), and gradium/phonon-voices into models/hf/phonon-voices.
 3. Check the two classifiers, downloaded above from
-   [Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers) (639 MB, megabytes, each),
+   [Icon1c/fieldmind-classifiers](https://huggingface.co/Icon1c/fieldmind-classifiers) (639 megabytes each),
    against their SHA-256 sums (file fingerprints, the same as in distil/provenance.json):
 
    | File | SHA-256 |
