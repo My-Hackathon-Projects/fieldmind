@@ -6,10 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from pipeline.evaluation.laptop_runs import QUANTISED
-from pipeline.evaluation.scored_rows import ScoredSet
-
-ACTIVITY_METRICS = ("accuracy", "macro_f1")
-PROBLEM_METRICS = ("f1", "precision", "recall", "mcc")
+from pipeline.evaluation.scored_rows import SUMMARY_METRICS, ScoredSet
 
 
 @dataclass(frozen=True)
@@ -62,10 +59,9 @@ def _task(scored: ScoredSet, variant: Variant, task: str,
     if key is None or key not in scored.predictions:
         return None
     metrics = scored.metrics(key)
-    names = ACTIVITY_METRICS if task == "activity" else PROBLEM_METRICS
     run = local.get(variant.local_run.get(task, ""))
     return {"student": variant.students[task], "method": key,
-            **{name: metrics[name] for name in names},
+            **{name: metrics[name] for name in SUMMARY_METRICS[task]},
             "laptop": dict(run) if run is not None else None}
 
 

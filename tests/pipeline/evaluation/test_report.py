@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from pipeline.evaluation.report import evaluate, rounded
-from pipeline.evaluation.sources import MissingInputs
+from pipeline.evaluation.sources import MissingInputsError
 
 
 def test_scores_are_rounded_and_p_values_keep_significant_digits() -> None:
@@ -14,7 +14,7 @@ def test_scores_are_rounded_and_p_values_keep_significant_digits() -> None:
 
 
 def test_missing_laptop_runs_stop_the_report_and_are_named(tmp_path: Path) -> None:
-    with pytest.raises(MissingInputs) as error:
+    with pytest.raises(MissingInputsError) as error:
         evaluate(tmp_path)
     message = str(error.value)
     assert str(tmp_path / "activity-q8_0.jsonl") in message

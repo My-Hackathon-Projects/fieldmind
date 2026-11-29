@@ -3,6 +3,7 @@ crews flagged a problem."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 
 import numpy as np
 
@@ -28,7 +29,7 @@ def reliability(probabilities: Sequence[float], gold: Sequence[bool],
         raise ValueError(f"a probability is outside [{edges[0]}, {edges[-1]}]")
     which = np.clip(np.searchsorted(edges, p, side="right") - 1, 0, len(edges) - 2)
     bins = []
-    for k, (low, high) in enumerate(zip(edges[:-1], edges[1:], strict=True)):
+    for k, (low, high) in enumerate(pairwise(edges)):
         inside = which == k
         n = int(inside.sum())
         bins.append(ReliabilityBin(

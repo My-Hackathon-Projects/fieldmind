@@ -9,8 +9,8 @@ import pytest
 
 from pipeline.inference import llama_server
 from pipeline.inference.llama_server import (
-    ServerSpec,
     QUANTIZE,
+    ServerSpec,
     api_key_file,
     new_api_key,
     running_server,

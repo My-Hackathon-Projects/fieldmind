@@ -107,11 +107,9 @@ def events_table(events: dict[str, Any]) -> str:
 
 
 def reliability_table(calibration: dict[str, Any]) -> str:
-    rows = []
-    for split in ("validation", "test"):
-        for b in calibration[split]["bins"]:
-            rows.append([split, f"[{b['low']}, {b['high']})", b["entries"], b["problems"],
-                         f"{b['mean_probability']:.3f}", f"{b['observed_rate']:.3f}"])
+    rows = [[split, f"[{b['low']}, {b['high']})", b["entries"], b["problems"],
+             f"{b['mean_probability']:.3f}", f"{b['observed_rate']:.3f}"]
+            for split in ("validation", "test") for b in calibration[split]["bins"]]
     return _table(["Wells", "P(problem)", "Entries", "Crew problems", "Mean P(problem)",
                    "Observed problem rate"], rows)
 

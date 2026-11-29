@@ -5,7 +5,7 @@ import pytest
 
 from pipeline.config import ROOT
 from pipeline.evaluation.sources import (
-    MissingInputs,
+    MissingInputsError,
     methods,
     read_predictions,
     relative,
@@ -35,7 +35,7 @@ def test_a_row_without_a_prediction_names_the_file_and_line(tmp_path: Path) -> N
 def test_every_missing_input_is_named(tmp_path: Path) -> None:
     present = tmp_path / "present.jsonl"
     present.write_text("")
-    with pytest.raises(MissingInputs) as error:
+    with pytest.raises(MissingInputsError) as error:
         require([present, tmp_path / "a.jsonl", tmp_path / "b.jsonl"], "run the laptop runs")
     message = str(error.value)
     assert "a.jsonl" in message and "b.jsonl" in message and "present" not in message

@@ -27,6 +27,9 @@ ACTIVITY, PROBLEM_TASK = "activity", "problem"
 HEADLINE = {ACTIVITY: "accuracy", PROBLEM_TASK: "mcc"}
 INTERVAL_METRICS = {ACTIVITY: ("accuracy", "macro_f1"),
                     PROBLEM_TASK: ("precision", "recall", "f1", "mcc", "accuracy")}
+# The scores shown per contestant and per ablation variant.
+SUMMARY_METRICS = {ACTIVITY: ("accuracy", "macro_f1"),
+                   PROBLEM_TASK: ("f1", "precision", "recall", "mcc")}
 # Labels with fewer scored rows than this swing macro-F1 by a whole row's worth.
 MIN_SUPPORT = 4
 
@@ -130,6 +133,7 @@ def teacher_errors(scored: ScoredSet, teacher_runs: Sequence[str], student: str,
     for run, teacher in zip(teacher_runs, teachers, strict=True):
         wrong = [i for i, (t, g) in enumerate(zip(teacher, scored.gold, strict=True)) if t != g]
         per_run[run] = shares(student, teacher, wrong)
+
     def repeats(model: str) -> list[bool]:
         return [scored.predictions[model][i] == teachers[0][i] for i in rows]
 

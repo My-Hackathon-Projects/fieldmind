@@ -46,6 +46,7 @@ from pipeline.evaluation.laptop_runs import (
     local_file,
     probability_agreement,
     quantisation,
+    read_laptop_runs,
 )
 from pipeline.evaluation.leakage import overlap, overlap_counts, training_text, uploads
 from pipeline.evaluation.local_eval import latency_ms
@@ -81,7 +82,7 @@ from pipeline.evaluation.scored_rows import (
 from pipeline.evaluation.significance import CI_PERCENTILES, RESAMPLES, SEED, mcnemar
 from pipeline.evaluation.sources import (
     VERIFICATION,
-    MissingInputs,
+    MissingInputsError,
     methods,
     read_predictions,
     relative,
@@ -199,7 +200,7 @@ def rounded(value: Any, key: str = "") -> Any:
     if isinstance(value, list | tuple):
         return [rounded(v, key) for v in value]
     if isinstance(value, float):
-        is_p = key.endswith("p_value") or key.endswith("_p")
+        is_p = key.endswith(("p_value", "_p"))
         return float(f"{value:.{P_VALUE_DIGITS}g}") if is_p else round(value, DECIMALS)
     return value
 
@@ -211,7 +212,7 @@ def evaluate(local: Path) -> dict[str, Any]:
     entries = pd.read_parquet(ACTIVITIES_FILE)
     test = held_out_entries(entries).reset_index(drop=True)
     positions = scored_400(test)
-    runs = {r["name"]: r for r in json.loads((local / RUNS_FILE).read_text())}
+    laptop = read_laptop_runs(local)
     threshold = load_threshold()
     result: dict[str, Any] = {
         "generated_by": "python -m pipeline.evaluation.report",
@@ -249,14 +250,14 @@ def evaluate(local: Path) -> dict[str, Any]:
                                        for other in COMPARED if other in scored.predictions}
         result["teacher_runs_agreement"][task] = agreement(
             scored.predictions[TEACHER_RUNS[0]], scored.predictions[TEACHER_RUNS[1]])
-        result["quantisation"][task] = quantisation(scored, "", metric, local, runs, PLATFORM)
+        result["quantisation"][task] = quantisation(scored, laptop, "", metric, PLATFORM)
         result["teacher_errors"][task] = teacher_errors(scored, TEACHER_RUNS, STUDENT,
                                                         TEACHER_REFERENCES[task])
-        q8 = read_predictions(local_file(local, f"{task}-q8_0")).latencies_ms or []
         name = f"{task}-q8_0"
+        q8, record = laptop.latencies(name), laptop.records[name]
         result["latency_ms"][task] = {**latency_ms(q8), "rows": len(q8),
-                                      "load_average_before": runs[name]["load_average_before"],
-                                      "load_average_after": runs[name]["load_average_after"]}
+                                      "load_average_before": record["load_average_before"],
+                                      "load_average_after": record["load_average_after"]}
         result["reproducibility"][task] = {
             "laptop_rerun_q8_0_agrees_with_stored_laptop": agreement(
                 scored.predictions["rerun_q8_0"], scored.predictions[STUDENT]),
@@ -264,7 +265,7 @@ def evaluate(local: Path) -> dict[str, Any]:
                                                             scored.predictions[BASE])}
         if task == "activity":
             result["quantisation_iteration_2"] = quantisation(
-                scored, ITERATION_2_PREFIX, metric, local, runs, "realall_q06")
+                scored, laptop, ITERATION_2_PREFIX, metric, "realall_q06")
             result["reproducibility"][task]["iteration_2_rerun_q8_0_agrees_with_stored"] = (
                 agreement(scored.predictions["rerun_it2-q8_0"],
                           scored.predictions["realall_q06_laptop"]))
@@ -282,8 +283,8 @@ def evaluate(local: Path) -> dict[str, Any]:
     result["reproducibility"]["event_probabilities"] = {
         name: probability_agreement(local / name, VERIFICATION_PROBABILITIES / name, threshold)
         for name in PROBABILITY_FILES}
-    speed = laptop_speed(local, runs)
-    loads = [r[key][0] for r in runs.values()
+    speed = laptop_speed(laptop)
+    loads = [r[key][0] for r in laptop.records.values()
              for key in ("load_average_before", "load_average_after")]
     result["laptop_load_average_1_min"] = {"lowest": min(loads), "highest": max(loads)}
     result["base_answers"] = {task: dict(Counter(sets[task].predictions[BASE]).most_common())
@@ -311,7 +312,7 @@ def main() -> None:
     args = parser.parse_args()
     try:
         result = evaluate(args.local_runs)
-    except MissingInputs as error:
+    except MissingInputsError as error:
         raise SystemExit(str(error)) from error
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=1) + "\n")

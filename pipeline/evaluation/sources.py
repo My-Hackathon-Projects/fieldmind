@@ -41,7 +41,7 @@ class PredictionFile:
     latencies_ms: list[float] | None
 
 
-class MissingInputs(FileNotFoundError):
+class MissingInputsError(FileNotFoundError):
     def __init__(self, missing: Iterable[Path], hint: str) -> None:
         names = "\n".join(f"  {path}" for path in missing)
         super().__init__(f"missing evaluation inputs:\n{names}\n{hint}")
@@ -166,7 +166,7 @@ def scored_rows_file(task: str) -> Path:
 def require(paths: Iterable[Path], hint: str) -> None:
     missing = sorted({path for path in paths if not path.is_file()})
     if missing:
-        raise MissingInputs(missing, hint)
+        raise MissingInputsError(missing, hint)
 
 
 def relative(path: Path, local: Path | None = None) -> str:

@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from pipeline.evaluation.scored_rows import ScoredSet
+from pipeline.evaluation.scored_rows import SUMMARY_METRICS, ScoredSet
 
 ENTRIES_PER_COST_UNIT = 1000
 
@@ -35,24 +35,27 @@ class Contestant:
     key: str
     name: str
     offline: bool
-    local_run: str | None  # variant of our laptop run that gives speed and file size
-    spend: str | None  # key of SPEND; None for local methods
+    local_run: str | None = None  # variant of our laptop run that gives speed and file size
+    spend: str | None = None  # key of SPEND; None for local methods
 
 
 CONTESTANTS = (
-    Contestant("keyword", "Keyword rules (problem only)", True, None, None),
-    Contestant("majority", "Majority class", True, None, None),
-    Contestant("tfidf", "TF-IDF + logistic regression", True, None, None),
-    Contestant("base", "Qwen3-0.6B, before training", True, "base", None),
-    Contestant("rerun_gemma1b", "Gemma 3 1B, no training (Q8_0)", True, "gemma1b", None),
-    Contestant("rerun_gemma4b", "Gemma 3 4B, no training (Q4_K_M)", True, "gemma4b", None),
-    Contestant("glm_v2_r1", "GLM-5.3, the teacher, run 1", False, None, "teacher"),
-    Contestant("glm_v2_r2", "GLM-5.3, the teacher, run 2", False, None, "teacher"),
-    Contestant("gpt", "GPT-6.1 Terra", False, None, "frontier"),
-    Contestant("kimi", "Kimi K3.1 Pro", False, None, "frontier"),
-    Contestant("claude", "Claude Sonnet 5.5", False, None, "frontier"),
-    Contestant("platform", "FieldMind student on the distil labs platform", False, None, None),
-    Contestant("laptop", "FieldMind, Qwen3-0.6B Q8_0 on the laptop", True, "q8_0", None),
+    Contestant("keyword", "Keyword rules (problem only)", offline=True),
+    Contestant("majority", "Majority class", offline=True),
+    Contestant("tfidf", "TF-IDF + logistic regression", offline=True),
+    Contestant("base", "Qwen3-0.6B, before training", offline=True, local_run="base"),
+    Contestant("rerun_gemma1b", "Gemma 3 1B, no training (Q8_0)", offline=True,
+               local_run="gemma1b"),
+    Contestant("rerun_gemma4b", "Gemma 3 4B, no training (Q4_K_M)", offline=True,
+               local_run="gemma4b"),
+    Contestant("glm_v2_r1", "GLM-5.3, the teacher, run 1", offline=False, spend="teacher"),
+    Contestant("glm_v2_r2", "GLM-5.3, the teacher, run 2", offline=False, spend="teacher"),
+    Contestant("gpt", "GPT-6.1 Terra", offline=False, spend="frontier"),
+    Contestant("kimi", "Kimi K3.1 Pro", offline=False, spend="frontier"),
+    Contestant("claude", "Claude Sonnet 5.5", offline=False, spend="frontier"),
+    Contestant("platform", "FieldMind student on the distil labs platform", offline=False),
+    Contestant("laptop", "FieldMind, Qwen3-0.6B Q8_0 on the laptop", offline=True,
+               local_run="q8_0"),
 )
 
 
@@ -63,11 +66,11 @@ def cost_per_thousand(contestant: Contestant, rows: int) -> float | None:
     return spend.dollars / (spend.runs * rows) * ENTRIES_PER_COST_UNIT
 
 
-def _scores(scored: ScoredSet, key: str, names: tuple[str, ...]) -> dict[str, float] | None:
+def _scores(scored: ScoredSet, key: str) -> dict[str, float] | None:
     if key not in scored.predictions:
         return None
     metrics = scored.metrics(key)
-    return {name: metrics[name] for name in names}
+    return {name: metrics[name] for name in SUMMARY_METRICS[scored.task]}
 
 
 def contestant_rows(scored: Mapping[str, ScoredSet], full: Mapping[str, ScoredSet],
@@ -80,11 +83,10 @@ def contestant_rows(scored: Mapping[str, ScoredSet], full: Mapping[str, ScoredSe
         cost = cost_per_thousand(c, rows)
         result.append({
             "key": c.key, "name": c.name, "offline": c.offline,
-            "activity": _scores(scored["activity"], c.key, ("accuracy", "macro_f1")),
-            "problem": _scores(scored["problem"], c.key, ("f1", "precision", "recall", "mcc")),
-            "test_wells": {"activity": _scores(full["activity"], c.key, ("accuracy", "macro_f1")),
-                           "problem": _scores(full["problem"], c.key,
-                                              ("f1", "precision", "recall", "mcc"))},
+            "activity": _scores(scored["activity"], c.key),
+            "problem": _scores(scored["problem"], c.key),
+            "test_wells": {"activity": _scores(full["activity"], c.key),
+                           "problem": _scores(full["problem"], c.key)},
             "laptop": {task: dict(run) for task, run in runs.items() if run is not None} or None,
             "cost_per_1000_entries": cost,
             "cost_source": SPEND[c.spend].source if c.spend else (

@@ -6,8 +6,8 @@ Run with an environment that has matplotlib (the project's does not; the figure 
 Reads only results/metrics.json.
 """
 
+import argparse
 import json
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -79,10 +79,13 @@ def draw(result: dict[str, Any], out: Path) -> None:
 
 
 def main() -> None:
-    result_path = Path(sys.argv[1]) if len(sys.argv) > 1 else METRICS_FILE
-    out = Path(sys.argv[2]) if len(sys.argv) > 2 else FIGURE
-    draw(json.loads(result_path.read_text()), out)
-    print(f"wrote {out}")
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("result", type=Path, nargs="?", default=METRICS_FILE)
+    parser.add_argument("figure", type=Path, nargs="?", default=FIGURE)
+    args = parser.parse_args()
+    draw(json.loads(args.result.read_text()), args.figure)
+    print(f"wrote {args.figure}")
 
 
 if __name__ == "__main__":
