@@ -49,7 +49,7 @@ class ProblemScores:
     invalid: int
 
 
-def _ratio(numerator: float, denominator: float) -> float:
+def ratio(numerator: float, denominator: float) -> float:
     return float(numerator / denominator) if denominator else 0.0
 
 
@@ -68,7 +68,7 @@ def macro_f1(gold: np.ndarray, pred: np.ndarray) -> float:
         tp = int(np.sum((gold == label) & (pred == label)))
         fp = int(np.sum((gold != label) & (pred == label)))
         fn = int(np.sum((gold == label) & (pred != label)))
-        f1s.append(_ratio(2 * tp, 2 * tp + fp + fn))
+        f1s.append(ratio(2 * tp, 2 * tp + fp + fn))
     return float(np.mean(f1s))
 
 
@@ -83,8 +83,8 @@ def per_class(gold: Sequence[str], pred: Sequence[str],
     for label in labels:
         tp = int(np.sum((g == label) & (p == label)))
         flagged, support = int(np.sum(p == label)), int(np.sum(g == label))
-        result[label] = ClassScores(precision=_ratio(tp, flagged), recall=_ratio(tp, support),
-                                    f1=_ratio(2 * tp, flagged + support), support=support)
+        result[label] = ClassScores(precision=ratio(tp, flagged), recall=ratio(tp, support),
+                                    f1=ratio(2 * tp, flagged + support), support=support)
     return result
 
 
@@ -96,27 +96,29 @@ def activity_scores(gold: Sequence[str], predictions: Sequence[str],
                           invalid=pred.count(INVALID), per_class=per_class(gold, pred, labels))
 
 
-def _counts(gold: np.ndarray, pred: np.ndarray) -> tuple[int, int, int, int]:
-    g, f = gold == PROBLEM, pred == PROBLEM
+def confusion(gold: np.ndarray, pred: np.ndarray,
+              positive: str = PROBLEM) -> tuple[int, int, int, int]:
+    """True positives, false positives, false negatives and true negatives of one class."""
+    g, f = gold == positive, pred == positive
     return (int(np.sum(g & f)), int(np.sum(~g & f)), int(np.sum(g & ~f)),
             int(np.sum(~g & ~f)))
 
 
 def _mcc(tp: int, fp: int, fn: int, tn: int) -> float:
-    return _ratio(tp * tn - fp * fn, math.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)))
+    return ratio(tp * tn - fp * fn, math.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)))
 
 
 def problem_metrics(gold: np.ndarray, pred: np.ndarray) -> dict[str, float]:
-    tp, fp, fn, tn = _counts(gold, pred)
-    return {"precision": _ratio(tp, tp + fp), "recall": _ratio(tp, tp + fn),
-            "f1": _ratio(2 * tp, 2 * tp + fp + fn), "mcc": _mcc(tp, fp, fn, tn),
+    tp, fp, fn, tn = confusion(gold, pred)
+    return {"precision": ratio(tp, tp + fp), "recall": ratio(tp, tp + fn),
+            "f1": ratio(2 * tp, 2 * tp + fp + fn), "mcc": _mcc(tp, fp, fn, tn),
             "accuracy": accuracy(gold, pred)}
 
 
 def problem_scores(gold: Sequence[str], predictions: Sequence[str]) -> ProblemScores:
     pred = within_labels(predictions, PROBLEM_LABELS)
     g, p = np.asarray(gold), np.asarray(pred)
-    tp, fp, fn, tn = _counts(g, p)
+    tp, fp, fn, tn = confusion(g, p)
     metrics = problem_metrics(g, p)
     return ProblemScores(n=len(gold), precision=metrics["precision"], recall=metrics["recall"],
                          f1=metrics["f1"], mcc=metrics["mcc"], accuracy=metrics["accuracy"],

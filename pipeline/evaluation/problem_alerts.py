@@ -23,6 +23,7 @@ import pandas as pd
 from pipeline.config import ACTIVITIES_FILE, MODELS_DIR, PrepareConfig
 from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
 from pipeline.data.split import held_out_entries, training_entries, well_slot
+from pipeline.evaluation.classification import ratio
 from pipeline.evaluation.local_eval import CONCURRENCY, Endpoint, client, task_prompt
 from pipeline.evaluation.significance import interval
 from pipeline.inference.chat import CHAT_PATH, label_probability, reply_text, scored_request_body
@@ -69,10 +70,6 @@ def events(flags: Sequence[bool], reports: Sequence[str]) -> list[Event]:
     return found
 
 
-def _ratio(numerator: int, denominator: int) -> float:
-    return numerator / denominator if denominator else 0.0
-
-
 def alert_scores(gold: Sequence[bool], flagged: Sequence[bool],
                  reports: Sequence[str]) -> AlertScores:
     g, f = np.asarray(gold, dtype=bool), np.asarray(flagged, dtype=bool)
@@ -82,9 +79,9 @@ def alert_scores(gold: Sequence[bool], flagged: Sequence[bool],
     false_alarms = sum(not g[a:b + 1].any() for a, b in events(list(f), reports))
     days = len(set(reports))
     return AlertScores(
-        tp=tp, fp=fp, fn=fn, entry_precision=_ratio(tp, tp + fp), entry_recall=_ratio(tp, tp + fn),
-        entry_f1=_ratio(2 * tp, 2 * tp + fp + fn), events=len(gold_events), caught=caught,
-        event_recall=_ratio(caught, len(gold_events)), false_alarm_events=false_alarms,
+        tp=tp, fp=fp, fn=fn, entry_precision=ratio(tp, tp + fp), entry_recall=ratio(tp, tp + fn),
+        entry_f1=ratio(2 * tp, 2 * tp + fp + fn), events=len(gold_events), caught=caught,
+        event_recall=ratio(caught, len(gold_events)), false_alarm_events=false_alarms,
         report_days=days, false_alarms_per_day=false_alarms / days if days else 0.0)
 
 
@@ -107,7 +104,7 @@ def entry_intervals(gold: Sequence[bool],
             tp, fp, fn = (g[i] & f[i]).sum(), (~g[i] & f[i]).sum(), (g[i] & ~f[i]).sum()
             parts = {"entry_precision": (tp, tp + fp), "entry_recall": (tp, tp + fn),
                      "entry_f1": (2 * tp, 2 * tp + fp + fn)}
-            return _ratio(*(int(x) for x in parts[name]))
+            return ratio(*(int(x) for x in parts[name]))
         return value
 
     return {name: interval(metric(name), len(g))
