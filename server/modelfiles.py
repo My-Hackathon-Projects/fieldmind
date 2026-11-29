@@ -192,6 +192,12 @@ class ModelFiles:
             cleanup.pop_all()
         return descriptor, identity
 
+    def identity(self, name: str) -> FileIdentity:
+        """What start-up recorded for the file, once it is checked to be still the same file."""
+        descriptor, identity = self._open(name)
+        os.close(descriptor)
+        return identity
+
     def response(self, name: str, request: Request) -> Response:
         descriptor, identity = self._open(name)
         with ExitStack() as cleanup:
@@ -223,9 +229,8 @@ class ModelFiles:
         return byte_range(headers.get("range"), identity.size)
 
 
-def model_router(prefix: str, folder: Path, files: Mapping[str, Path]) -> APIRouter:
-    """Exactly the named files, served under prefix; nothing else in folder."""
-    served = ModelFiles(folder, files)
+def model_router(prefix: str, served: ModelFiles) -> APIRouter:
+    """Exactly the files served knows, under prefix; nothing else in their folder."""
     # Public on the LAN like the app shell: wllama sizes the download with a HEAD request that
     # carries no headers, so it cannot send the pairing token.
     router = APIRouter(prefix=prefix)

@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from server.api import Services, model_files, protected, public
+from server.api import Services, classifier_files, model_files, protected, public
 from server.limits import RequestLimits
 from server.llm import LlmClient, ModelError, ModelUnavailableError
 from server.pairing import startup_banner
@@ -83,8 +83,9 @@ def build_app(config: Settings, lifespan: Lifespan | None = None) -> FastAPI:
     add_security_headers(application)
     _add_error_handlers(application)
     application.include_router(public)
-    application.include_router(protected(config.token))
-    application.include_router(model_files(config))
+    served = classifier_files(config)
+    application.include_router(protected(config.token, served))
+    application.include_router(model_files(served))
     application.mount("/", StaticFiles(directory=str(config.web_dir), html=True), name="web")
     return application
 

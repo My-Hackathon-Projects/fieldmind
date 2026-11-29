@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import stat
 from collections.abc import MutableMapping, Sequence
 from dataclasses import replace
@@ -639,16 +640,21 @@ def test_a_model_file_takes_only_get_and_head(model_api: Api) -> None:
     assert model_api.client.post("/models/problem.gguf").status_code == 405
 
 
-def test_ondevice_fails_without_naming_a_classifier_file_removed_after_start(
-        model_api: Api, tmp_path: Path) -> None:
-    removed = tmp_path / "fm-problem-q8_0.gguf"
-    removed.unlink()
-    client = TestClient(model_api.client.app, raise_server_exceptions=False)
+@pytest.mark.parametrize("change", ["removed", "rewritten"])
+def test_ondevice_is_a_logged_503_when_a_classifier_file_changed_after_start(
+        model_api: Api, tmp_path: Path, caplog: pytest.LogCaptureFixture, change: str) -> None:
+    model = tmp_path / "fm-problem-q8_0.gguf"
+    if change == "removed":
+        model.unlink()
+    else:
+        model.write_bytes(GGUF["problem"] + b" retrained")
 
-    resp = client.get("/api/ondevice", headers=AUTH)
+    with caplog.at_level(logging.WARNING, logger="server.modelfiles"):
+        resp = model_api.client.get("/api/ondevice", headers=AUTH)
 
-    assert resp.status_code == 500
-    assert str(tmp_path) not in resp.text
+    assert resp.status_code == 503
+    assert resp.json() == {"detail": "the model file is unavailable; restart the server"}
+    assert "fm-problem-q8_0.gguf" in caplog.text
 
 
 def test_an_unknown_app_file_is_404_with_the_security_headers(api: Api) -> None:
@@ -737,11 +743,11 @@ def test_a_replaced_model_file_gets_a_new_url_served_after_a_restart(
     before = model_api.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
     (tmp_path / "fm-problem-q8_0.gguf").write_bytes(GGUF["problem"] + b" retrained")
 
-    after = model_api.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
     restarted = Api(settings=model_api.settings)
+    after = restarted.client.get("/api/ondevice", headers=AUTH).json()["problem"]["url"]
 
     assert after != before
-    assert model_api.client.get(after).status_code == 503
+    assert model_api.client.get(before).status_code == 503
     assert restarted.client.get(after).content == GGUF["problem"] + b" retrained"
 
 

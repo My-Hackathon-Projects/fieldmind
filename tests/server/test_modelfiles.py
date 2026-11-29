@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from server.modelfiles import UNAVAILABLE, model_router
+from server.modelfiles import UNAVAILABLE, ModelFiles, model_router
 
 WEIGHTS = b"GGUF problem weights, version 1"
 NAME = "problem.gguf"
@@ -15,7 +15,7 @@ URL = f"/models/{NAME}"
 
 def client(folder: Path, model: Path) -> TestClient:
     app = FastAPI()
-    app.include_router(model_router("/models", folder, {NAME: model}))
+    app.include_router(model_router("/models", ModelFiles(folder, {NAME: model})))
     return TestClient(app)
 
 

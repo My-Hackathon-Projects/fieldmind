@@ -6,7 +6,6 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from typing import Annotated, Any, Protocol
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -14,7 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from pipeline.data.labels import PROBLEM
 from server.auth import require_token
-from server.modelfiles import model_router
+from server.modelfiles import ModelFiles, model_router
 from server.prompts import ACTIVITY, Source, load_prompts
 from server.question import Question, parse_question
 from server.safety import ProblemRules, decide, load_rules
@@ -183,17 +182,24 @@ def _model_file(task: str) -> str:
     return f"{task}{GGUF_SUFFIX}"
 
 
-def model_url(task: str, path: Path) -> str:
-    """The phone caches a model by its URL, so the URL changes whenever the file is replaced."""
-    stat = path.stat()
-    return f"{MODELS_PATH}/{_model_file(task)}?v={stat.st_size:x}-{stat.st_mtime_ns:x}"
+def model_url(task: str, served: ModelFiles) -> str:
+    """The phone caches a model by its URL, so the URL changes whenever the file is replaced.
+
+    The file must still be the one start-up recorded, so the URL never names a file the server
+    would refuse to send.
+    """
+    identity = served.identity(_model_file(task))
+    return f"{MODELS_PATH}/{_model_file(task)}?v={identity.size:x}-{identity.mtime_ns:x}"
 
 
-def model_files(settings: Settings) -> APIRouter:
+def classifier_files(settings: Settings) -> ModelFiles:
     """Exactly the two classifier files, for the phone to run them; nothing else in models/."""
-    return model_router(MODELS_PATH, settings.models_dir,
-                        {_model_file(ACTIVITY): settings.activity_model,
-                         _model_file(PROBLEM): settings.problem_model})
+    return ModelFiles(settings.models_dir, {_model_file(ACTIVITY): settings.activity_model,
+                                            _model_file(PROBLEM): settings.problem_model})
+
+
+def model_files(served: ModelFiles) -> APIRouter:
+    return model_router(MODELS_PATH, served)
 
 
 @public.get("/health")
@@ -203,7 +209,7 @@ async def health(services: ServicesDep) -> HealthResponse:
                           voice=backend_name(services.settings))
 
 
-def protected(token: str) -> APIRouter:
+def protected(token: str, served: ModelFiles) -> APIRouter:
     router = APIRouter(prefix="/api", dependencies=[Depends(require_token(token))])
 
     @router.get("/wellbores")
@@ -217,12 +223,11 @@ def protected(token: str) -> APIRouter:
     @router.get("/ondevice")
     def ondevice(services: ServicesDep) -> OnDeviceResponse:
         prompts = load_prompts(services.settings.data_dir)
-        settings = services.settings
         return OnDeviceResponse(
-            problem=OnDeviceModel(url=model_url(PROBLEM, settings.problem_model),
+            problem=OnDeviceModel(url=model_url(PROBLEM, served),
                                   system=prompts.problem_system,
                                   labels=list(prompts.problem_labels)),
-            activity=OnDeviceModel(url=model_url(ACTIVITY, settings.activity_model),
+            activity=OnDeviceModel(url=model_url(ACTIVITY, served),
                                    system=prompts.activity_system,
                                    labels=list(prompts.activity_labels)),
             alert=OnDeviceAlert(threshold=services.rules.threshold,
