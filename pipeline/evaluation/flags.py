@@ -4,9 +4,10 @@ Run: python -m pipeline.evaluation.flags --port PORT [--out FILE] [--recompute] 
 Starts its own llama-server on PORT with the problem model the server settings name, asks it for
 P(problem) of each entry of data/activities.parquet as problem_alerts does, and applies the
 threshold and safety terms of server/safety.py. The test-well probabilities in logs/evaluation
-are reused when the run that wrote them used the same model file (by sha256), unless
---recompute is given. Writes <data_dir>/flags.parquet (server/flags.py) and prints the entries
-the crew logged as ok that FieldMind flags, by split and reason.
+are reused when the model record problem_alerts.predict writes after them names the same model
+file (by sha256) and still matches them, unless --recompute is given. Writes
+<data_dir>/flags.parquet (server/flags.py) and prints the entries the crew logged as ok that
+FieldMind flags, by split and reason.
 """
 
 import argparse
@@ -25,10 +26,13 @@ from pipeline.config import ACTIVITIES_NAME
 from pipeline.data.labels import PROBLEM
 from pipeline.data.split import TEST
 from pipeline.digest import sha256_file
-from pipeline.evaluation.laptop_runs import read_laptop_runs
 from pipeline.evaluation.local_eval import Endpoint
-from pipeline.evaluation.local_runs import DEFAULT_OUT, RUNS_FILE
-from pipeline.evaluation.problem_alerts import probabilities
+from pipeline.evaluation.local_runs import DEFAULT_OUT
+from pipeline.evaluation.problem_alerts import (
+    model_record_path,
+    probabilities,
+    read_model_record,
+)
 from pipeline.inference.llama_server import new_api_key, running_server
 from server.flags import FLAGS_NAME, flags_source, reason_of, write_flags
 from server.prompts import load_prompts
@@ -37,9 +41,6 @@ from server.settings import settings
 from server.store import ID_SEPARATOR
 
 TEST_PROBABILITIES = "test-probabilities.jsonl"
-# local_runs writes test-probabilities.jsonl with problem_alerts.MODEL, the model file whose sha256
-# its problem-q8_0 record in runs.json holds.
-PROBABILITIES_RUN = "problem-q8_0"
 SERVER_LOG = "flags-llama-server.log"
 
 
@@ -58,13 +59,16 @@ def store_ids(entries: pd.DataFrame) -> list[str]:
 
 
 def reusable_test_probabilities(folder: Path, model_sha256: str, test_rows: int) -> Reuse:
-    """The probabilities of the earlier test-well run when it used this very model file."""
-    path, runs = folder / TEST_PROBABILITIES, folder / RUNS_FILE
-    if not (path.is_file() and runs.is_file()):
-        return Reuse(None, f"no {path.name} and {RUNS_FILE} in {folder}")
-    record = read_laptop_runs(folder).records.get(PROBABILITIES_RUN)
-    if record is None or record["model_sha256"] != model_sha256:
+    """The probabilities of the earlier test-well run when its model record vouches that they
+    came from this very model file."""
+    path = folder / TEST_PROBABILITIES
+    if not (path.is_file() and model_record_path(path).is_file()):
+        return Reuse(None, f"no {path.name} with its model record in {folder}")
+    record = read_model_record(path)
+    if record.model_sha256 != model_sha256:
         return Reuse(None, f"{path} was made with another problem model")
+    if record.predictions_sha256 != sha256_file(path):
+        return Reuse(None, f"{path} changed after its model record was written")
     lines = [json.loads(line) for line in path.read_text().splitlines()]
     if len(lines) != test_rows:
         return Reuse(None, f"{path} has {len(lines)} rows, the test wells {test_rows}")

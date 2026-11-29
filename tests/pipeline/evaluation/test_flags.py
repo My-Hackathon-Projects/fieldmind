@@ -8,8 +8,8 @@ import pytest
 
 from pipeline.data.context import add_model_inputs
 from pipeline.data.load_chdb import load
+from pipeline.digest import sha256_file
 from pipeline.evaluation.flags import (
-    PROBABILITIES_RUN,
     TEST_PROBABILITIES,
     entry_probabilities,
     flag_frame,
@@ -19,6 +19,7 @@ from pipeline.evaluation.flags import (
 )
 from pipeline.evaluation.local_eval import Endpoint
 from pipeline.evaluation.local_runs import RUNS_FILE
+from pipeline.evaluation.problem_alerts import write_model_record
 from server.flags import flags_source, read_flags, write_flags
 from server.safety import MODEL_REASON, SAFETY_REASON, load_rules
 from server.store import Store
@@ -108,24 +109,42 @@ def test_reused_test_well_probabilities_are_not_asked_again() -> None:
     assert sorted(model.asked) == sorted(row[2] for row in ROWS if row[4] == "train")
 
 
-def _earlier_run(folder: Path, sha: str, rows: int) -> None:
-    folder.mkdir()
-    (folder / RUNS_FILE).write_text(json.dumps([{"name": PROBABILITIES_RUN, "model_sha256": sha}]))
-    (folder / TEST_PROBABILITIES).write_text("".join(
-        json.dumps({"position": i, "p_problem": REUSED[i % len(REUSED)], "label": "ok"}) + "\n"
+def _probabilities(path: Path, rows: int, shift: float = 0.0) -> None:
+    path.write_text("".join(json.dumps(
+        {"position": i, "p_problem": REUSED[i % len(REUSED)] + shift, "label": "ok"}) + "\n"
         for i in range(rows)))
 
 
-def test_the_earlier_test_well_run_is_reused_only_for_the_same_model_file(
-        tmp_path: Path) -> None:
-    _earlier_run(tmp_path / "same", SHA, len(REUSED))
-    _earlier_run(tmp_path / "other", "b" * 64, len(REUSED))
-    _earlier_run(tmp_path / "short", SHA, len(REUSED) - 1)
+def _earlier_run(folder: Path, model: Path, rows: int) -> Path:
+    """problem_alerts.predict's output: the probabilities, then the record of their model."""
+    folder.mkdir()
+    path = folder / TEST_PROBABILITIES
+    _probabilities(path, rows)
+    write_model_record(path, model)
+    return path
 
-    assert reusable_test_probabilities(tmp_path / "same", SHA, len(REUSED)).probabilities == REUSED
-    for folder in ("other", "short", "missing"):
-        reuse = reusable_test_probabilities(tmp_path / folder, SHA, len(REUSED))
-        assert reuse.probabilities is None
+
+def test_the_earlier_test_well_run_is_reused_only_when_its_record_vouches_for_this_model(
+        tmp_path: Path) -> None:
+    model, other = tmp_path / "fm-problem.gguf", tmp_path / "fm-problem-retrained.gguf"
+    model.write_bytes(b"GGUF problem model")
+    other.write_bytes(b"GGUF retrained problem model")
+    sha = sha256_file(model)
+    _earlier_run(tmp_path / "same", model, len(REUSED))
+    _earlier_run(tmp_path / "other", other, len(REUSED))
+    _earlier_run(tmp_path / "short", model, len(REUSED) - 1)
+    # A later run that stopped after writing its probabilities and before its record.
+    _probabilities(_earlier_run(tmp_path / "stopped", model, len(REUSED)), len(REUSED), 0.5)
+    # A run from before the record existed, vouched for only by runs.json.
+    (tmp_path / "unrecorded").mkdir()
+    _probabilities(tmp_path / "unrecorded" / TEST_PROBABILITIES, len(REUSED))
+    (tmp_path / "unrecorded" / RUNS_FILE).write_text(
+        json.dumps([{"name": "problem-q8_0", "model_sha256": sha}]))
+
+    assert reusable_test_probabilities(tmp_path / "same", sha, len(REUSED)).probabilities == REUSED
+    for folder in ("other", "short", "stopped", "unrecorded", "missing"):
+        reuse = reusable_test_probabilities(tmp_path / folder, sha, len(REUSED))
+        assert reuse.probabilities is None, folder
         assert reuse.note
 
 

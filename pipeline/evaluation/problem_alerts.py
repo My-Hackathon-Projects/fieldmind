@@ -23,11 +23,13 @@ import pandas as pd
 from pipeline.config import ACTIVITIES_FILE, MODELS_DIR, PrepareConfig
 from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
 from pipeline.data.split import held_out_entries, training_entries, well_slot
+from pipeline.digest import sha256_file
 from pipeline.evaluation.classification import ratio
 from pipeline.evaluation.local_eval import CONCURRENCY, Endpoint, client, task_prompt
 from pipeline.evaluation.significance import interval
 from pipeline.inference.chat import CHAT_PATH, label_probability, reply_text, scored_request_body
 from pipeline.inference.llama_server import new_api_key, running_server
+from pipeline.paths import replace_atomically
 from server.safety import SafetyTerms, load_terms, matched_terms
 
 VALIDATION_SLOTS = ("NO 15/9-F-14", "NO 15/9-F-5", "NO 15/9-F-7", "NO 15/9-F-9")
@@ -36,6 +38,7 @@ SHIPPED_THRESHOLD = 0.5
 # One false alarm every two report-days, fixed before the validation table was computed.
 MAX_FALSE_ALARMS_PER_DAY = 0.5
 MODEL = MODELS_DIR / "fm-problem-q8_0.gguf"
+MODEL_RECORD_SUFFIX = ".model.json"
 
 Event = tuple[int, int]
 
@@ -54,6 +57,34 @@ class AlertScores:
     false_alarm_events: int
     report_days: int
     false_alarms_per_day: float
+
+
+@dataclass(frozen=True)
+class ModelRecord:
+    """The model file a predictions file came from, and the sha256 of the predictions it vouches
+    for: written after them, so a run that stops halfway leaves no record for its predictions."""
+
+    model: str
+    model_sha256: str
+    predictions_sha256: str
+
+
+def model_record_path(predictions: Path) -> Path:
+    return predictions.with_suffix(MODEL_RECORD_SUFFIX)
+
+
+def write_model_record(predictions: Path, model: Path) -> None:
+    record = ModelRecord(model.name, sha256_file(model), sha256_file(predictions))
+    text = json.dumps(asdict(record), indent=1) + "\n"
+    replace_atomically(model_record_path(predictions), lambda partial: partial.write_text(text))
+
+
+def read_model_record(predictions: Path) -> ModelRecord:
+    path = model_record_path(predictions)
+    try:
+        return ModelRecord(**json.loads(path.read_text()))
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{path} is not a model record: {error}") from error
 
 
 def events(flags: Sequence[bool], reports: Sequence[str]) -> list[Event]:
@@ -171,6 +202,7 @@ def predict(rows: str, port: int, out: Path) -> None:
                                            task_prompt(PROBLEM).system))
     out.write_text("".join(json.dumps({"position": i, "p_problem": p, "label": label}) + "\n"
                            for i, (p, label) in enumerate(scored)))
+    write_model_record(out, MODEL)
 
 
 def scored_frame(rows: pd.DataFrame, predictions: Path, terms: SafetyTerms) -> pd.DataFrame:

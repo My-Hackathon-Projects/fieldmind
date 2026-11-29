@@ -9,19 +9,24 @@ import pandas as pd
 import pytest
 
 from pipeline.config import PrepareConfig
+from pipeline.digest import sha256_file
 from pipeline.evaluation.local_eval import Endpoint
 from pipeline.evaluation.problem_alerts import (
     VALIDATION_SLOTS,
+    ModelRecord,
     alert_scores,
     choose_threshold,
     entry_intervals,
     event_intervals,
     events,
+    model_record_path,
     ordered,
     probabilities,
+    read_model_record,
     scored_400,
     scored_frame,
     validation_entries,
+    write_model_record,
 )
 from server.safety import load_terms
 
@@ -136,3 +141,15 @@ def test_probabilities_read_the_first_token_alternatives_of_every_entry() -> Non
     found = asyncio.run(probabilities(["stuck pipe", "RIH"], endpoint, "sys"))
     assert [label for _, label in found] == ["problem", "ok"]
     assert [p for p, _ in found] == pytest.approx([0.9, 0.2])
+
+
+def test_the_model_record_names_the_model_and_the_predictions_it_vouches_for(
+        tmp_path: Path) -> None:
+    model, predictions = tmp_path / "fm-problem.gguf", tmp_path / "test-probabilities.jsonl"
+    model.write_bytes(b"GGUF problem model")
+    predictions.write_text(json.dumps({"position": 0, "p_problem": 0.1, "label": "ok"}) + "\n")
+    write_model_record(predictions, model)
+
+    assert model_record_path(predictions) == tmp_path / "test-probabilities.model.json"
+    assert read_model_record(predictions) == ModelRecord(
+        model.name, sha256_file(model), sha256_file(predictions))

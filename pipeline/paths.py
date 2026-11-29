@@ -1,5 +1,7 @@
 import os
 import stat
+import tempfile
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT_UID = 0
@@ -42,3 +44,17 @@ def owner_only(path: Path) -> Path:
                                   "trusted; run chmod go-w on it")
         below = info
     return resolved
+
+
+def replace_atomically(path: Path, write: Callable[[Path], object]) -> None:
+    """Have write fill a new file beside path, then rename it over path, so a reader never sees
+    half a file; the new file is removed when write fails."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    os.close(descriptor)
+    partial = Path(name)
+    try:
+        write(partial)
+        partial.replace(path)
+    finally:
+        partial.unlink(missing_ok=True)

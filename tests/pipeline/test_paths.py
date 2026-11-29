@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.paths import inside, owner_only
+from pipeline.paths import inside, owner_only, replace_atomically
 
 
 def test_a_file_inside_the_folder_is_returned_resolved(tmp_path: Path) -> None:
@@ -101,3 +101,20 @@ def test_a_file_of_another_account_is_refused(tmp_path: Path,
 def test_a_missing_file_is_refused(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         owner_only(tmp_path / "missing.gguf")
+
+
+def test_a_file_is_replaced_only_once_it_is_whole(tmp_path: Path) -> None:
+    target = tmp_path / "flags.parquet"
+    target.write_text("old")
+
+    def fails(partial: Path) -> None:
+        partial.write_text("half")
+        raise OSError("disk full")
+
+    with pytest.raises(OSError, match="disk full"):
+        replace_atomically(target, fails)
+    replace_atomically(tmp_path / "new.json", lambda partial: partial.write_text("whole"))
+
+    assert target.read_text() == "old"
+    assert (tmp_path / "new.json").read_text() == "whole"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["flags.parquet", "new.json"]

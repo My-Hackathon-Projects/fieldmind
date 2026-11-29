@@ -9,8 +9,6 @@ entry.
 
 import hashlib
 import json
-import os
-import tempfile
 from dataclasses import asdict, dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -18,6 +16,7 @@ from typing import Any
 
 import pandas as pd
 
+from pipeline.paths import replace_atomically
 from server.safety import MODEL_REASON, SAFETY_REASON, ProblemRules
 
 FLAGS_NAME = "flags.parquet"
@@ -76,15 +75,7 @@ def write_flags(frame: pd.DataFrame, source: FlagsSource, path: Path) -> None:
     _missing_columns(frame, path)
     table = frame.loc[:, list(COLUMNS)].reset_index(drop=True)
     table.attrs = {SOURCE_ATTR: asdict(source)}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, name = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
-    os.close(descriptor)
-    partial = Path(name)
-    try:
-        table.to_parquet(partial, index=False)
-        partial.replace(path)
-    finally:
-        partial.unlink(missing_ok=True)
+    replace_atomically(path, lambda partial: table.to_parquet(partial, index=False))
 
 
 def read_flags(path: Path) -> tuple[FlagsSource, pd.DataFrame]:
