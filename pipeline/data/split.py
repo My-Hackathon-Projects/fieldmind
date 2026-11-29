@@ -41,10 +41,17 @@ def training_entries(entries: pd.DataFrame) -> pd.DataFrame:
     return entries[entries["split"] == TRAIN]
 
 
-def remove_leaks(entries: pd.DataFrame) -> pd.DataFrame:
-    """Drop train rows whose comment also appears in test, then duplicate comments per split."""
+def removal_masks(entries: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """The rows remove_leaks drops, as two masks: training rows whose comment repeats a test
+    comment (ignoring case), and the other later repeats of a comment within a split."""
     key = entries["comment"].str.lower()
     is_test = entries["split"] == TEST
     leaked = ~is_test & key.isin(set(key[is_test]))
     duplicate = entries.assign(_key=key).duplicated(subset=["split", "_key"])
+    return leaked, duplicate & ~leaked
+
+
+def remove_leaks(entries: pd.DataFrame) -> pd.DataFrame:
+    """Drop train rows whose comment also appears in test, then duplicate comments per split."""
+    leaked, duplicate = removal_masks(entries)
     return entries[~leaked & ~duplicate].reset_index(drop=True)

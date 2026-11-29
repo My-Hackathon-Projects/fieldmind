@@ -3,6 +3,8 @@
 import pandas as pd
 
 DOC_DATE = r"(\d{4})_(\d{2})_(\d{2})$"
+SECONDS_PER_HOUR = 3600
+HOURS_DECIMALS = 2
 
 
 def normalize_text(text: object) -> str:
@@ -25,7 +27,7 @@ def depths_m(raw: pd.Series) -> pd.Series:
 def durations_h(start: pd.Series, end: pd.Series, max_hours: float) -> pd.Series:
     t0 = pd.to_datetime(start, errors="coerce", utc=True)
     t1 = pd.to_datetime(end, errors="coerce", utc=True)
-    hours = ((t1 - t0).dt.total_seconds() / 3600).round(2)
+    hours = ((t1 - t0).dt.total_seconds() / SECONDS_PER_HOUR).round(HOURS_DECIMALS)
     return hours.where((hours >= 0) & (hours <= max_hours))
 
 

@@ -2,7 +2,17 @@ import pandas as pd
 
 from pipeline.data.clean import clean_entries
 from pipeline.data.load import explode_activities
-from pipeline.data.split import TEST, TRAIN, assign_split, holdout_slots, remove_leaks, well_slot
+from pipeline.data.split import (
+    TEST,
+    TRAIN,
+    assign_split,
+    held_out_entries,
+    holdout_slots,
+    removal_masks,
+    remove_leaks,
+    training_entries,
+    well_slot,
+)
 
 
 def entries(reports: pd.DataFrame) -> pd.DataFrame:
@@ -42,3 +52,19 @@ def test_remove_leaks_drops_train_copies_of_test_comments_and_duplicates() -> No
     kept = remove_leaks(df)
     assert list(zip(kept["comment"], kept["split"], strict=True)) == [
         ("Tripped out", TEST), ("Drilled ahead", TRAIN), ("Circulated", TEST)]
+
+
+def test_removal_masks_name_the_leaked_rows_and_the_other_repeats() -> None:
+    entries = pd.DataFrame({
+        "split": [TRAIN, TRAIN, TRAIN, TRAIN, TEST, TEST],
+        "comment": ["RIH.", "rih.", "POOH.", "Pooh.", "Rih.", "Rih."]})
+    leaked, duplicate = removal_masks(entries)
+    assert list(leaked) == [True, True, False, False, False, False]
+    assert list(duplicate) == [False, False, False, True, False, True]
+    assert list(remove_leaks(entries)["comment"]) == ["POOH.", "Rih."]
+
+
+def test_held_out_and_training_entries_follow_the_split_column() -> None:
+    entries = pd.DataFrame({"split": [TRAIN, TEST, TRAIN], "comment": ["a", "b", "c"]})
+    assert list(held_out_entries(entries)["comment"]) == ["b"]
+    assert list(training_entries(entries)["comment"]) == ["a", "c"]

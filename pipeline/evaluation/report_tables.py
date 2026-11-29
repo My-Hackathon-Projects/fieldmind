@@ -4,6 +4,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from pipeline.config import TASKS
 from pipeline.evaluation.local_runs import UNTUNED
 
 RERUN_PREFIX = "rerun_"
@@ -159,7 +160,7 @@ def render(result: dict[str, Any]) -> str:
     parts = [f"Scored rows: {result['rows']['scored']}; test-well entries: "
              f"{result['rows']['test_entries']}.", "## Lift over the base model",
              lift_lines(result)]
-    for task in ("activity", "problem"):
+    for task in TASKS:
         metric = result["lift"][task]["metric"]
         parts += [f"## {task}, every method", methods_table(task, result["methods"][task]),
                   f"## {task}, the laptop student against each method",
@@ -170,7 +171,7 @@ def render(result: dict[str, Any]) -> str:
         for task, share in result["parity"].items())]
     parts += ["## Quantisation, shipped models"]
     parts += [f"### {task}\n" + quantisation_table(result["quantisation"][task], "platform")
-              for task in ("activity", "problem")]
+              for task in TASKS]
     parts += ["### activity, iteration 2 (the K-quant files in models/)",
               quantisation_table(result["quantisation_iteration_2"], "realall_q06")]
     parts += ["## Latency on the laptop (Q8_0, one request at a time, warm)", "\n".join(

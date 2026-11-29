@@ -10,7 +10,14 @@ from pipeline.config import PrepareConfig
 from pipeline.data.clean import clean_entries
 from pipeline.data.labels import PROBLEM
 from pipeline.data.load import explode_activities, read_reports
-from pipeline.data.split import TEST, TRAIN, assign_split, holdout_slots, training_entries
+from pipeline.data.split import (
+    TEST,
+    TRAIN,
+    assign_split,
+    holdout_slots,
+    removal_masks,
+    training_entries,
+)
 
 
 def data_summary(entries: pd.DataFrame, test: pd.DataFrame,
@@ -28,17 +35,6 @@ def data_summary(entries: pd.DataFrame, test: pd.DataFrame,
                                    part["label"].value_counts().sort_index().items()}
                             for name, part in parts.items()},
     }
-
-
-def removal_masks(entries: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
-    """The rows pipeline.data.split.remove_leaks drops, as two masks: training rows whose
-    comment repeats a test comment (ignoring case), and later repeats of a comment within a split.
-    A test checks that remove_leaks keeps exactly the rows outside both."""
-    key = entries["comment"].str.lower()
-    is_test = entries["split"] == TEST
-    leaked = ~is_test & key.isin(set(key[is_test]))
-    duplicate = entries.assign(_key=key).duplicated(subset=["split", "_key"])
-    return leaked, duplicate & ~leaked
 
 
 def preparation_counts(cfg: PrepareConfig) -> dict[str, Any]:

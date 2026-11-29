@@ -1,4 +1,5 @@
 import pytest
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 
 from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
 from pipeline.evaluation.metrics import scores
@@ -23,6 +24,20 @@ def test_prose_answers_count_as_wrong_without_adding_classes() -> None:
     assert result["accuracy"] == 0.75
     assert result["f1"] == 1.0
     assert result["macro_f1"] == round((1.0 + 0.8) / 2, 4)
+
+
+def test_scores_agree_with_scikit_learn_on_the_positive_class_and_the_gold_labels() -> None:
+    y_true = ["problem", "ok", "ok", "problem", "ok", "problem"]
+    y_pred = ["problem", "problem", "ok", "ok", "prose", "problem"]
+    result = scores(y_true, y_pred, positive="problem")
+    only = ["problem"]
+    assert result["accuracy"] == round(accuracy_score(y_true, y_pred), 4)
+    assert result["macro_f1"] == round(f1_score(y_true, y_pred, labels=["ok", "problem"],
+                                                average="macro", zero_division=0), 4)
+    assert result["f1"] == round(f1_score(y_true, y_pred, labels=only, average="micro"), 4)
+    assert result["precision"] == round(precision_score(y_true, y_pred, labels=only,
+                                                        average="micro"), 4)
+    assert result["recall"] == round(recall_score(y_true, y_pred, labels=only, average="micro"), 4)
 
 
 @pytest.mark.parametrize(("text", "expected"), [
