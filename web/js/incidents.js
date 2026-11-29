@@ -4,7 +4,6 @@ import { SPEECH_AWAY, showError, showStatus } from "./ui.js";
 
 export const INCIDENTS_AWAY = "Past incidents need the laptop.";
 const SEARCHING = "Looking for what fixed it last time...";
-const NONE_FOUND = "No similar past incident in the training-well reports.";
 const NOTHING_LOGGED_NEXT = "Nothing more was logged in that report.";
 const NO_DEPTH = "depth not logged";
 // No incident found is claimed as a match (results/incidents-eval.json); each is for reference.
@@ -93,7 +92,7 @@ export function createIncidents(elements, { post = postJson, say = speak } = {})
       if (asked !== mine) return;
       renderIncidents(elements, result);
       shown = true;
-      showStatus(message, result.incidents.length ? "" : NONE_FOUND);
+      showStatus(message, "");
       await say(audio, result.summary);
     } catch (err) {
       if (asked === mine) failed(err, text, shown);

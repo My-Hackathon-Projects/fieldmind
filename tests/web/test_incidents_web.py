@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from server.incident_summary import NO_CLOSE_MATCH
+from server.incident_summary import NO_CLOSE_MATCH, NOTHING_FOUND
 from server.settings import settings
 
 NODE = shutil.which("node")
@@ -222,14 +222,16 @@ incidents.clear();
 
 
 @needs_node
-def test_with_no_incident_found_the_nearest_reports_stay_hidden() -> None:
-    setup = """
-const incidents = m.createIncidents(elements, {
-  post: async () => ({ summary: "No similar past incident was found.", incidents: [], ms: 1 }),
-  say: async () => {} });
+def test_with_no_incident_found_the_sentence_sent_is_shown_and_spoken_once() -> None:
+    setup = f"""
+const said = [];
+const incidents = m.createIncidents(elements, {{
+  post: async () => ({{ summary: {json.dumps(NOTHING_FOUND)}, incidents: [], ms: 1 }}),
+  say: async (audio, text) => {{ said.push(text); }} }});
 await incidents.show("Rigged up cement unit");
 """
-    out = run(setup, "{ hidden: elements.nearest.hidden, message: elements.message.textContent }")
+    out = run(setup, "{ hidden: elements.nearest.hidden, message: elements.message.textContent, "
+                     "summary: elements.summary.textContent, said }")
 
-    assert out == {"hidden": True,
-                   "message": "No similar past incident in the training-well reports."}
+    assert out == {"hidden": True, "message": "", "summary": NOTHING_FOUND,
+                   "said": [NOTHING_FOUND]}
