@@ -23,3 +23,6 @@ docs/vendor/
 .coverage
 .DS_Store
 /node_modules/
+
+# Video source material and renders; kept on this machine only
+/video/
