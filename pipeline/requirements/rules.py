@@ -21,7 +21,7 @@ VOLVE_COPYRIGHT = re.compile(r"Volve data (?:\(c\)|\u00a9) Equinor")
 VOLVE_LICENCE = "Equinor Open Data Licence"
 SETUP_HEADING = re.compile(r"^#+ .*(setup|install|run it yourself)", re.IGNORECASE | re.MULTILINE)
 SETUP_BLOCK = re.compile(r"```(bash|sh)\n(?:(?!```).)*make install", re.DOTALL)
-AUTHORS_HEADING = "## Authors"
+AUTHORS_HEADING = "## Team"
 MAX_TEAM = 5
 EXTRAS = re.compile(r"\[.*\]$")
 # Package names that are also everyday words count only in code formatting or with their maker.

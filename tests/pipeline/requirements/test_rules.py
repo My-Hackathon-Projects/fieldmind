@@ -134,7 +134,8 @@ def test_volve_data_is_attributed_in_readme_and_notice(
                                                  (0, Status.FAIL)])
 def test_team_size(tmp_path: Path, make_ctx: MakeContext, authors: int, status: Status) -> None:
     people = "".join(f"- Person {n}\n" for n in range(authors))
-    (tmp_path / "README.md").write_text(f"# App\n\n## Authors\n\n{people}\n## Next\n\n- not one\n")
+    (tmp_path / "README.md").write_text(
+        f"# App\n\n{rules.AUTHORS_HEADING}\n\n{people}\n## Next\n\n- not one\n")
 
     assert rules.team_size(make_ctx(tmp_path)).status is status
 

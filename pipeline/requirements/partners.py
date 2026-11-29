@@ -99,7 +99,7 @@ def aikido_screenshots(root: Path) -> list[str]:
 
 def aikido(ctx: Context) -> Result:
     shots = aikido_screenshots(ctx.root)
-    evidence = (f"{MAKEFILE} target scan", f"{README}, Partner technologies", *shots)
+    evidence = (f"{MAKEFILE} target scan", f"{README}, Tech stack and partners", *shots)
     problems = []
     if not any(line.startswith(SCAN_TARGET)
                for line in _text(ctx.root / MAKEFILE).splitlines()):
