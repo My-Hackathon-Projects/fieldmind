@@ -43,7 +43,7 @@ function summary(items) {
   };
 }
 
-// storage: localStorage or a stand-in; send(item) resolves with the laptop's answer or throws
+// storage: localStorage or a stand-in; send(body) resolves with the laptop's answer or throws
 // an error with the HTTP status (0 when the laptop is unreachable).
 export function createOutbox({ storage, send, schedule = setTimeout, cancel = clearTimeout,
   onChange = () => {}, onSent = () => {} }) {

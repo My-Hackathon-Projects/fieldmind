@@ -48,7 +48,8 @@ export function fromSync(answer) {
 
 // outcome is the phone's classification; laptop is fromLaptop or fromSync, or nothing yet. The
 // laptop's activity is shown only when the activity model is not on this phone.
-export function phoneResult({ activity, decision, ms }, laptop = {}) {
+export function phoneResult(outcome, laptop = {}) {
+  const { activity, decision, ms } = outcome;
   return {
     activity: activity ?? laptop.activity ?? ACTIVITY_FROM_LAPTOP,
     problem: decision.problem,
@@ -122,7 +123,8 @@ export function initLog() {
   };
   const flush = () => outbox.flush().catch(sendFailed);
 
-  // The phone labels the entry and keeps it until the laptop has stored it.
+  // The phone labels the entry; one with a wellbore stays on the phone until the laptop has
+  // stored it.
   async function classifyOnPhone(request) {
     const outcome = await phone.classify(request.text, request.earlier);
     if (!request.wellbore) return phoneResult(outcome, await fromLaptop(request));
