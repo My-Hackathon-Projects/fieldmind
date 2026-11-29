@@ -92,6 +92,9 @@ class FakeStore:
         self.followed.append((entry_id, count))
         return NEXT[:count]
 
+    def wellbore_entries(self, wellbore: str) -> list[Entry]:
+        return [entry for entry in ENTRIES if entry.wellbore == wellbore]
+
     def entry(self, entry_id: str) -> Entry | None:
         return next((entry for entry in self.inserted if entry.id == entry_id), None)
 

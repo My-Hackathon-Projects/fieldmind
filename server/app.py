@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from server.api import Services, classifier_files, model_files, protected, public
-from server.hidden import hidden_router
+from server.hidden import flags_file, hidden_router
 from server.incident_routes import incident_router
 from server.incidents import IncidentIndex, NoIncidentsError
 from server.limits import RequestLimits
@@ -26,6 +26,7 @@ from server.retrieval import Retriever
 from server.security import add_security_headers
 from server.settings import Settings
 from server.settings import settings as default_settings
+from server.shift_brief_routes import brief_router
 from server.store import FieldLogFullError, Store
 from server.voice.base import UnusableRecordingError, VoiceError
 from server.voice.select import voice_backends
@@ -88,7 +89,9 @@ def build_app(config: Settings, lifespan: Lifespan | None = None) -> FastAPI:
     application.include_router(public)
     served = classifier_files(config)
     application.include_router(protected(config.token, served))
-    application.include_router(hidden_router(config))
+    flags = flags_file(config)
+    application.include_router(hidden_router(config.token, flags))
+    application.include_router(brief_router(config.token, flags))
     application.include_router(incident_router(config.token))
     application.include_router(model_files(served))
     application.mount("/", StaticFiles(directory=str(config.web_dir), html=True), name="web")

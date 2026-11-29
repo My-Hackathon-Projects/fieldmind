@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 import pytest
@@ -118,8 +118,11 @@ WAV_TYPE = "audio/wav"
 OUTBOX_KEY = "fieldmind.outbox"
 TOKEN_KEY = "fieldmind.token"
 PAGE_GROUPS = 10
-AUDIO_PLAYABLE = """() => {
-  const audio = document.getElementById("ask-audio");
+# A training well whose last 12 report hours hold an entry the crew logged as a problem and one
+# logged as OK that FieldMind flags (checked in the store before the test was written).
+BRIEF_WELLBORE = "NO 15/9-19 S"
+AUDIO_PLAYABLE = """(id) => {
+  const audio = document.getElementById(id);
   return audio.src.startsWith("blob:") && !audio.error && audio.readyState >= 1
     && audio.duration > 0;
 }"""
@@ -416,7 +419,7 @@ def test_answer_is_spoken_from_a_wav(laptop: Page, stack: Stack) -> None:
     assert response.headers["content-type"].startswith(WAV_TYPE), response.headers
     assert response.body().startswith(WAV_MAGIC)
     expect(laptop.locator("#ask-audio")).to_be_visible()
-    laptop.wait_for_function(AUDIO_PLAYABLE)
+    laptop.wait_for_function(AUDIO_PLAYABLE, arg="ask-audio")
     expect(laptop.locator("#ask-message")).to_contain_text("Answered in")
     expect(laptop.locator("#ask-message")).not_to_contain_text("failed")
 
@@ -444,7 +447,7 @@ def test_asking_travis_by_voice_shows_and_speaks_the_answer(
     assert HEARD_WORD in question.inner_text().lower()
     expect(laptop.locator("#ask-answer")).not_to_be_empty()
     expect(laptop.locator("#ask-text")).to_have_value("")
-    laptop.wait_for_function(AUDIO_PLAYABLE)
+    laptop.wait_for_function(AUDIO_PLAYABLE, arg="ask-audio")
 
 
 def test_spoken_entry_is_transcribed(laptop: Page, stack: Stack,
@@ -520,6 +523,37 @@ def test_hidden_problems_expand_the_next_entries(laptop: Page, stack: Stack) -> 
     expect(following).to_have_attribute("open", "")
     expect(entries).to_have_count(count)
     expect(entries.first).to_be_visible()
+
+
+def cited(sentence: dict[str, Any]) -> str:
+    marks = "".join(f"[{n}]" for n in sentence["cites"])
+    return f"{sentence['text']} {marks}" if marks else sentence["text"]
+
+
+def test_shift_brief_cites_its_entries_and_is_spoken(laptop: Page, stack: Stack) -> None:
+    brief = api_json(stack, f"/api/brief?{urlencode({'wellbore': BRIEF_WELLBORE})}")
+    assert brief["flags_ready"], brief["message"]
+    assert brief["hidden"], "no hidden problem in the window"
+    assert set(brief["flagged"]) > set(brief["hidden"]), "no logged problem in the window"
+    open_paired(laptop, stack)
+    tab(laptop, "Dashboard").click()
+    laptop.locator("#brief-wellbore").select_option(BRIEF_WELLBORE)
+    with laptop.expect_response(
+            lambda response: urlsplit(response.url).path == "/api/tts"
+            and response.request.post_data_json == {"text": brief["spoken"]},
+            timeout=ANSWER_TIMEOUT_MS) as spoken:
+        laptop.get_by_role("button", name="Shift brief", exact=True).click()
+    assert spoken.value.status == httpx.codes.OK, spoken.value.status
+    assert "[" not in brief["spoken"]
+    body = laptop.locator("#brief-body")
+    for kind, tag in (("quote", "blockquote"), ("count", "p")):
+        said = [cited(s) for s in brief["sentences"] if s["kind"] == kind]
+        expect(body.locator(tag)).to_have_text(said)
+    expect_links_resolve(laptop, body)
+    expect(laptop.locator("#brief-entries > li")).to_have_count(len(brief["entries"]))
+    hidden = laptop.locator(f"#brief-source-{brief['hidden'][0]}")
+    expect(hidden).to_contain_text("Flagged by")
+    laptop.wait_for_function(AUDIO_PLAYABLE, arg="brief-audio")
 
 
 def test_phone_mode_loads_both_models_on_the_phone(phone: Page) -> None:

@@ -51,6 +51,9 @@ class FakeStore:
     def following(self, entry_id: str, count: int) -> list[Entry]:
         return []
 
+    def wellbore_entries(self, wellbore: str) -> list[Entry]:
+        return []
+
 
 class FakeRetriever:
     def similar(self, text: str, k: int,

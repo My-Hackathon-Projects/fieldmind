@@ -81,6 +81,7 @@ class EntryStore(Protocol):
     def entry(self, entry_id: str) -> Entry | None: ...
     def add_once(self, entry: Entry) -> tuple[Entry, bool]: ...
     def following(self, entry_id: str, count: int) -> list[Entry]: ...
+    def wellbore_entries(self, wellbore: str) -> list[Entry]: ...
 
 
 class EntrySearch(Protocol):
@@ -134,7 +135,7 @@ ServicesDep = Annotated[Services, Depends(get_services)]
 public = APIRouter(prefix="/api")
 
 
-def _known_wellbore(store: EntryStore, wellbore: str) -> str:
+def known_wellbore(store: EntryStore, wellbore: str) -> str:
     try:
         return store.require_wellbore(wellbore)
     except ValueError as err:
@@ -143,7 +144,7 @@ def _known_wellbore(store: EntryStore, wellbore: str) -> str:
 
 def requested_wellbore(store: EntryStore, wellbore: str | None) -> str | None:
     """No wellbore, or one the store holds; 422 for any other."""
-    return None if wellbore is None else _known_wellbore(store, wellbore)
+    return None if wellbore is None else known_wellbore(store, wellbore)
 
 
 def _logged_date(logged_at: datetime, now: datetime) -> str:
@@ -286,7 +287,7 @@ def protected(token: str, served: ModelFiles) -> APIRouter:
     async def field_entry(body: FieldEntryRequest, services: ServicesDep) -> FieldEntryResponse:
         """An entry logged on the phone while the laptop was away. The laptop labels it with its
         own models, as /api/classify would have; a resent id is answered from the store."""
-        wellbore = _known_wellbore(services.store, body.wellbore)
+        wellbore = known_wellbore(services.store, body.wellbore)
         day = _logged_date(body.logged_at, datetime.now(UTC))
         entry_id = _field_entry_id(body.id)
         similar = await run_in_threadpool(services.retriever.similar, body.text,

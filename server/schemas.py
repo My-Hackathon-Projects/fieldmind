@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from server.flags import Reason
 from server.settings import settings
+from server.shift_brief import Kind, Section
 from server.store import Entry
 
 MAX_EARLIER_ENTRIES = 2
@@ -128,6 +129,36 @@ class HiddenResponse(BaseModel):
     offset: int
     next_offset: int | None
     groups: list[HiddenGroupOut]
+
+
+class BriefEntryOut(SourceOut):
+    reason: Reason | None
+
+
+class BriefSentenceOut(BaseModel):
+    section: Section
+    kind: Kind
+    text: str
+    cites: list[int]
+
+
+class ActivityHoursOut(BaseModel):
+    activity: str
+    hours: float
+    cites: list[int]
+
+
+class BriefResponse(BaseModel):
+    wellbore: str
+    hours: float
+    flags_ready: bool
+    message: str
+    entries: list[BriefEntryOut]
+    flagged: list[int]
+    hidden: list[int]
+    activity_mix: list[ActivityHoursOut]
+    sentences: list[BriefSentenceOut]
+    spoken: str
 
 
 class HealthResponse(BaseModel):

@@ -41,9 +41,9 @@ ENTRY_QUERIES = {name: sql for name, sql in QUERIES.items()
 
 def test_the_store_runs_every_query_it_defines() -> None:
     assert set(QUERIES) == {"WELLBORES", "SPLIT_ROWS", "ENTRIES", "SCHEMA_CHECK", "FOLLOWING",
-                            "STATS", "INSERT", "BY_ID", "SPLIT_ENTRIES"}
+                            "STATS", "INSERT", "BY_ID", "SPLIT_ENTRIES", "WELLBORE_ENTRIES"}
     assert set(ENTRY_QUERIES) == {"ENTRIES", "SCHEMA_CHECK", "FOLLOWING", "BY_ID",
-                                  "SPLIT_ENTRIES"}
+                                  "SPLIT_ENTRIES", "WELLBORE_ENTRIES"}
 
 
 @pytest.mark.parametrize("name", sorted(QUERIES))
@@ -98,6 +98,16 @@ def test_only_problem_entries_carry_the_crews_problem_type(store: Store) -> None
 
 def ids(entries: list[Entry]) -> list[str]:
     return [entry.id for entry in entries]
+
+
+def test_a_wellbores_entries_come_in_time_order_with_field_entries_at_the_start_of_their_day(
+        store: Store) -> None:
+    store.insert(replace(field_entry("Drilled ahead", wellbore="NO 2/2-B"), date="2002-05-05"))
+    assert ids(store.wellbore_entries("NO 1/1-A")) == [
+        "A_2001_01_02#1", "A_2001_01_02#2", "A_2001_01_02#3"]
+    assert ids(store.wellbore_entries("NO 2/2-B")) == [
+        "field-1#1", "B_2002_05_06#1", "B_2002_05_06#2"]
+    assert store.wellbore_entries("NO 9/9-Z") == []
 
 
 def test_following_gives_the_next_entries_of_the_same_report(store: Store) -> None:

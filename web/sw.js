@@ -1,4 +1,4 @@
-const CACHE = "fieldmind-shell-v9";
+const CACHE = "fieldmind-shell-v10";
 // Long enough for the laptop on a busy Wi-Fi, short enough that offline starts stay quick.
 const SHELL_TIMEOUT_MS = 4000;
 const VENDOR = "/vendor/";
@@ -10,6 +10,7 @@ const SHELL = [
   "/icon-512.png",
   "/js/api.js",
   "/js/ask.js",
+  "/js/brief.js",
   "/js/dashboard.js",
   "/js/dictation.js",
   "/js/hidden.js",

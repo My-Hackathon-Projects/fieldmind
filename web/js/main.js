@@ -1,5 +1,6 @@
 import { pairWith, takeTokenFromUrl } from "./api.js";
 import { initAsk } from "./ask.js";
+import { initBrief } from "./brief.js";
 import { loadDashboard } from "./dashboard.js";
 import { initHidden, loadHidden } from "./hidden.js";
 import { initLog } from "./log.js";
@@ -16,8 +17,12 @@ initNav({ toggle: document.getElementById("nav-toggle"),
   content: document.querySelector(".workspace") });
 initLog();
 initAsk();
+const brief = initBrief();
 initTabs(document.querySelector('[role="tablist"]'), (panelId) => {
-  if (panelId === "panel-dashboard") loadDashboard();
+  if (panelId === "panel-dashboard") {
+    loadDashboard();
+    brief.loadWellbores();
+  }
   if (panelId === "panel-hidden") loadHidden();
 });
 initHidden();

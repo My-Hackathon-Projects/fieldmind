@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -193,6 +194,14 @@ class Features:
         return (f"{result['total_entries']} hidden problems on {result['total_groups']} report "
                 f"days in {len(result['wellbores'])} wellbores")
 
+    def brief(self, wellbore: str) -> str:
+        result = self.get(f"/api/brief?wellbore={quote(wellbore)}")
+        assert result["flags_ready"], result
+        assert result["entries"], result
+        assert result["spoken"], result
+        return (f"{len(result['entries'])} entries over {result['hours']} hours, "
+                f"{len(result['flagged'])} flagged, {len(result['hidden'])} hidden")
+
     def ask(self) -> str:
         result = self.post("/api/ask", {"question": QUESTION}).json()
         assert result["answer"], result
@@ -227,6 +236,7 @@ class Features:
         self.record("/api/entries", lambda: self.field_entry(wellbores[0]))
         self.record("/api/incidents", self.incidents)
         self.record("/api/hidden", self.hidden)
+        self.record("/api/brief", lambda: self.brief(wellbores[0]))
         self.record("/api/ask", self.ask)
         self.record("/api/tts", self.tts)
         self.record("/api/stt", self.stt)

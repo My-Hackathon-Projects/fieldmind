@@ -194,6 +194,22 @@ def _agrees(flag: Flag, entry: Entry, rules: ProblemRules) -> bool:
     return (reason_of(decision.reasons), tuple(decision.terms)) == (flag.reason, flag.terms)
 
 
+def reasons_in(flags: Sequence[Flag], entries: Sequence[Entry],
+               rules: ProblemRules) -> dict[str, Reason]:
+    """FieldMind's reason for each of these stored entries that a hidden flag names, or
+    FlagsUnavailableError when a flag no longer matches its entry."""
+    by_id = {flag.id: flag for flag in flags}
+    found = {}
+    for entry in entries:
+        flag = by_id.get(entry.id)
+        if flag is None:
+            continue
+        if not _agrees(flag, entry, rules):
+            raise FlagsUnavailableError(OTHER_STORE)
+        found[entry.id] = flag.reason
+    return found
+
+
 def _entry_out(store: EntryStore, flag: Flag, rules: ProblemRules) -> HiddenEntryOut:
     entry = store.entry(flag.id)
     if entry is None or not _agrees(flag, entry, rules):
@@ -217,10 +233,13 @@ def _not_ready(error: FlagsUnavailableError) -> HiddenResponse:
                           total_groups=0, offset=0, next_offset=None, groups=[])
 
 
-def hidden_router(config: Settings) -> APIRouter:
-    flags = HiddenFlags(config.data_dir / FLAGS_NAME, config.problem_model,
-                        config.data_dir / ACTIVITIES_NAME)
-    router = APIRouter(prefix="/api", dependencies=[Depends(require_token(config.token))])
+def flags_file(config: Settings) -> HiddenFlags:
+    return HiddenFlags(config.data_dir / FLAGS_NAME, config.problem_model,
+                       config.data_dir / ACTIVITIES_NAME)
+
+
+def hidden_router(token: str, flags: HiddenFlags) -> APIRouter:
+    router = APIRouter(prefix="/api", dependencies=[Depends(require_token(token))])
 
     @router.get("/hidden")
     async def hidden(services: ServicesDep, wellbore: str | None = None,

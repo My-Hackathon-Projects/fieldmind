@@ -170,6 +170,28 @@
     <section id="panel-dashboard" class="panel" role="tabpanel" aria-labelledby="tab-dashboard"
              hidden>
       <div class="card">
+        <h2 class="card-title">Shift brief</h2>
+        <p class="hint">The last 12 report hours of a wellbore: what is flagged as a problem, the
+          hidden problems and the hours by activity. Every line quotes an entry or counts the
+          entries it cites, and Travis reads it out.</p>
+        <div class="brief-controls">
+          <div>
+            <label for="brief-wellbore">Wellbore</label>
+            <select id="brief-wellbore">
+              <option value="">Choose a wellbore</option>
+            </select>
+          </div>
+          <button id="brief-open" class="primary" type="button">Shift brief</button>
+        </div>
+        <p id="brief-message" class="message" aria-live="polite"></p>
+        <div id="brief-result" class="result" hidden>
+          <div id="brief-body" class="answer"></div>
+          <audio id="brief-audio" controls hidden></audio>
+          <h3 id="brief-entries-title" class="brief-entries-title">Entries in the window</h3>
+          <ol id="brief-entries" class="entries"></ol>
+        </div>
+      </div>
+      <div class="card">
         <h2 class="card-title">Problem hours by wellbore and activity</h2>
         <p id="dash-message" class="message" aria-live="polite"></p>
         <div class="table-wrap">

@@ -63,6 +63,11 @@ SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, pro
 FROM {database:Identifier}.{table:Identifier} WHERE split = {split:String}
 ORDER BY wellbore, t_start, id
 """
+WELLBORE_ENTRIES = """
+SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
+FROM {database:Identifier}.{table:Identifier} WHERE wellbore = {wellbore:String}
+ORDER BY t_start, id
+"""
 # Reading no rows still fails on a store built before a column was added.
 SCHEMA_CHECK = """
 SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
@@ -178,6 +183,12 @@ class Store:
     def _split_entries(self, split: str) -> list[Entry]:
         with self._lock:
             rows = self._rows(SPLIT_ENTRIES, {"split": split})
+        return [_entry(row) for row in rows]
+
+    def wellbore_entries(self, wellbore: str) -> list[Entry]:
+        """The wellbore's entries in time order; a field entry sorts at the start of its day."""
+        with self._lock:
+            rows = self._rows(WELLBORE_ENTRIES, {"wellbore": wellbore})
         return [_entry(row) for row in rows]
 
     def training_entries(self) -> list[Entry]:

@@ -824,6 +824,36 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
+/* Dashboard */
+
+#panel-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.brief-controls {
+  display: grid;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.brief-section {
+  margin-top: var(--space-4);
+}
+
+.brief-section p {
+  margin: var(--space-2) 0;
+}
+
+.brief-section .quote {
+  margin: var(--space-2) 0;
+}
+
+.brief-entries-title {
+  margin: var(--space-5) 0 var(--space-2);
+}
+
 /* Hidden problems */
 
 .filters {
@@ -1101,6 +1131,10 @@ details[open] > summary::before {
 @media (min-width: 640px) {
   .filters {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .brief-controls {
+    grid-template-columns: 1fr auto;
   }
 }
 

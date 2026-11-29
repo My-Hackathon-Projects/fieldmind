@@ -85,9 +85,18 @@ check needs the pairing token, which the phone gets from the pairing QR (quick r
 | POST /api/tts | yes | text to speak | WAV audio |
 | POST /api/stt | yes | a WAV, WebM or MP4 recording as the body | the transcript, time taken |
 | GET /api/hidden | yes | optional wellbore, reason (model, safety term or both), offset, page size | a page of report days with flagged entries the crew logged as OK, or a not-ready message |
+| GET /api/brief | yes | a wellbore | the shift brief of its last 12 report hours: the window's entries numbered for citation, the flagged ones (logged as a problem, or logged as OK and flagged by FieldMind) and the hidden problems among them, hours by activity, sentences that each quote one entry or count the entries they cite, and the text Travis speaks (whole sentences within the spoken text limit, no citation numbers); without readable flags, the hidden problems are left out and a message says why |
 | GET or HEAD /models/activity.gguf and /models/problem.gguf | no | nothing, or a byte range | the two classifier files; public because the phone's model loader cannot send the token |
 
 Everything else is the phone app, served as static files.
+
+**Shift brief window.** The wellbore's entries in the store are taken in start time order (a field
+entry sorts at the start of its day). Walking back from the newest, an entry is in the window
+while the entries newer than it log less than 12 hours in total, so the window holds whole entries
+and logs at least 12 hours when the wellbore has them; its oldest entry may start before the 12
+hours. Stored report entries are not classified again: FieldMind's flags come from the flags file
+that Hidden problems reads, and a field entry counts with the label it was stored with. No model
+writes the brief.
 
 **Limits.** Bodies are at most 64 KiB (kibibytes), recordings 5 MiB (mebibytes), entries 2,000
 characters, questions 500, spoken text 1,200. Each client may make 30 API requests in 10 seconds and

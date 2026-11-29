@@ -63,6 +63,9 @@ class FakeStore:
     def following(self, entry_id: str, count: int) -> list[Entry]:
         return []
 
+    def wellbore_entries(self, wellbore: str) -> list[Entry]:
+        return []
+
     def entry(self, entry_id: str) -> Entry | None:
         return None
 
