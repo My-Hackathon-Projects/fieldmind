@@ -11,7 +11,7 @@ You need Python 3.12 and, for the phone app checks, Node.
 2. Install the locked packages with their hashes: make install
 3. Run the checks once to see a clean start: make lint typecheck test
 
-The data, the models and the HTTPS certificate are only needed to run the app or the end-to-end
+The data, the models and the HTTPS (encrypted web) certificate are only needed to run the app or the end-to-end
 tests; the README section "Run it yourself" lists every step. Serving is tested on macOS on Apple
 silicon only. To run the checks on Linux, build the image from a git clone with docker build -t
 fieldmind-checks . and run it with docker run --rm fieldmind-checks; serving on Linux has not been

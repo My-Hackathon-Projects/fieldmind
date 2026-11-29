@@ -130,7 +130,7 @@ terms, threshold, glossary) lives in config/.
 | matplotlib | Drawing the results chart (docs/figures/contestants.png), in a separate environment | Build time |
 | mkcert, Homebrew | The local HTTPS certificate; installing llama.cpp, mkcert and Node | Setup |
 | Node, ESLint, Playwright | Linting the phone app; browser tests in Chromium and WebKit (make e2e) | Development |
-| ruff, mypy, pytest, pytest-cov, pip-tools, pip-audit, bandit, gitleaks, PyYAML | Lint, type checks, tests and coverage, locked installs, dependency and secret scans, YAML configs in tests | Development and continuous integration |
+| ruff, mypy, pytest, pytest-cov, pip-tools, pip-audit, bandit, gitleaks, PyYAML | Lint, type checks, tests and coverage, locked installs, dependency and secret scans, YAML (plain-text configuration) files in tests | Development and continuous integration |
 
 **Pinned downloads.** The dataset is pinned to a revision (DATASET_REVISION in the Makefile), the
 Qwen3-0.6B base the merge loads to a commit (pipeline/inference/merge_lora.py), the llama.cpp
