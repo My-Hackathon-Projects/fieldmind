@@ -30,7 +30,7 @@ class VoiceError(RuntimeError):
     """A speech backend failed. The message never contains a secret."""
 
 
-class UnusableRecording(VoiceError):
+class UnusableRecordingError(VoiceError):
     """The recording holds nothing to transcribe; the user should record again.
 
     reason is a fixed message for the user. The diagnostic, such as a size or a decoder error,
@@ -93,14 +93,14 @@ def decode(audio: bytes, suffix: str, max_s: float) -> NDArray[np.float32]:
                     chunk = resampled.to_ndarray().reshape(-1).astype(np.int16, copy=False)
                     decoded += chunk.size
                     if decoded > max_samples:
-                        raise UnusableRecording(
+                        raise UnusableRecordingError(
                             f"the recording is longer than {max_s:g} seconds; "
                             "record a shorter one",
                             f"{len(audio)} bytes of {suffix} audio decode to more than "
                             f"{max_samples} samples")
                     chunks.append(chunk)
     except (av.FFmpegError, OSError, ValueError) as err:
-        raise UnusableRecording(
+        raise UnusableRecordingError(
             UNDECODABLE, f"could not decode {len(audio)} bytes of {suffix} audio: {err}") from err
     pcm = np.concatenate(chunks) if chunks else np.zeros(0, PCM)
     return pcm.astype(np.float32) / PCM_FULL_SCALE

@@ -8,7 +8,7 @@ import httpx
 import numpy as np
 import pytest
 
-from server.voice.base import SAMPLE_RATE, UnusableRecording, VoiceError, wav_bytes
+from server.voice.base import SAMPLE_RATE, UnusableRecordingError, VoiceError, wav_bytes
 from server.voice.gradium import GradiumClient
 
 KEY = "not-a-real-key"
@@ -157,6 +157,6 @@ def test_a_recording_past_the_limit_is_refused_before_it_is_sent() -> None:
         return httpx.Response(200, text=ndjson({"type": "text", "text": "tone"}))
 
     long = wav_bytes(np.zeros(int((MAX_AUDIO_S + 1) * SAMPLE_RATE), np.float32), SAMPLE_RATE)
-    with pytest.raises(UnusableRecording, match="longer than 3 seconds"):
+    with pytest.raises(UnusableRecordingError, match="longer than 3 seconds"):
         client(handler).transcribe(long, ".wav")
     assert seen == []

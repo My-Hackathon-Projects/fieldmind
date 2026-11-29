@@ -22,7 +22,7 @@ from server.timing import elapsed_ms
 from server.voice.base import (
     LANGUAGE,
     Transcript,
-    UnusableRecording,
+    UnusableRecordingError,
     VoiceError,
     check_suffix,
     decode,
@@ -95,7 +95,7 @@ class WhisperSTT:
             raise VoiceError(
                 f"could not transcribe {len(audio)} bytes of {suffix} audio: {err}") from err
         if not text:
-            raise UnusableRecording(NO_SPEECH)
+            raise UnusableRecordingError(NO_SPEECH)
         return Transcript(text, elapsed_ms(start))
 
 

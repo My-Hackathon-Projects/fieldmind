@@ -8,7 +8,7 @@ from chdb.session import Session
 
 from pipeline.data.load_chdb import load
 from server.settings import load_settings
-from server.store import DATABASE, Entry, FieldLogFull, Store
+from server.store import DATABASE, Entry, FieldLogFullError, Store
 
 MAX_FIELD_ENTRIES = load_settings({}).max_field_entries
 
@@ -172,9 +172,9 @@ def test_a_full_field_log_refuses_more_entries_and_writes_nothing(store_path: Pa
         store.insert(field_entry("Drilled ahead"))
         before = store.entries()
 
-        with pytest.raises(FieldLogFull):
+        with pytest.raises(FieldLogFullError):
             store.require_room()
-        with pytest.raises(FieldLogFull):
+        with pytest.raises(FieldLogFullError):
             store.insert(replace(field_entry("Drilled ahead again"), id="field-2#1"))
         assert store.entries() == before
     finally:
@@ -190,7 +190,7 @@ def test_field_entries_already_in_the_store_count_at_start_up(store_path: Path) 
 
     reopened = Store(store_path, 1)
     try:
-        with pytest.raises(FieldLogFull):
+        with pytest.raises(FieldLogFullError):
             reopened.require_room()
     finally:
         reopened.close()
@@ -226,7 +226,7 @@ def test_a_resent_entry_is_found_even_when_the_field_log_is_full(store_path: Pat
         store.add_once(first)
 
         assert store.add_once(first) == (first, False)
-        with pytest.raises(FieldLogFull):
+        with pytest.raises(FieldLogFullError):
             store.add_once(replace(first, id="field-2#1"))
     finally:
         store.close()

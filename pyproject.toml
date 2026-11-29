@@ -22,6 +22,9 @@ ignore = [
 # Tests assert, compare against literal expectations, give fakes the signatures of the real
 # services and use throwaway secrets.
 "tests/**" = ["S101", "PLR2004", "ARG001", "ARG002", "ARG005", "S105", "S106", "SLF001"]
+# Server: entry points that print to the terminal by design.
+# The pairing banner carries the token, so it goes to the terminal and never to a log.
+"server/app.py" = ["T201"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

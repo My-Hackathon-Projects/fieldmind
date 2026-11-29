@@ -70,12 +70,12 @@ def test_output_that_is_not_a_terminal_gets_the_address_without_the_token() -> N
 
 def test_the_banner_uses_the_lan_address_when_no_host_is_set() -> None:
     settings = replace(load_settings({"FM_TOKEN": FAKE_TOKEN}), host_ip="")
-    assert pairing_url(settings, lan_address=lambda: "10.0.0.7").startswith("https://10.0.0.7:8443/")
+    assert pairing_url(settings, find_address=lambda: "10.0.0.7").startswith("https://10.0.0.7:8443/")
 
 
 def test_an_explicit_host_wins_over_the_lan_address() -> None:
     settings = load_settings({"FM_TOKEN": FAKE_TOKEN, "FM_HOST_IP": "192.168.8.10"})
-    assert pairing_url(settings, lan_address=lambda: "10.0.0.7").startswith("https://192.168.8.10:")
+    assert pairing_url(settings, find_address=lambda: "10.0.0.7").startswith("https://192.168.8.10:")
 
 
 def test_app_files_are_checked_with_the_laptop_before_a_cached_copy_is_used() -> None:

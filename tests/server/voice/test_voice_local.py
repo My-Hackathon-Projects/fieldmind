@@ -16,7 +16,7 @@ from server.voice.base import (
     SAMPLE_RATE,
     UNDECODABLE,
     Transcript,
-    UnusableRecording,
+    UnusableRecordingError,
     VoiceError,
     wav_bytes,
 )
@@ -79,7 +79,7 @@ def test_transcription_joins_segments_of_the_decoded_recording_with_voice_detect
 
 def test_a_recording_without_speech_is_rejected_for_the_user() -> None:
     stt = WhisperSTT(lambda: FakeWhisper(segments=[]), "prompt", MAX_AUDIO_S)
-    with pytest.raises(UnusableRecording, match="no speech was heard"):
+    with pytest.raises(UnusableRecordingError, match="no speech was heard"):
         stt.transcribe(recording(), ".wav")
 
 
@@ -90,7 +90,8 @@ def test_audio_that_cannot_be_decoded_is_rejected_before_the_model_loads() -> No
         loads.append(FakeWhisper())
         return loads[-1]
 
-    with pytest.raises(UnusableRecording, match="could not decode 4 bytes of .webm") as raised:
+    with pytest.raises(UnusableRecordingError,
+                       match=re.escape("could not decode 4 bytes of .webm")) as raised:
         WhisperSTT(load, "prompt", MAX_AUDIO_S).transcribe(b"junk", ".webm")
     assert tempfile.gettempdir() not in str(raised.value)
     assert raised.value.reason == UNDECODABLE
@@ -104,7 +105,7 @@ def test_a_recording_past_the_limit_is_refused_before_the_model_loads() -> None:
         loads.append(FakeWhisper())
         return loads[-1]
 
-    with pytest.raises(UnusableRecording, match="longer than 3 seconds"):
+    with pytest.raises(UnusableRecordingError, match="longer than 3 seconds"):
         WhisperSTT(load, "prompt", MAX_AUDIO_S).transcribe(recording(MAX_AUDIO_S + 1), ".wav")
     assert loads == []
 
@@ -153,7 +154,7 @@ def fake_ptts(folder: Path) -> tuple[Path, Path]:
 
 
 def test_the_environment_command_is_the_phonon_fallback() -> None:
-    assert PHONON_COMMAND == Path(sys.executable).parent / "ptts"
+    assert Path(sys.executable).parent / "ptts" == PHONON_COMMAND
 
 
 def test_phonon_falls_back_to_the_command_line_when_the_api_cannot_load(
@@ -200,7 +201,7 @@ def test_a_whisper_model_that_cannot_load_is_a_voice_error() -> None:
         raise RuntimeError("model.bin not found in the offline cache")
 
     stt = WhisperSTT(missing, "prompt", MAX_AUDIO_S)
-    with pytest.raises(VoiceError, match="speech-to-text model could not load.*offline cache"):
+    with pytest.raises(VoiceError, match=r"speech-to-text model could not load.*offline cache"):
         stt.transcribe(recording(), ".wav")
 
 

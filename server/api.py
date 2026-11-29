@@ -5,7 +5,7 @@ import time
 import uuid
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any, Protocol
 
@@ -94,6 +94,21 @@ class Models(Protocol):
 
 
 @dataclass(frozen=True)
+class FieldDraft:
+    """A field entry before the models label it."""
+
+    id: str
+    wellbore: str
+    date: str
+    text: str
+
+    def labelled(self, activity: str, *, problem: bool) -> Entry:
+        return Entry(id=self.id, wellbore=self.wellbore, date=self.date, hours=FIELD_HOURS,
+                     text=self.text, activity=activity, problem=problem,
+                     problem_type=FIELD_PROBLEM_TYPE)
+
+
+@dataclass(frozen=True)
 class Services:
     settings: Settings
     store: EntryStore
@@ -156,19 +171,12 @@ def _record_once(services: Services, entry: Entry) -> tuple[Entry, bool]:
     return stored, recorded
 
 
-def _field_entry(entry_id: str, wellbore: str, day: str, text: str, activity: str,
-                 problem: bool) -> Entry:
-    return Entry(id=entry_id, wellbore=wellbore, date=day, hours=FIELD_HOURS, text=text,
-                 activity=activity, problem=problem, problem_type=FIELD_PROBLEM_TYPE)
-
-
-async def _labelled(services: Services, entry_id: str, wellbore: str, day: str, text: str,
-                    earlier: Sequence[str]) -> Entry:
+async def _labelled(services: Services, draft: FieldDraft, earlier: Sequence[str]) -> Entry:
     activity, probability = await asyncio.gather(
-        services.llm.classify_activity(text, earlier),
-        services.llm.problem_probability(text, earlier))
-    decision = decide(probability, text, services.rules)
-    return _field_entry(entry_id, wellbore, day, text, activity, decision.problem)
+        services.llm.classify_activity(draft.text, earlier),
+        services.llm.problem_probability(draft.text, earlier))
+    decision = decide(probability, draft.text, services.rules)
+    return draft.labelled(activity, problem=decision.problem)
 
 
 def _model_file(task: str) -> str:
@@ -232,9 +240,10 @@ def protected(token: str) -> APIRouter:
             run_in_threadpool(services.retriever.similar, body.text, SIMILAR_ENTRIES, wellbore))
         decision = decide(probability, body.text, services.rules)
         if wellbore is not None:
-            await run_in_threadpool(_record, services, _field_entry(
-                _field_entry_id(uuid.uuid4().hex), wellbore, date.today().isoformat(),
-                body.text, activity, decision.problem))
+            today = datetime.now(UTC).astimezone().date().isoformat()
+            draft = FieldDraft(_field_entry_id(uuid.uuid4().hex), wellbore, today, body.text)
+            await run_in_threadpool(_record, services,
+                                    draft.labelled(activity, problem=decision.problem))
         return ClassifyResponse(activity=activity, problem=decision.problem,
                                 problem_confidence=decision.confidence,
                                 problem_reasons=decision.reasons, safety_terms=decision.terms,
@@ -253,7 +262,8 @@ def protected(token: str) -> APIRouter:
         known = await run_in_threadpool(services.store.entry, entry_id)
         if known is None:
             services.store.require_room()
-            entry = await _labelled(services, entry_id, wellbore, day, body.text, body.earlier)
+            draft = FieldDraft(entry_id, wellbore, day, body.text)
+            entry = await _labelled(services, draft, body.earlier)
             stored, recorded = await run_in_threadpool(_record_once, services, entry)
         else:
             stored, recorded = known, False

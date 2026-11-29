@@ -9,6 +9,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from server.api import Services
 from server.app import create_app
 from server.prompts import Source
 from server.question import Question
@@ -21,7 +22,7 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 SETTINGS = load_settings({"FM_TOKEN": TOKEN})
 WELLBORE = "NO 1/1-A"
 ENTRY = Entry("A_2001_01_02#1", WELLBORE, "2001-01-02", 1.0, "Lost circulation", "drilling_drill",
-              True, "circulation loss")
+              problem=True, problem_type="circulation loss")
 CLASSIFY = {"text": "Lost circulation at 1200 m", "earlier": [], "wellbore": WELLBORE}
 ASK = {"question": "When did we lose circulation before?", "wellbore": None}
 WAV = b"RIFF\x00\x00\x00\x00WAVEfmt "
@@ -125,8 +126,8 @@ class Api:
         self.store = FakeStore()
         self.llm = FakeLlm()
         self.voice = FakeVoice()
-        self.app: FastAPI = create_app(settings, self.store, FakeRetriever(), self.llm,
-                                       self.voice, self.voice)
+        self.app: FastAPI = create_app(Services(settings, self.store, FakeRetriever(),
+                                                self.llm, self.voice, self.voice))
         self.client = TestClient(self.app)
 
 
@@ -154,10 +155,7 @@ def streamed(total_bytes: int, head: bytes = b"") -> Callable[[], Awaitable[dict
 
     async def receive() -> dict[str, Any]:
         nonlocal sent
-        if sent == 0 and head:
-            body = head
-        else:
-            body = bytes(min(CHUNK_BYTES, total_bytes - sent))
+        body = head if sent == 0 and head else bytes(min(CHUNK_BYTES, total_bytes - sent))
         sent += len(body)
         return {"type": "http.request", "body": body, "more_body": sent < total_bytes}
 

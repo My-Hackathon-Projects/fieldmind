@@ -29,13 +29,13 @@ def lan_address() -> str:
         return str(probe.getsockname()[0])
 
 
-def app_url(settings: Settings, lan_address: Callable[[], str] = lan_address) -> str:
-    host = settings.host_ip or lan_address()
+def app_url(settings: Settings, find_address: Callable[[], str] = lan_address) -> str:
+    host = settings.host_ip or find_address()
     return f"https://{host}:{settings.port}/"
 
 
-def pairing_url(settings: Settings, lan_address: Callable[[], str] = lan_address) -> str:
-    return f"{app_url(settings, lan_address)}#{urlencode({'token': settings.token})}"
+def pairing_url(settings: Settings, find_address: Callable[[], str] = lan_address) -> str:
+    return f"{app_url(settings, find_address)}#{urlencode({'token': settings.token})}"
 
 
 def pairing_banner(settings: Settings) -> str:
@@ -50,7 +50,7 @@ def pairing_banner(settings: Settings) -> str:
                       url, text.getvalue()])
 
 
-def startup_banner(settings: Settings, terminal: bool) -> str:
+def startup_banner(settings: Settings, *, terminal: bool) -> str:
     """The pairing banner for a terminal; elsewhere, such as a log file, the address alone."""
     if terminal:
         return pairing_banner(settings)

@@ -10,14 +10,15 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from server.api import Services
 from server.app import create_app
-from server.llm import ModelError, ModelUnavailable
+from server.llm import ModelError, ModelUnavailableError
 from server.prompts import Source, load_prompts
 from server.question import Question
 from server.safety import MODEL_REASON, SAFETY_REASON, SAFETY_TERMS_FILE, load_threshold
 from server.settings import Settings, load_settings
-from server.store import Entry, FieldLogFull
-from server.voice.base import Transcript, UnusableRecording, VoiceError
+from server.store import Entry, FieldLogFullError
+from server.voice.base import Transcript, UnusableRecordingError, VoiceError
 
 TOKEN = "test-pairing-token-0123456789abcdef"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -26,10 +27,11 @@ WELLBORES = ["NO 1/1-A", "NO 2/2-B"]
 WAV = b"RIFF\x00\x00\x00\x00WAVEfmt "
 ENTRIES = [
     Entry(f"A_2001_01_02#{n}", WELLBORES[0], "2001-01-02", float(n), f"Lost circulation {n}",
-          "drilling_drill", n % 2 == 0, "circulation loss" if n % 2 == 0 else "")
+          "drilling_drill", problem=n % 2 == 0,
+          problem_type="circulation loss" if n % 2 == 0 else "")
     for n in range(1, 7)]
 NEXT = [Entry(f"B_2002_05_06#{n}", WELLBORES[1], "2002-05-06", 1.0, f"Pumped LCM pill {n}",
-              "drilling_drill", False, "") for n in range(1, 4)]
+              "drilling_drill", problem=False, problem_type="") for n in range(1, 4)]
 STATS = [{"wellbore": WELLBORES[0], "label": "drilling_trip", "hours": 6.0, "entries": 2}]
 CLASSIFY = {"text": "Lost circulation at 1200 m", "earlier": ["Drilled to 1200 m"],
             "wellbore": WELLBORES[0]}
@@ -77,7 +79,7 @@ class FakeStore:
 
     def require_room(self) -> None:
         if self.full:
-            raise FieldLogFull(f"{FIELD_LOG_PATH} holds its limit of field entries")
+            raise FieldLogFullError(f"{FIELD_LOG_PATH} holds its limit of field entries")
 
     def insert(self, entry: Entry) -> None:
         self.require_room()
@@ -175,8 +177,8 @@ class Api:
         self.llm = llm or FakeLlm()
         self.voice = voice or FakeVoice()
         self.settings = settings
-        self.client = TestClient(create_app(settings, self.store, self.retriever, self.llm,
-                                            self.voice, self.voice))
+        self.client = TestClient(create_app(Services(settings, self.store, self.retriever,
+                                                     self.llm, self.voice, self.voice)))
 
 
 @pytest.fixture
@@ -254,10 +256,11 @@ def test_classify_returns_labels_and_similar_entries_and_logs_the_entry(api: Api
     assert body["similar"] == [entry_json(entry) for entry in ENTRIES[:3]]
     assert api.retriever.searches == [(CLASSIFY["text"], 3, WELLBORES[0])]
     assert api.store.inserted == api.retriever.added
-    [logged] = api.store.inserted
-    assert (logged.wellbore, logged.text, logged.activity, logged.problem) == (
+    [stored] = api.store.inserted
+    assert (stored.wellbore, stored.text, stored.activity, stored.problem) == (
         WELLBORES[0], CLASSIFY["text"], "drilling_trip", True)
-    assert logged.id.startswith("field-") and logged.id.endswith("#1")
+    assert stored.id.startswith("field-")
+    assert stored.id.endswith("#1")
 
 
 def test_classify_says_why_an_entry_is_a_problem_with_the_model_confidence(api: Api) -> None:
@@ -292,7 +295,8 @@ def test_classify_without_a_wellbore_searches_everything_and_logs_nothing(api: A
 
     assert resp.status_code == 200
     assert api.retriever.searches == [(CLASSIFY["text"], 3, None)]
-    assert api.store.inserted == [] and api.retriever.added == []
+    assert api.store.inserted == []
+    assert api.retriever.added == []
 
 
 def test_a_full_field_log_is_507_before_any_model_runs(api: Api) -> None:
@@ -492,7 +496,7 @@ def test_a_declared_body_over_the_limit_is_rejected_before_reading(api: Api) -> 
 ])
 def test_an_unreachable_model_server_is_named_in_a_503(path: str, body: dict[str, Any],
                                                        server: str) -> None:
-    api = Api(FakeLlm(ModelUnavailable(server)))
+    api = Api(FakeLlm(ModelUnavailableError(server)))
 
     resp = api.client.post(path, headers=AUTH, json=body)
 
@@ -524,7 +528,7 @@ def test_a_voice_failure_is_a_503_without_its_cause(path: str, body: dict[str, A
 
 
 def test_a_recording_without_speech_asks_the_user_to_record_again() -> None:
-    api = Api(voice=FakeVoice(UnusableRecording("no speech was heard in the recording",
+    api = Api(voice=FakeVoice(UnusableRecordingError("no speech was heard in the recording",
                                                 SERVER_LEAK)))
 
     resp = api.client.post("/api/stt", headers=AUTH, files=upload())
@@ -708,7 +712,7 @@ def test_a_phone_entry_is_labelled_by_the_laptop_and_stored_on_the_day_it_was_lo
                            json={**FIELD_ENTRY, "logged_at": when.isoformat()}).json()
 
     stored = Entry(f"field-{CLIENT_ID}#1", WELLBORES[0], when.date().isoformat(), 0.0,
-                   FIELD_ENTRY["text"], "drilling_trip", True, "")
+                   FIELD_ENTRY["text"], "drilling_trip", problem=True, problem_type="")
     assert body == {"entry": entry_json(stored), "recorded": True,
                     "similar": [entry_json(entry) for entry in ENTRIES[:3]]}
     assert api.store.inserted == api.retriever.added == [stored]
@@ -822,7 +826,8 @@ def test_a_full_field_log_refuses_a_new_phone_entry_before_any_model_runs(api: A
 
     assert resp.status_code == 507
     assert api.llm.calls == 0
-    assert api.store.inserted == [] and api.retriever.added == []
+    assert api.store.inserted == []
+    assert api.retriever.added == []
 
 
 def test_a_resent_phone_entry_is_answered_even_when_the_field_log_is_full(api: Api) -> None:
@@ -837,9 +842,10 @@ def test_a_resent_phone_entry_is_answered_even_when_the_field_log_is_full(api: A
 
 
 def test_a_phone_entry_is_kept_for_later_when_a_model_server_is_down() -> None:
-    api = Api(FakeLlm(ModelUnavailable("activity")))
+    api = Api(FakeLlm(ModelUnavailableError("activity")))
 
     resp = api.client.post("/api/entries", headers=AUTH, json=FIELD_ENTRY)
 
     assert resp.status_code == 503
-    assert api.store.inserted == [] and api.retriever.added == []
+    assert api.store.inserted == []
+    assert api.retriever.added == []

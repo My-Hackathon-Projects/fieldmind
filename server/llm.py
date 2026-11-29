@@ -1,5 +1,5 @@
 """Async client for the local llama-servers: the activity and problem classifiers and the answer
-model. A server that cannot be reached raises ModelUnavailable, which the API returns as 503.
+model. A server that cannot be reached raises ModelUnavailableError, which the API returns as 503.
 """
 
 import asyncio
@@ -59,7 +59,7 @@ class ModelError(RuntimeError):
         self.server = server
 
 
-class ModelUnavailable(ModelError):
+class ModelUnavailableError(ModelError):
     def __init__(self, server: str) -> None:
         super().__init__(server, "is not reachable")
 
@@ -167,10 +167,10 @@ class LlmClient:
             response = await self._http.post(f"{self._urls[server]}{CHAT_PATH}", json=body,
                                              timeout=timeout_s)
         except httpx.TransportError as error:
-            raise ModelUnavailable(server) from error
+            raise ModelUnavailableError(server) from error
         # llama-server answers 503 while it is still loading the model.
         if response.status_code == httpx.codes.SERVICE_UNAVAILABLE:
-            raise ModelUnavailable(server)
+            raise ModelUnavailableError(server)
         if response.is_error:
             excerpt = response.text[:REPLY_EXCERPT_CHARS]
             raise ModelError(server, f"returned HTTP {response.status_code}: {excerpt}")

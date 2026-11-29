@@ -62,7 +62,7 @@ class ServedFile:
     identity: FileIdentity | None
 
 
-class UnsatisfiableRange(Exception):
+class UnsatisfiableRangeError(Exception):
     pass
 
 
@@ -83,7 +83,7 @@ def byte_range(header: str | None, size: int) -> tuple[int, int] | None:
     else:
         start, end = max(size - int(last), 0), size
     if start >= end:
-        raise UnsatisfiableRange
+        raise UnsatisfiableRangeError
     return start, end
 
 
@@ -201,7 +201,7 @@ class ModelFiles:
                                                    usegmt=True)}
             try:
                 span = self._span(request.headers, identity)
-            except UnsatisfiableRange:
+            except UnsatisfiableRangeError:
                 return Response(status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
                                 headers={**headers, "content-range": f"bytes */{identity.size}"})
             start, end = span or (0, identity.size)

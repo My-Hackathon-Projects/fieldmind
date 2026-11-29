@@ -14,7 +14,7 @@ from server.llm import (
     ANSWER_TEMPERATURE,
     LlmClient,
     ModelError,
-    ModelUnavailable,
+    ModelUnavailableError,
     tidy_answer,
 )
 from server.prompts import ANSWER_PROMPT, NOT_COVERED, GlossaryTerm, Prompts, Source
@@ -96,7 +96,7 @@ def test_activity_request_goes_to_the_activity_server_with_its_labels() -> None:
 def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
     seen: list[httpx.Request] = []
     entries = [Source(Entry("d#1", "NO 15/9-F-11", "2013-04-03", 2.0, "POOH to shoe", "other",
-                            False, ""))]
+                            problem=False, problem_type=""))]
     result = call(recording(" Pulled out [1]. ", seen), "answer", "Why POOH?", entries)
     assert result == "Pulled out [1]."
     assert seen[0].url.port == 9103
@@ -110,34 +110,37 @@ def test_answer_request_has_no_grammar_and_numbered_entries() -> None:
 
 
 def test_grouped_citations_are_split_into_one_bracket_each() -> None:
-    sources = [Source(Entry(f"d#{n}", "NO 15/9-F-11", "2013-04-03", 1.0, "Leak", "other", True,
-                            "equipment failure")) for n in range(1, 4)]
+    sources = [Source(Entry(f"d#{n}", "NO 15/9-F-11", "2013-04-03", 1.0, "Leak", "other",
+                            problem=True, problem_type="equipment failure"))
+               for n in range(1, 4)]
     result = call(lambda request: reply("Leaks [1, 2,3] and wear [2]."), "answer", "q", sources)
     assert result == "Leaks [1][2][3] and wear [2]."
 
 
 NOT_STOPPED_TEXT = "No entry shows that the problem stopped."
 QUESTION = "When did we lose returns?"
+STILL_STUCK = True
+FREED = False
 
 
 def stuck_source(n: int, *later_problem: bool) -> Source:
-    entry = Entry(f"d#{n}", "NO 15/9-F-4", "2008-02-19", 1.0, "Pipe stuck", "other", True,
-                  "stuck equipment")
+    entry = Entry(f"d#{n}", "NO 15/9-F-4", "2008-02-19", 1.0, "Pipe stuck", "other",
+                  problem=True, problem_type="stuck equipment")
     later = tuple(Entry(f"d#{n}{i}", "NO 15/9-F-4", "2008-02-19", 1.0, "Worked pipe", "other",
-                        problem, "stuck equipment" if problem else "")
+                        problem=problem, problem_type="stuck equipment" if problem else "")
                   for i, problem in enumerate(later_problem))
     return Source(entry, later)
 
 
 @pytest.mark.parametrize(("question", "sources", "raw", "answer"), [
-    ("Why did the pipe get stuck?", [stuck_source(1, True)],
+    ("Why did the pipe get stuck?", [stuck_source(1, STILL_STUCK)],
      "Pipe stuck [1]. No entry shows that the problem stopped [1].", "Pipe stuck [1]."),
-    ("How was the pipe freed?", [stuck_source(1, True, False)],
+    ("How was the pipe freed?", [stuck_source(1, STILL_STUCK, FREED)],
      "Pipe stuck [1]. No entry shows that the problem stopped [1].", "Pipe stuck [1]."),
-    ("What fixed it?", [stuck_source(1, True), stuck_source(2, False)],
+    ("What fixed it?", [stuck_source(1, STILL_STUCK), stuck_source(2, FREED)],
      "Pipe stuck [1]. Pipe stuck [2]. No entry shows that the problem stopped.",
      "Pipe stuck [1]. Pipe stuck [2]."),
-    ("What fixed it?", [stuck_source(1, False)],
+    ("What fixed it?", [stuck_source(1, FREED)],
      "Pipe stuck [1]. No entry shows that the problem stopped in the last case. [1]",
      "Pipe stuck [1]."),
     ("Why did the pipe get stuck?", [stuck_source(1)],
@@ -152,7 +155,7 @@ def test_the_not_stopped_sentence_is_dropped_unless_asked_and_shown(
                                       "What was the fault and was it fixed?"])
 def test_the_not_stopped_sentence_stays_when_asked_and_the_problem_went_on(question: str) -> None:
     raw = f"Pipe stuck [1]. Pipe stuck [2]. {NOT_STOPPED_TEXT[:-1]} [2]."
-    sources = [stuck_source(1, False), stuck_source(2, True, True)]
+    sources = [stuck_source(1, FREED), stuck_source(2, STILL_STUCK, STILL_STUCK)]
     assert call(lambda request: reply(raw), "answer", question, sources) == raw
 
 
@@ -171,20 +174,21 @@ def test_connection_errors_and_timeouts_are_unavailable(error: httpx.TransportEr
     def handler(request: httpx.Request) -> httpx.Response:
         raise error
 
-    with pytest.raises(ModelUnavailable, match="activity model server is not reachable") as info:
+    with pytest.raises(ModelUnavailableError,
+                       match="activity model server is not reachable") as info:
         call(handler, "classify_activity", "RIH", [])
     assert info.value.server == "activity"
 
 
 def test_a_loading_server_is_unavailable() -> None:
-    with pytest.raises(ModelUnavailable, match="answer model server"):
+    with pytest.raises(ModelUnavailableError, match="answer model server"):
         call(lambda request: httpx.Response(503), "answer", "q", [])
 
 
 def test_a_server_error_raises_with_its_status_and_body() -> None:
     with pytest.raises(ModelError, match="problem model server returned HTTP 500: boom") as info:
         call(lambda request: httpx.Response(500, text="boom"), "problem_probability", "RIH", [])
-    assert not isinstance(info.value, ModelUnavailable)
+    assert not isinstance(info.value, ModelUnavailableError)
 
 
 def test_an_unreadable_reply_raises() -> None:
@@ -227,7 +231,7 @@ def test_a_closed_port_fails_fast_with_unavailable() -> None:
         async with LlmClient(settings, PROMPTS) as client:
             await client.problem_probability("RIH", [])
 
-    with pytest.raises(ModelUnavailable, match="problem model server is not reachable"):
+    with pytest.raises(ModelUnavailableError, match="problem model server is not reachable"):
         asyncio.run(go())
 
 

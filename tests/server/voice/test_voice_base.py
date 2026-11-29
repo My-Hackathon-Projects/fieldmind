@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from faster_whisper import decode_audio
 
-from server.voice.base import SAMPLE_RATE, UnusableRecording, decode
+from server.voice.base import SAMPLE_RATE, UnusableRecordingError, decode
 
 MAX_S = 2.0
 TONE_HZ = 440
@@ -50,7 +50,7 @@ def test_a_short_recording_decodes_to_its_length_at_the_sample_rate() -> None:
 def test_a_recording_past_the_limit_is_refused_with_the_limit_for_the_user() -> None:
     audio = tone("webm", "libopus", 48000, "mono", 2 * MAX_S)
 
-    with pytest.raises(UnusableRecording) as raised:
+    with pytest.raises(UnusableRecordingError) as raised:
         decode(audio, ".webm", MAX_S)
 
     assert raised.value.reason == "the recording is longer than 2 seconds; record a shorter one"

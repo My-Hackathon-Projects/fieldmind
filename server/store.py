@@ -81,7 +81,7 @@ class Entry:
     md_m: float | None = None
 
 
-class FieldLogFull(RuntimeError):
+class FieldLogFullError(RuntimeError):
     """The store holds as many field entries as it may; nothing more is logged."""
 
 
@@ -136,9 +136,9 @@ class Store:
         return wellbore
 
     def require_room(self) -> None:
-        """Raise FieldLogFull when no more field entries may be logged; insert checks again."""
+        """Raise FieldLogFullError when no more field entries may be logged; insert checks again."""
         if self._field_entries >= self._max_field_entries:
-            raise FieldLogFull(f"{self._path} holds {self._field_entries} field entries, the "
+            raise FieldLogFullError(f"{self._path} holds {self._field_entries} field entries, the "
                                f"limit of {self._max_field_entries}; run make db to clear them")
 
     def stats(self) -> list[dict[str, Any]]:
