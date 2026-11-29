@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#000000">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>FieldMind</title>
@@ -42,7 +42,7 @@
     <button id="tab-log" type="button" role="tab" aria-selected="true"
             aria-controls="panel-log">Log</button>
     <button id="tab-ask" type="button" role="tab" aria-selected="false"
-            aria-controls="panel-ask" tabindex="-1">Ask</button>
+            aria-controls="panel-ask" tabindex="-1">Ask Travis</button>
     <button id="tab-dashboard" type="button" role="tab" aria-selected="false"
             aria-controls="panel-dashboard" tabindex="-1">Dashboard</button>
     <button id="tab-hidden" type="button" role="tab" aria-selected="false"
@@ -110,46 +110,38 @@
 
     <section id="panel-ask" class="panel" role="tabpanel" aria-labelledby="tab-ask" hidden>
       <p id="ask-away" class="notice" hidden>
-        Ask and voice come back when the laptop is reachable.
+        Travis comes back when the laptop is reachable.
       </p>
-      <div class="split">
-        <div class="card voice">
-          <button id="ask-speak" class="orb" type="button" data-state="idle"
-                  aria-label="Ask by voice" aria-describedby="orb-caption">
-            <span class="orb-halo" aria-hidden="true"></span>
-            <span class="orb-level" aria-hidden="true">
-              <span class="orb-sphere">
-                <span class="orb-swirl"></span>
-                <span class="orb-core"></span>
-                <span class="orb-shine"></span>
-              </span>
+      <div class="stage">
+        <h2 class="stage-title">Let’s ask Travis</h2>
+        <button id="ask-speak" class="orb" type="button" data-state="idle"
+                aria-label="Ask Travis by voice" aria-describedby="orb-caption">
+          <span class="orb-halo" aria-hidden="true"></span>
+          <span class="orb-level" aria-hidden="true">
+            <span class="orb-sphere">
+              <span class="orb-swirl"></span>
+              <span class="orb-core"></span>
+              <span class="orb-shine"></span>
             </span>
-          </button>
-          <p id="orb-caption" class="orb-caption" aria-live="polite">Tap the orb and ask a
-            question</p>
-          <div class="typed">
-            <label for="ask-text">Or type the question</label>
-            <div class="typed-row">
-              <textarea id="ask-text" rows="2" maxlength="500"
-                        placeholder="Ask about past drilling reports"></textarea>
-              <button id="ask-send" class="primary" type="button">Ask</button>
-            </div>
-          </div>
-          <p id="ask-message" class="message" aria-live="polite"></p>
-        </div>
-        <div class="output">
-          <div id="ask-result" class="card result" hidden>
-            <h2 class="result-title">Answer</h2>
-            <p id="ask-answer" class="answer"></p>
-            <audio id="ask-audio" controls hidden></audio>
-            <h2>Sources</h2>
-            <ul id="ask-sources" class="entries"></ul>
-          </div>
-          <div class="card empty">
-            <p class="empty-title">Ask the past reports</p>
-            <p class="hint">The answer appears here with numbered citations to the report entries
-              it comes from, and is read aloud.</p>
-          </div>
+          </span>
+        </button>
+        <p id="orb-caption" class="orb-caption" aria-live="polite">Tap Travis and ask a
+          question</p>
+        <p id="ask-message" class="message" aria-live="polite"></p>
+      </div>
+      <div id="ask-result" class="card result answer-card" hidden>
+        <h2 class="result-title">Answer</h2>
+        <p id="ask-answer" class="answer"></p>
+        <audio id="ask-audio" controls hidden></audio>
+        <h2>Sources</h2>
+        <ul id="ask-sources" class="entries"></ul>
+      </div>
+      <div class="typed">
+        <label for="ask-text">Or type a question</label>
+        <div class="typed-row">
+          <textarea id="ask-text" rows="1" maxlength="500"
+                    placeholder="Ask about past drilling reports"></textarea>
+          <button id="ask-send" class="primary" type="button">Ask</button>
         </div>
       </div>
     </section>

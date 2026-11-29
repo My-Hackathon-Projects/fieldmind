@@ -17,15 +17,15 @@ export const CHECK = "check";
 export const UNHEARD = "unheard";
 
 const TEXT = {
-  [IDLE]: { label: "Ask by voice", caption: "Tap the orb and ask a question" },
+  [IDLE]: { label: "Ask Travis by voice", caption: "Tap Travis and ask a question" },
   [LISTENING]: {
-    label: "Listening. Tap to ask", caption: "Listening. Tap the orb when you are done.",
+    label: "Travis is listening. Tap to ask", caption: "Listening. Tap Travis when you are done.",
   },
-  [THINKING]: { label: "Finding the answer", caption: "Finding the answer in past reports" },
-  [SPEAKING]: {
-    label: "Speaking the answer. Tap to stop", caption: "Speaking. Tap the orb to stop.",
+  [THINKING]: {
+    label: "Travis is finding the answer", caption: "Travis is looking through past reports",
   },
-  [AWAY]: { label: "Voice is waiting for the laptop", caption: "Waiting for the laptop" },
+  [SPEAKING]: { label: "Travis is answering. Tap to stop", caption: "Answering. Tap Travis to stop." },
+  [AWAY]: { label: "Travis is waiting for the laptop", caption: "Travis is waiting for the laptop" },
 };
 const LEVEL_DIGITS = 3;
 const BYTE_MIDPOINT = 128;

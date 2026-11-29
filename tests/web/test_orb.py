@@ -108,7 +108,8 @@ def test_every_view_has_its_own_accessible_label_and_caption() -> None:
     assert views == ["idle", "listening", "thinking", "speaking", "away"]
     assert len({text["label"] for text in texts}) == len(views)
     assert len({text["caption"] for text in texts}) == len(views)
-    assert texts[-1]["caption"] == "Waiting for the laptop"
+    assert texts[0]["caption"] == "Tap Travis and ask a question"
+    assert texts[-1]["caption"] == "Travis is waiting for the laptop"
 
 
 @needs_node

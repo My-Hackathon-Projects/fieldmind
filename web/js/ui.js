@@ -1,4 +1,4 @@
-export const ASK_AWAY = "Ask comes back when the laptop is reachable.";
+export const ASK_AWAY = "Travis comes back when the laptop is reachable.";
 export const VOICE_AWAY = "Voice comes back when the laptop is reachable.";
 export const SPEECH_AWAY = "The spoken answer comes back when the laptop is reachable.";
 

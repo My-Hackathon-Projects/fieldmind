@@ -9,7 +9,7 @@ import {
 import { NOTHING_RECORDED, createRecorder } from "./recorder.js";
 import { checkHealth } from "./status.js";
 import {
-  ASK_AWAY, SPEECH_AWAY, VOICE_AWAY, byId, entryItem, formatMs, showError, showStatus,
+  ASK_AWAY, SPEECH_AWAY, byId, entryItem, formatMs, showError, showStatus,
 } from "./ui.js";
 
 const CITATION = /\[(\d+)\]/g;
@@ -19,7 +19,7 @@ const SILENCE_SAMPLES = 800;
 const SOURCE_PREFIX = "source";
 const MIC_BLOCKED = "The microphone is blocked for FieldMind. Allow it in the browser settings, "
   + "or type the question.";
-const NO_SPEECH = "No clear speech was heard. Tap the orb and speak, or type the question.";
+const NO_SPEECH = "Travis heard no clear speech. Tap Travis and speak, or type the question.";
 const DENIED = "NotAllowedError";
 // The laptop answers a recording without usable speech with 422 Unprocessable Content.
 const UNUSABLE_RECORDING = 422;
@@ -183,7 +183,7 @@ export function initAsk() {
       if (text.trim()) textbox.value = text.trim();
       dispatch({ type: "heard", text });
     } catch (err) {
-      const calm = { [UNREACHABLE]: VOICE_AWAY, [UNUSABLE_RECORDING]: NO_SPEECH }[err.status];
+      const calm = { [UNREACHABLE]: ASK_AWAY, [UNUSABLE_RECORDING]: NO_SPEECH }[err.status];
       if (calm) {
         console.warn("The spoken question was not transcribed", err);
         showStatus(message, calm);
@@ -197,7 +197,7 @@ export function initAsk() {
   async function ask(question) {
     audio.pause();
     clearResult(audio);
-    showStatus(message, "Searching past reports...");
+    showStatus(message, "Travis is searching past reports...");
     try {
       const result = await postJson("/api/ask", { question, wellbore: null });
       render(result);
@@ -259,7 +259,7 @@ export function initAsk() {
     [SPEAK]: (event) => say(event.result),
     [HUSH]: () => audio.pause(),
     [CHECK]: () => {
-      showStatus(message, VOICE_AWAY);
+      showStatus(message, ASK_AWAY);
       checkHealth();
     },
     [UNHEARD]: () => showStatus(message, NO_SPEECH),
@@ -270,7 +270,7 @@ export function initAsk() {
   window.addEventListener(LAPTOP_EVENT, (event) => {
     away.hidden = event.detail.reachable;
     dispatch({ type: event.detail.reachable ? "back" : "away" });
-    if (event.detail.reachable && [ASK_AWAY, VOICE_AWAY].includes(message.textContent)) {
+    if (event.detail.reachable && message.textContent === ASK_AWAY) {
       showStatus(message, "");
     }
   });
