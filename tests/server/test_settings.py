@@ -15,7 +15,7 @@ def test_defaults_need_no_environment() -> None:
     assert settings.answer_url == "http://127.0.0.1:8083"
     assert settings.base_url == "http://127.0.0.1:8084"
     assert settings.voice_backend == "local"
-    assert settings.voice == "Edwin"
+    assert settings.voice == "Trevor"
     assert settings.gradium_api_key == ""
     assert settings.max_audio_bytes == 5 * 1024 * 1024
     assert settings.voice_cloud_timeout_s == 8.0

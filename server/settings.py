@@ -47,7 +47,7 @@ RANDOM_STRING_COMMAND = (
     f'python3 -c "import secrets; print(secrets.token_urlsafe({TOKEN_BYTES}))"')
 VOICE_BACKENDS = ("local", "gradium")
 # Travis, the Ask voice, is a man: a firm, gentle Phonon voice that carries through a phone.
-TRAVIS_VOICE = "Edwin"
+TRAVIS_VOICE = "Trevor"
 KIBIBYTE = 1024
 MEBIBYTE = 1024 * KIBIBYTE
 
