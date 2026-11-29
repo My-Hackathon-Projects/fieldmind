@@ -3,11 +3,10 @@
 ## The problem
 
 Every drilling rig writes a daily drilling report, hour by hour, in free text. Over the years these
-reports collect a company's hardest-won operational knowledge: every time the pipe got stuck, the
-well lost drilling fluid into the rock (lost circulation), or formation fluid flowed into the well
-(a kick), and what the crew did next. Such reports are seldom made public: when Equinor published
-the full Volve field dataset in 2018, it called the release the first time all subsurface and
-production data from a field on the Norwegian continental shelf was disclosed.[^volve]
+reports collect a company's hardest-won knowledge: every time the pipe got stuck, the well lost
+drilling fluid into the rock (lost circulation) or formation fluid flowed in (a kick), and what the
+crew did next. Such reports are seldom public: Equinor called its 2018 Volve release the first time
+all subsurface and production data from a Norwegian continental shelf field was disclosed.[^volve]
 
 That knowledge is hard to use when it matters:
 
@@ -34,71 +33,50 @@ That knowledge is hard to use when it matters:
 
 | Approach | Where it falls short |
 | --- | --- |
-| Keyword search over report archives | Misses shorthand, misspellings and the many ways crews describe one event; returns lines without what happened next |
-| Cloud large language models | Need the reports to leave the company and an internet connection on the rig; the large models we compared also labelled the crews' entries less accurately than our small trained model (see "Our approach") |
+| Keyword search over report archives | Misses shorthand and misspellings; returns lines without what happened next |
+| Cloud large language models | Need the reports to leave the company and an internet connection on the rig; the ones we compared also labelled the crews' entries less accurately than our small trained model |
 | Manual review by engineers | Slow and after the fact; depends on who remembers which well had the problem |
-| Rig sensors and real-time monitoring | Measure the well, but do not connect a new problem with the written record of how a similar one was handled |
+| Rig sensors and real-time monitoring | Measure the well, but do not link a new problem to how a similar one was handled |
 
 ## Why it matters: the cost of trouble time
 
-Each figure is from the source in its footnote. Industry estimates are marked as such. Definitions
-differ between sources (Havtil and the US regulator count different kinds of well control event),
-so the figures show scale and should not be compared with each other.
+Each figure is from the source in its footnote; industry estimates are marked. Sources define
+events differently, so the figures show scale and should not be compared with each other.
 
 - **Rig time is expensive.** Transocean's estimated average contract dayrate for the second quarter
-  of 2026 was about 455,000 US dollars a day for its ultra-deepwater drillships and 447,000 US
-  dollars a day for its harsh-environment semisubmersibles; its Equinor contracts in Norway ran at
-  401,000 to 503,000 US dollars a day.[^rig] The dayrate pays for the rig only.
-- **About a fifth of well construction time is lost.** Maersk Drilling, writing in the magazine of
-  the International Association of Drilling Contractors in 2018, put non-productive time at about
-  20% of total well construction time, with rig downtime itself at 2% to 3%; the rest comes from
-  well and operational problems.[^npt] This is one contractor's estimate.
-- **Stuck pipe is costly and common.** A 1991 industry review estimated that stuck pipe cost the
-  oil industry 200 to 500 million US dollars a year and occurred in 15% of wells.[^stuck] This is an
-  old industry estimate; we found no newer industry-wide figure we could verify.
-- **Lost circulation is costly.** A 2025 summary of Society of Petroleum Engineers paper 219656 puts
-  its cost at about 1 billion US dollars a year (an industry estimate).[^lc] Operators often add 10%
-  to 20% to drilling budgets in anticipation of time lost to it.[^lcbudget] In geothermal drilling it
+  of 2026 was about 455,000 US dollars a day for its ultra-deepwater drillships and 447,000 for its
+  harsh-environment semisubmersibles; its Equinor contracts in Norway ran at 401,000 to 503,000 US
+  dollars a day, for the rig only.[^rig]
+- **About a fifth of well construction time is lost.** Maersk Drilling put non-productive time at
+  about 20% of total well construction time in 2018, with rig downtime itself at 2% to 3% and the
+  rest from well and operational problems (one contractor's estimate).[^npt]
+- **Stuck pipe is costly and common.** A 1991 industry review estimated that it cost the oil
+  industry 200 to 500 million US dollars a year and occurred in 15% of wells (an old estimate; we
+  found no newer industry-wide figure we could verify).[^stuck]
+- **Lost circulation is costly.** About 1 billion US dollars a year (an industry estimate).[^lc]
+  Operators often add 10% to 20% to drilling budgets for it;[^lcbudget] in geothermal drilling it
   averages about 10% of total well costs in mature fields and often more than 20% in exploration
   wells.[^saleh]
 - **Kicks keep happening.** The Norwegian Ocean Industry Authority (Havtil) counted on average 13.9
   well control incidents a year on the Norwegian continental shelf from 2015 to 2024, with no
-  significant reduction over the decade.[^havtil] A 2026 article citing Havtil reports that 15 well
-  control incidents there led to 35 days of non-productive time in the year before, and that 71% of
-  incidents from 2013 to 2022 were linked to wrong or too-low pore-pressure estimates.[^jpt] The US
-  Bureau of Safety and Environmental Enforcement recorded 0 to 5 loss of well control incidents a
-  year on the US Outer Continental Shelf from 2018 to 2025.[^bsee]
+  significant reduction.[^havtil] A 2026 article citing Havtil reports 15 such incidents leading to
+  35 days of non-productive time in the year before, and 71% of incidents from 2013 to 2022 linked to
+  wrong or too-low pore-pressure estimates.[^jpt] The US Bureau of Safety and Environmental
+  Enforcement recorded 0 to 5 loss of well control incidents a year on the US Outer Continental Shelf
+  from 2018 to 2025.[^bsee]
 - **The industry already learns from written incident reports.** The International Association of
-  Oil and Gas Producers reviewed 172 well control incident reports submitted by its members through
-  2019 to find common lessons.[^iogp] The same kind of lesson sits, unreviewed, in every company's
-  own daily reports.
+  Oil and Gas Producers reviewed 172 well control incident reports from its members through 2019 to
+  find common lessons.[^iogp] The same kind of lesson sits, unreviewed, in every company's own daily
+  reports.
 
 ## Our approach
 
-FieldMind brings a company's own drilling reports to the crew, with no cloud and no internet.
-
-- Two small classifiers (Qwen3-0.6B, 0.6 billion parameters, trained with distil labs on the crews'
-  own labels in Equinor's Volve reports) label each new report entry with its activity and whether
-  it belongs to a problem. They run on a laptop and in the phone's browser.
-- An alert combines the problem model with a list of safety terms (stuck pipe, losses, kicks,
-  overpull with a tonnage) and always shows its reason.
-- "What fixed it last time" quotes the most similar past crew-flagged incidents and what their
-  reports logged next. Ask Travis answers questions from past reports with numbered citations, or says the
-  reports do not cover the question. Hidden problems lists past entries the crew logged as OK that
-  FieldMind flags.
-- Voice in and out. Nothing leaves the laptop and the phone.
-
-The test wells were never trained on. On the 2,638 test-well entries that informed no modelling
-choice, training lifts activity accuracy from 0.331 to 0.605 and the problem Matthews correlation
-coefficient (MCC: 0 for a random or constant guess, 1 for perfect) from 0.014 to 0.395. The other
-400 test-well entries are the only rows the cloud models were scored on; they also guided the
-choice of teacher prompt, synthetic top-up and model size, so their figures are optimistic. On
-them the student scores 0.655 activity accuracy against 0.520 for the best cloud model, GPT-6.1
-Terra, and 0.505 for its teacher. Method and intervals: [Dataset and models](DATASET_AND_MODELS.md).
-
-FieldMind helps crews find and reuse what earlier crews learned. It does not replace well control
-procedures, rig instrumentation or the judgement of the people on the rig, and it does not prevent
-incidents on its own.
+FieldMind brings a company's own reports to the crew with no cloud and no internet: small classifiers
+trained with distil labs on the crews' own labels flag trouble with a stated reason, quote the
+nearest past incidents, and answer questions from past reports with citations
+([Product overview](PRODUCT_OVERVIEW.md); figures in [Dataset and models](DATASET_AND_MODELS.md)).
+It does not replace well control procedures, rig instrumentation or the judgement of the people on
+the rig, and it does not prevent incidents on its own.
 
 Report wording quoted on this page comes from the Volve reports: Volve data © Equinor and the Volve
 licence partners, Equinor Open Data Licence.
