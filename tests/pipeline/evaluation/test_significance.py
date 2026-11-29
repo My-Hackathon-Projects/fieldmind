@@ -51,3 +51,10 @@ def test_mcnemar_without_discordant_rows_or_with_a_tie_gives_one() -> None:
 def test_mcnemar_refuses_lists_of_different_length() -> None:
     with pytest.raises(ValueError, match="different lengths"):
         mcnemar([True], [True, False])
+
+
+def test_mcnemar_handles_thousands_of_discordant_rows() -> None:
+    balanced = mcnemar([True] * 1500 + [False] * 1500, [False] * 1500 + [True] * 1500)
+    assert balanced.p_value == 1.0
+    lopsided = mcnemar([True] * 2000 + [False] * 100, [False] * 2000 + [True] * 100)
+    assert 0.0 <= lopsided.p_value < 1e-300
