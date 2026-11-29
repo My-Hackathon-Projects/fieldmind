@@ -29,6 +29,10 @@ When the change touches the models, the data or the problem decision, also run:
 - make e2e on a Mac with the models present (every feature with outbound network denied)
 - make check-requirements, which rewrites docs/requirements.md
 
+To run the same checks in Linux, build the image from a git clone with docker build -t
+fieldmind-checks . and run it with docker run --rm fieldmind-checks. The app itself needs
+macOS, because its model servers use Apple Metal.
+
 make scan runs the dependency, code and secret scans. Continuous integration runs lint, type
 check, tests, lint-web, npm audit and gitleaks on every pull request.
 

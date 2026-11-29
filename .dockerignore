@@ -1,0 +1,19 @@
+# Local data, models, logs, tools and environments stay on the laptop; the image runs the checks.
+data
+models
+logs
+tools
+certs
+video
+.cache
+.config
+.venv*
+node_modules
+distil/runs
+distil/**/*.jsonl
+.env
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
