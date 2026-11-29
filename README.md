@@ -36,8 +36,10 @@ the phone itself; nothing leaves those two devices.
   while the laptop is away wait in an outbox and are sent, once each, when it is back.
 - **Dashboard.** Problem hours by wellbore and activity.
 
-<!-- Screenshot spot: the coordinator replaces the image below with docs/images/after-*.png. -->
-![FieldMind scores per contestant on the 400 scored rows](docs/figures/contestants.png)
+<p>
+  <img src="docs/images/after-log-laptop.png" width="620" alt="Log on the laptop: an entry flagged as a problem with its reason, and what fixed it last time, cited">
+  <img src="docs/images/after-ask-orb-speaking-phone.png" width="200" alt="Ask Travis on the phone: a question asked by voice, answered with citations and read aloud">
+</p>
 
 Demo video: link to come.
 
