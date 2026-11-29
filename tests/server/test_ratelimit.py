@@ -42,7 +42,8 @@ def test_the_least_recently_seen_client_is_forgotten_past_the_tracked_limit() ->
 def test_slow_requests_are_counted_per_client_and_freed_when_they_end() -> None:
     slow = SlowRequests(limit=2)
 
-    assert slow.enter("phone") and slow.enter("phone")
+    assert slow.enter("phone")
+    assert slow.enter("phone")
     assert not slow.enter("phone")
     assert slow.enter("laptop")
     slow.leave("phone")

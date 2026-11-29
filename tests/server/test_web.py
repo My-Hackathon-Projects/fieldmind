@@ -636,7 +636,8 @@ const own = m.phoneResult({ ...inputs.outcome, activity: "other" },
         "drilling_drill", LAPTOP_SIMILAR)
     assert (run["alone"]["activity"], run["alone"]["similar"]) == ("Activity from the laptop", [])
     assert run["own"]["activity"] == "other"
-    assert run["own"]["problem_confidence"] == 0.02 and run["own"]["where"] == "on this phone"
+    assert run["own"]["problem_confidence"] == 0.02
+    assert run["own"]["where"] == "on this phone"
 
 
 # Each phase is one page start over the same storage. A warm-up "dies" by never finishing: in the
@@ -688,7 +689,8 @@ def test_a_start_cut_off_with_the_activity_model_in_memory_skips_it_until_turned
 
     assert starts[0]["mark"] == "loading"
     assert [start["warmed"] for start in starts] == [True, False, False, True]
-    assert starts[1]["model"] is None and starts[2]["model"] is None
+    assert starts[1]["model"] is None
+    assert starts[2]["model"] is None
     assert starts[1]["missing"] == starts[2]["missing"]
     assert "memory" in starts[1]["missing"]
     assert starts[3] == {"warmed": True, "model": {"name": "activity"}, "missing": "",
@@ -699,7 +701,8 @@ def test_a_start_cut_off_with_the_activity_model_in_memory_skips_it_until_turned
 def test_an_activity_model_that_fails_to_load_is_tried_again_next_start() -> None:
     starts = _activity_starts([{"warm": "fails"}, {"warm": "loads"}])
 
-    assert starts[0]["model"] is None and "no wasm" in starts[0]["missing"]
+    assert starts[0]["model"] is None
+    assert "no wasm" in starts[0]["missing"]
     assert starts[0]["mark"] is None
     assert starts[1]["model"] == {"name": "activity"}
 

@@ -28,7 +28,7 @@ def models(tmp_path: Path) -> Path:
 
 
 def open_descriptors() -> int:
-    return len(os.listdir("/dev/fd"))
+    return len(list(Path("/dev/fd").iterdir()))
 
 
 def assert_refused(response_status: int, body: object, caplog: pytest.LogCaptureFixture,

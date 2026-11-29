@@ -72,12 +72,12 @@ OUTSIDE_TCP = ("1.1.1.1:443", "140.82.112.3:443")
 OUTSIDE_UDP = "8.8.8.8:53"
 OUTSIDE_NAME = "example.com"
 PROBE_TIMEOUT_S = 5
-PROBE = """
+PROBE = f"""
 import json, socket, sys
 port = int(sys.argv[1])
 def tcp(host, port):
     try:
-        socket.create_connection((host, port), timeout={timeout}).close()
+        socket.create_connection((host, port), timeout={PROBE_TIMEOUT_S}).close()
         return True, "connected"
     except OSError as err:
         return False, repr(err)
@@ -85,24 +85,24 @@ results = []
 server = socket.socket()
 server.bind(("127.0.0.1", port))
 server.listen(1)
-results.append(("{loopback}",) + tcp("127.0.0.1", port))
+results.append(("{LOOPBACK}",) + tcp("127.0.0.1", port))
 server.close()
-for target in {tcp_targets}:
+for target in {OUTSIDE_TCP}:
     host, target_port = target.rsplit(":", 1)
     results.append((target,) + tcp(host, int(target_port)))
-host, udp_port = "{udp}".rsplit(":", 1)
+host, udp_port = "{OUTSIDE_UDP}".rsplit(":", 1)
 try:
     socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", (host, int(udp_port)))
-    results.append(("udp {udp}", True, "sent"))
+    results.append(("udp {OUTSIDE_UDP}", True, "sent"))
 except OSError as err:
-    results.append(("udp {udp}", False, repr(err)))
+    results.append(("udp {OUTSIDE_UDP}", False, repr(err)))
 try:
-    results.append(("dns {name}", True, str(socket.getaddrinfo("{name}", 443)[0][4])))
+    address = socket.getaddrinfo("{OUTSIDE_NAME}", 443)[0][4]
+    results.append(("dns {OUTSIDE_NAME}", True, str(address)))
 except OSError as err:
-    results.append(("dns {name}", False, repr(err)))
+    results.append(("dns {OUTSIDE_NAME}", False, repr(err)))
 print(json.dumps(results))
-""".format(timeout=PROBE_TIMEOUT_S, loopback=LOOPBACK, tcp_targets=OUTSIDE_TCP, udp=OUTSIDE_UDP,
-           name=OUTSIDE_NAME)
+"""
 APP_READY_TIMEOUT_S = 180.0
 REQUEST_TIMEOUT_S = 120.0
 POLL_INTERVAL_S = 1.0
@@ -212,9 +212,9 @@ class Features:
 
     def record(self, name: str, call: Callable[[], str]) -> None:
         try:
-            self.results.append(Feature(name, True, call()))
+            self.results.append(Feature(name, ok=True, detail=call()))
         except (AssertionError, httpx.HTTPError, KeyError, ValueError) as err:
-            self.results.append(Feature(name, False, f"{type(err).__name__}: {err}"))
+            self.results.append(Feature(name, ok=False, detail=f"{type(err).__name__}: {err}"))
 
     def get(self, path: str) -> Any:
         response = self._client.get(path)
@@ -229,7 +229,8 @@ class Features:
 
     def health(self) -> str:
         health = self.get("/api/health")
-        assert health["ok"] and all(health["servers"].values()), health
+        assert health["ok"], health
+        assert all(health["servers"].values()), health
         return f"ok, servers {health['servers']}, voice {health['voice']}"
 
     def model_file(self, url: str) -> str:
@@ -242,7 +243,8 @@ class Features:
     def classify(self, wellbore: str | None) -> str:
         before = self.entries(wellbore)
         result = self.post("/api/classify", {"text": ENTRY, "wellbore": wellbore}).json()
-        assert result["problem"] is True and result["activity"], result
+        assert result["problem"] is True, result
+        assert result["activity"], result
         after = self.entries(wellbore)
         if wellbore is not None:
             assert after == before + 1, f"stats entries for {wellbore}: {before} then {after}"
@@ -270,7 +272,8 @@ class Features:
 
     def ask(self) -> str:
         result = self.post("/api/ask", {"question": QUESTION}).json()
-        assert result["answer"] and result["sources"], result
+        assert result["answer"], result
+        assert result["sources"], result
         return f"{len(result['sources'])} sources, answer {result['answer'][:120]!r}"
 
     def tts(self) -> str:

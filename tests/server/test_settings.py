@@ -25,7 +25,8 @@ def test_a_token_is_generated_when_none_is_set() -> None:
     first, second = load_settings({}), load_settings({})
     assert len(first.token) >= 32
     assert first.token != second.token
-    assert first.llm_key and first.llm_key != first.token
+    assert first.llm_key
+    assert first.llm_key != first.token
 
 
 def test_environment_overrides_defaults(tmp_path: Path) -> None:

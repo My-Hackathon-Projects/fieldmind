@@ -22,7 +22,7 @@ GLOSSARY = (
 )
 
 
-def entry(text: str, problem: bool = False, problem_type: str = "") -> Entry:
+def entry(text: str, *, problem: bool = False, problem_type: str = "") -> Entry:
     return Entry("doc#1", "NO 15/9-F-11", "2013-04-03", 2.5, text, "drilling_trip", problem,
                  problem_type)
 
@@ -84,7 +84,7 @@ def test_dates_are_written_out_for_the_model_to_copy(iso: str, written: str) -> 
 
 def test_answer_input_numbers_entries_and_defines_the_terms_used() -> None:
     text = answer_input("Why so slow?", [Source(entry("POOH to shoe")),
-                                         Source(entry("Stuck at 2010 m", True))], GLOSSARY)
+                                         Source(entry("Stuck at 2010 m", problem=True))], GLOSSARY)
     assert text == (
         "Entries:\n"
         "[1] 3 April 2013, NO 15/9-F-11, 2.5 h, drilling_trip, no problem: POOH to shoe\n"
@@ -98,9 +98,9 @@ def test_answer_input_numbers_entries_and_defines_the_terms_used() -> None:
 
 
 def test_answer_input_gives_what_followed_without_repeating_the_date_and_wellbore() -> None:
-    lost = Source(entry("No returns at 3035 m", True, "circulation loss"),
+    lost = Source(entry("No returns at 3035 m", problem=True, problem_type="circulation loss"),
                   (entry("Pumped LCM pill, regained circulation"),
-                   entry("Losses again", True, "circulation loss")))
+                   entry("Losses again", problem=True, problem_type="circulation loss")))
     text = answer_input("What fixed it?", [lost, Source(entry("Drilled ahead"))], GLOSSARY)
     assert text == (
         "Entries:\n"
