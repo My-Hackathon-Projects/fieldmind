@@ -24,11 +24,16 @@ averaged over the 16 labels.
 | Parameters | 753 billion | 0.6 billion |
 | Where it runs | Cloud API only | Offline on the laptop and the phone, 610 MiB per classifier |
 
+On the 2,638 test-well entries that informed no choice (the 400 rows also guided the prompt round,
+top-up and size), the lift over the base model is +0.275 activity accuracy (0.331 to 0.605) and
++0.381 problem MCC (0.014 to 0.395); the teacher was not scored there.
+
 The teacher's scores are the mean of its two zero-shot runs; FieldMind's are the shipped files on
 the laptop, with weights stored at 8 bits (Q8_0). The same Qwen3-0.6B before training scores 0.325
 activity accuracy and problem MCC -0.028, so training doubles activity accuracy. On problems the
-student ties the teacher on F1 with almost twice its precision. The teacher's size is from NVIDIA's model page for GLM-5.3 (753 billion
-parameters in total, about 40 billion active per token).
+student ties the teacher on F1 with almost twice its precision. The teacher's size is from
+NVIDIA's model page for GLM-5.3 (753 billion parameters in total, about 40 billion active per
+token).
 
 ## Before the demo
 
