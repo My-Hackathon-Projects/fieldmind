@@ -3,7 +3,7 @@
 Each item below was found while recomputing every reported number (`make evaluate`, see
 [model.md](model.md)). None was applied: each needs a new distil labs training (credits), a paid
 evaluation, a step on the phone, or a choice only the team can make. Costs are estimates from the
-recorded spend in [training-log.md](training-log.md): one Qwen3-0.6B training on every real row
+recorded spend in [model.md](model.md) (section 11): one Qwen3-0.6B training on every real row
 cost $1.35 for both tasks together (about $0.68 per task), and one 400-row evaluation of a large
 model cost about $1.64 (GLM-5.3) to $3.25 (the frontier group average). Converting and quantising
 a model on the laptop costs nothing.
