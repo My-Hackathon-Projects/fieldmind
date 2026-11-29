@@ -52,6 +52,6 @@ evaluation of a large model cost about 1.64 US dollars (teacher) to 3.25 (cloud 
 
 Importing an operator's own reports and retraining on its crews' labels; an engineer-reviewed check
 set to score the problem model (item 12) and replace the language-model judge; incident matches good
-enough to claim, tested with the same blind check first; a cited shift handover summary; geothermal
+enough to claim, tested with the same blind check first; geothermal
 and other fields; more voice languages; Ask Travis and past incidents on the phone. None of these
 will make FieldMind a safety system.

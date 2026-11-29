@@ -25,6 +25,7 @@ drillers face the same losses and stuck pipe, but FieldMind is not yet trained o
 | Ask Travis | Laptop, by voice (tap Travis, speak, tap again) or typing | "You asked", a short answer citing numbered past entries, a Sources list, the answer read aloud; "The entries do not cover this." when they do not |
 | Hidden problems | Laptop | Past entries the crew logged as OK that FieldMind flags, by wellbore and day, filterable by wellbore and reason, with the next entries of the report |
 | Dashboard | Laptop | Problem hours by wellbore and activity |
+| Shift brief | Laptop, on the Dashboard | For a chosen wellbore, its last 12 report hours: the flagged entries, the hidden problems and the hours by activity, every sentence quoted from or citing a report entry, read aloud by Travis |
 | Voice in and out | Laptop | Speech to text with an editable transcript; text to speech for answers |
 | Phone mode and outbox | Phone | Both classifiers on the phone; entries logged with a wellbore wait in an outbox and are sent oldest first when the laptop is back |
 | Pairing | Laptop and phone | The phone scans a QR (quick response) code and then talks only to the laptop over the local Wi-Fi |

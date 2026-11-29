@@ -30,6 +30,8 @@ nothing leaves the two devices; the optional Gradium cloud voice is off unless c
 - **Hidden problems:** past entries the crews logged as OK that FieldMind flags.
 - **Phone mode:** both classifiers run in the phone's browser as 4-bit copies that fit an iPhone 17;
   entries wait in an outbox while the laptop is away.
+- **Shift brief:** a wellbore's last 12 report hours (flagged entries, hidden problems, hours by
+  activity) in quoted, cited sentences, read aloud by Travis.
 - **Voice in and out, and a dashboard** of problem hours.
 
 <p>
