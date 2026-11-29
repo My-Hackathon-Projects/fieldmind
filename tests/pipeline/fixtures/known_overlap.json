@@ -1,5 +1,5 @@
 {
- "about": "Overlap between the test wells and the training uploads that existed on 29 November 2026, pinned by fingerprint: the first 16 hex digits of sha256 of the normalised text (pipeline.evaluation.leakage.fingerprint), so no Volve text is committed. All of it is generic rig-floor wording that also occurs in training wells; its removal needs a retrain (docs/changes-required.md). Kinds: a test entry equal after normalisation to an uploaded entry, or to an earlier-entry line of an uploaded row, and near-duplicates of each.",
+ "about": "Overlap between the test wells and the training uploads that existed on 29 November 2026, pinned by fingerprint: the first 16 hex digits of sha256 of the normalised text (pipeline.evaluation.leakage.fingerprint), so no Volve text is committed. All of it is generic rig-floor wording that also occurs in training wells; its removal needs a retrain (docs/ROADMAP.md, item 1). Kinds: a test entry equal after normalisation to an uploaded entry, or to an earlier-entry line of an uploaded row, and near-duplicates of each.",
  "near_duplicate_rule": "cosine similarity of the binary sets of words and word pairs after normalisation at least 0.9 (pipeline.evaluation.leakage.near_duplicates)",
  "normalised_duplicates": [
   "033c9559e838618b",
