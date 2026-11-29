@@ -10,6 +10,7 @@ report and a one-line reason; no Volve text).
 import argparse
 import json
 from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -39,12 +40,13 @@ def sample(positions: list[int], size: int = SAMPLE_SIZE, seed: int = SEED) -> l
     return sorted(int(p) for p in chosen)
 
 
-def summary(verdicts: dict[str, Any], expected: list[int]) -> dict[str, Any]:
+def summary(verdicts: Mapping[str, Any], expected: list[int],
+            source: str = HIDDEN_PROBLEMS_FILE.name) -> dict[str, Any]:
     """Counts by verdict; the file must hold exactly the expected sample, each judged."""
     entries = verdicts["entries"]
     positions = sorted(e["position"] for e in entries)
     if positions != expected:
-        raise ValueError(f"{HIDDEN_PROBLEMS_FILE.name} does not hold the seeded sample: "
+        raise ValueError(f"{source} does not hold the seeded sample: "
                          f"{positions[:5]}...")
     unknown = [e["position"] for e in entries if e["verdict"] not in VERDICTS]
     if unknown:

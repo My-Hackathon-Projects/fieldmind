@@ -216,7 +216,9 @@ p = 0.002). Events in one report are correlated, so true intervals are somewhat 
 **Hidden problems** [hidden_problems]. The alert flags 175 test-well entries the crews logged as OK.
 Of a seeded sample of 50, 28 describe a real downhole or equipment problem, 18 do not and 4 are
 unclear (judged by a language model, so indicative), for example "Flow checked well, 400 l/hr static
-loss. Simultaneously, checked and greased PRS." (F-10, 2009).
+loss. Simultaneously, checked and greased PRS." (F-10, 2009). A second, blind review of the same 50
+([hidden audit](../results/hidden-audit.json)) found 25 real, 19 not and 6 unclear: about half are
+real trouble (25 of 50, 36.6% to 63.4%), and the two blind reviews agree on 84% (kappa 0.72).
 
 **Calibration** [calibration]. The expected calibration error is 0.008 on the validation wells (in
 sample) and 0.087 on the test wells, where entries above a probability of 0.75 are crew problems 91

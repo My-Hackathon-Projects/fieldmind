@@ -1,0 +1,351 @@
+{
+  "about": "A blind second audit of the seeded hidden-problem sample of hidden-problems.json: the same seed and population rule, so the same positions. Each entry was read with its two earlier entries of the same report, without the detector's probability, its matched terms or the earlier verdicts, and judged against the definitions below, written before judging. Agreement with the earlier verdicts was computed after these verdicts were frozen.",
+  "definitions": {
+    "real problem": "the entry describes trouble that cost time or risked the well or equipment, such as stuck pipe, a kick, losses, an equipment failure, or overpull worked free",
+    "not a problem": "routine work, or a drill or a test",
+    "unclear": "the entry and its two earlier entries do not give enough information"
+  },
+  "judge": "a language model reading the entry text, not a drilling engineer; indicative only",
+  "seed": 20261129,
+  "population": 175,
+  "sample": 50,
+  "entries": [
+    {
+      "position": 118,
+      "verdict": "not a problem",
+      "reason": "Planned derrick and top drive inspection from a manrider."
+    },
+    {
+      "position": 208,
+      "verdict": "not a problem",
+      "reason": "A die block change done as planned maintenance."
+    },
+    {
+      "position": 239,
+      "verdict": "unclear",
+      "reason": "An LCM pill spotted before the FIT with no losses reported; precaution or response cannot be told."
+    },
+    {
+      "position": 257,
+      "verdict": "not a problem",
+      "reason": "A crew hand over."
+    },
+    {
+      "position": 262,
+      "verdict": "real problem",
+      "reason": "Running back in with a new Power Drive after the previous one came out damaged, so time lost to the tool."
+    },
+    {
+      "position": 306,
+      "verdict": "unclear",
+      "reason": "Planned hole cleaning at TD with steady losses of 1.5 to 2.5 m3/hr; no sign yet that they cost time."
+    },
+    {
+      "position": 307,
+      "verdict": "real problem",
+      "reason": "Losses rising again while circulating and an LCM pill being mixed in response."
+    },
+    {
+      "position": 310,
+      "verdict": "real problem",
+      "reason": "An LCM pill pumped while pulling the BHA, treating the losses."
+    },
+    {
+      "position": 327,
+      "verdict": "real problem",
+      "reason": "Hole packed off after a connection with 10 to 15 t overpull."
+    },
+    {
+      "position": 334,
+      "verdict": "unclear",
+      "reason": "A flow check showing 400 l/hr static losses; minor, with no response recorded."
+    },
+    {
+      "position": 356,
+      "verdict": "not a problem",
+      "reason": "A washpipe change with a passed leak test; no fault stated."
+    },
+    {
+      "position": 378,
+      "verdict": "real problem",
+      "reason": "Casing reamed down against rising drag and packed off."
+    },
+    {
+      "position": 381,
+      "verdict": "real problem",
+      "reason": "The casing string packed off again while working it down."
+    },
+    {
+      "position": 382,
+      "verdict": "real problem",
+      "reason": "Repeated pack offs on the casing ending in lost returns."
+    },
+    {
+      "position": 503,
+      "verdict": "real problem",
+      "reason": "Monitoring losses of up to 12 m3/hr after a pack off, 8.2 m3 lost."
+    },
+    {
+      "position": 510,
+      "verdict": "real problem",
+      "reason": "Reaming through claystone stringers with packing off tendency and torque up to 40 kNm."
+    },
+    {
+      "position": 528,
+      "verdict": "real problem",
+      "reason": "A tight spot on the trip out with 20 t overpull."
+    },
+    {
+      "position": 529,
+      "verdict": "real problem",
+      "reason": "No go through a tight spot by rotating or reaming, with signs of packing off."
+    },
+    {
+      "position": 535,
+      "verdict": "not a problem",
+      "reason": "A slug pumped before a trip, routine."
+    },
+    {
+      "position": 539,
+      "verdict": "unclear",
+      "reason": "Initial losses of 200 l/hr on a flow check before pulling the BHA; no outcome given."
+    },
+    {
+      "position": 626,
+      "verdict": "not a problem",
+      "reason": "Slip and cut of the drilling line and block calibration."
+    },
+    {
+      "position": 644,
+      "verdict": "unclear",
+      "reason": "Clearing LCM from the MWD tools after a balanced LCM pill whose cause is not stated."
+    },
+    {
+      "position": 711,
+      "verdict": "real problem",
+      "reason": "Cuttings handling system failed, drilling paused and continued at reduced rate."
+    },
+    {
+      "position": 747,
+      "verdict": "not a problem",
+      "reason": "A slug pumped before pulling out, routine."
+    },
+    {
+      "position": 751,
+      "verdict": "not a problem",
+      "reason": "A routine trip out."
+    },
+    {
+      "position": 756,
+      "verdict": "not a problem",
+      "reason": "Preparing the jet sub and BOP test plug, routine."
+    },
+    {
+      "position": 764,
+      "verdict": "not a problem",
+      "reason": "Preparing a logging tool and loading its source, routine."
+    },
+    {
+      "position": 775,
+      "verdict": "not a problem",
+      "reason": "A routine trip in."
+    },
+    {
+      "position": 780,
+      "verdict": "not a problem",
+      "reason": "A routine trip in."
+    },
+    {
+      "position": 965,
+      "verdict": "unclear",
+      "reason": "Tuning link tilts and tong movement after catwalk trouble; adjustment or part of the fault is not clear."
+    },
+    {
+      "position": 1398,
+      "verdict": "real problem",
+      "reason": "A joint laid out after a failed make up, a rejected connection that cost time."
+    },
+    {
+      "position": 1467,
+      "verdict": "real problem",
+      "reason": "MWD tools failed their communication check and had to be troubleshot."
+    },
+    {
+      "position": 1518,
+      "verdict": "not a problem",
+      "reason": "Changing handling equipment and making up the liner hanger, routine."
+    },
+    {
+      "position": 1735,
+      "verdict": "not a problem",
+      "reason": "Picking up and function testing the seal assembly running tool, routine."
+    },
+    {
+      "position": 1750,
+      "verdict": "not a problem",
+      "reason": "Rigging up for the completion string, routine."
+    },
+    {
+      "position": 1790,
+      "verdict": "real problem",
+      "reason": "The plug stuck inside the mandrel on the way out and had to be jarred."
+    },
+    {
+      "position": 1874,
+      "verdict": "not a problem",
+      "reason": "Rebuilding the cablehead between perforation runs, routine."
+    },
+    {
+      "position": 1917,
+      "verdict": "not a problem",
+      "reason": "Rebuilding the cablehead between perforation runs and servicing the pipe handler."
+    },
+    {
+      "position": 2026,
+      "verdict": "real problem",
+      "reason": "Tractor power supply fault that needed a change at surface."
+    },
+    {
+      "position": 2034,
+      "verdict": "real problem",
+      "reason": "No communication with the VPM through the tractor, systems restarted and a sub changed."
+    },
+    {
+      "position": 2067,
+      "verdict": "real problem",
+      "reason": "Tractor communication fault traced to a loose connection."
+    },
+    {
+      "position": 2176,
+      "verdict": "real problem",
+      "reason": "Valve could not be opened because of a fault in its pump, after grease pump trouble."
+    },
+    {
+      "position": 2256,
+      "verdict": "real problem",
+      "reason": "Troubleshooting a leak found on the bleed off manifold pressure test."
+    },
+    {
+      "position": 2310,
+      "verdict": "real problem",
+      "reason": "Troubleshooting a BOP lifter sensor fault."
+    },
+    {
+      "position": 2425,
+      "verdict": "not a problem",
+      "reason": "Flow check after the casing cut; small losses stopped by themselves, 0.3 m3 in total."
+    },
+    {
+      "position": 2648,
+      "verdict": "real problem",
+      "reason": "Tight hole on the trip out, no go with 30 t overpull."
+    },
+    {
+      "position": 2824,
+      "verdict": "not a problem",
+      "reason": "Servicing and inspecting drilling equipment, routine."
+    },
+    {
+      "position": 2839,
+      "verdict": "real problem",
+      "reason": "A connection on the fill up tool pack off found backed out, an equipment fault."
+    },
+    {
+      "position": 2933,
+      "verdict": "real problem",
+      "reason": "No go on the trip out with 20 t overpull, string worked free."
+    },
+    {
+      "position": 2970,
+      "verdict": "real problem",
+      "reason": "Several tight spots on the trip out with up to 20 t overpull."
+    }
+  ],
+  "counts": {
+    "real problem": 25,
+    "not a problem": 19,
+    "unclear": 6
+  },
+  "real_problem": {
+    "count": 25,
+    "of": 50,
+    "share": 0.5,
+    "ci95_wilson": [
+      0.366,
+      0.634
+    ]
+  },
+  "real_or_unclear_upper_bound": {
+    "count": 31,
+    "of": 50,
+    "share": 0.62,
+    "ci95_wilson": [
+      0.482,
+      0.741
+    ]
+  },
+  "agreement_with_earlier": {
+    "identical": {
+      "count": 42,
+      "of": 50,
+      "share": 0.84,
+      "ci95_wilson": [
+        0.715,
+        0.917
+      ]
+    },
+    "cohen_kappa": 0.721,
+    "pairs_this_audit_then_earlier": [
+      {
+        "this_audit": "real problem",
+        "earlier": "real problem",
+        "count": 24
+      },
+      {
+        "this_audit": "real problem",
+        "earlier": "not a problem",
+        "count": 1
+      },
+      {
+        "this_audit": "not a problem",
+        "earlier": "real problem",
+        "count": 1
+      },
+      {
+        "this_audit": "not a problem",
+        "earlier": "not a problem",
+        "count": 16
+      },
+      {
+        "this_audit": "not a problem",
+        "earlier": "unclear",
+        "count": 2
+      },
+      {
+        "this_audit": "unclear",
+        "earlier": "real problem",
+        "count": 3
+      },
+      {
+        "this_audit": "unclear",
+        "earlier": "not a problem",
+        "count": 1
+      },
+      {
+        "this_audit": "unclear",
+        "earlier": "unclear",
+        "count": 2
+      }
+    ],
+    "disagreements": [
+      262,
+      306,
+      334,
+      539,
+      644,
+      1874,
+      1917,
+      2425
+    ]
+  }
+}

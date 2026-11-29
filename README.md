@@ -69,6 +69,7 @@ sidetracks), with 95% bootstrap intervals in brackets. MCC is the Matthews corre
 | Problem MCC (400 scored) | -0.028 | 0.271 | **0.351** [0.186, 0.488] |
 | Crew problem events caught by the alert (3,038, all test-well entries) | not scored | not scored | **93 of 131 (71.0%)** [63.4%, 79.4%] |
 | False-alarm events per report-day (3,038) | not scored | not scored | **0.488** [0.389, 0.586] |
+| Hidden problems that are real trouble (50 of the 175 crew-OK entries flagged) | not scored | not scored | **about half: 25 of 50** [36.6%, 63.4%], two blind reviews agreeing 84% |
 
 The 2,638 clean entries informed no choice; the 400 scored entries guided the prompt, top-up and
 size choices, so their figures are optimistic, and only they were scored for the teacher and the
