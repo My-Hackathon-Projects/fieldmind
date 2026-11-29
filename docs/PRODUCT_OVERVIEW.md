@@ -29,6 +29,17 @@ drillers face the same losses and stuck pipe, but FieldMind is not yet trained o
 | Phone mode and outbox | Phone | Both classifiers on the phone; entries logged with a wellbore wait in an outbox and are sent oldest first when the laptop is back |
 | Pairing | Laptop and phone | The phone scans a QR (quick response) code and then talks only to the laptop over the local Wi-Fi |
 
+## Screens
+
+The same design on the laptop and the phone, before and after the redesign of 29 November 2026.
+
+| View | Before | After |
+| --- | --- | --- |
+| Log | [laptop](images/before-log-laptop.png), [phone](images/before-log-phone.png) | [laptop](images/after-log-laptop.png), [sidebar folded to icons](images/after-sidebar-rail-laptop.png), [phone menu](images/after-drawer-open-phone.png) |
+| Ask Travis | [laptop](images/before-ask-laptop.png), [phone](images/before-ask-phone.png) | [laptop](images/after-ask-laptop.png), [phone](images/after-ask-phone.png); the sphere idle ([laptop](images/after-ask-orb-idle-laptop.png), [phone](images/after-ask-orb-idle-phone.png)), listening ([laptop](images/after-ask-orb-listening-laptop.png), [phone](images/after-ask-orb-listening-phone.png)) and speaking ([laptop](images/after-ask-orb-speaking-laptop.png), [phone](images/after-ask-orb-speaking-phone.png)) |
+| Dashboard | [laptop](images/before-dashboard-laptop.png), [phone](images/before-dashboard-phone.png) | [laptop](images/after-dashboard-laptop.png), [phone](images/after-dashboard-phone.png) |
+| Hidden problems | [laptop](images/before-hidden-laptop.png), [phone](images/before-hidden-phone.png) | [laptop](images/after-hidden-laptop.png), [phone](images/after-hidden-phone.png) |
+
 ## A night shift, step by step
 
 A driller on the night shift, phone in a pocket, laptop in the doghouse (the driller's cabin on the
