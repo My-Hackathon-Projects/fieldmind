@@ -891,7 +891,7 @@ details[open] > summary::before {
 .stage::before {
   content: "";
   position: absolute;
-  inset: 0 -20%;
+  inset: 0;
   z-index: -1;
   background: radial-gradient(closest-side at 50% 56%, #05090f 0%, rgb(5 9 15 / 85%) 55%,
     transparent 100%);
