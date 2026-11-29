@@ -56,6 +56,11 @@ class ScoredSet:
     def correct(self, method: str) -> list[bool]:
         return [bool(c) for c in self.clean(method) == np.asarray(self.gold)]
 
+    def subset(self, rows: Sequence[int]) -> "ScoredSet":
+        """The same methods on the given rows only, in that order."""
+        return ScoredSet(self.task, self.labels, [self.gold[i] for i in rows],
+                         {m: [p[i] for i in rows] for m, p in self.predictions.items()})
+
 
 def method_scores(scored: ScoredSet, method: str) -> dict[str, Any]:
     """Point scores, the invalid count and 95% intervals of the task's metrics."""
@@ -91,17 +96,22 @@ def mean_metrics(scored: ScoredSet, methods: Sequence[str]) -> dict[str, float]:
     return {k: float(np.mean([run[k] for run in runs])) for k in runs[0]}
 
 
-def lift(scored: ScoredSet, base: str, student: str, teacher_runs: Sequence[str]) -> dict[str, Any]:
+def lift(scored: ScoredSet, base: str, student: str,
+         teacher_runs: Sequence[str] = ()) -> dict[str, Any]:
+    """The student against the base on the task's headline metric; the teacher's mean is added
+    when teacher runs exist on these rows."""
     metric = HEADLINE[scored.task]
     test = comparison(scored, student, base)
     base_value, student_value = scored.metrics(base)[metric], scored.metrics(student)[metric]
     student_ci = bootstrap_intervals(lambda rows: {metric: scored.metrics(student, rows)[metric]},
                                      len(scored.gold))[metric]
     return {"metric": metric, "base": base_value, "student": student_value,
-            "teacher": mean_metrics(scored, teacher_runs)[metric],
+            "teacher": mean_metrics(scored, teacher_runs)[metric] if teacher_runs else None,
             "difference": test["differences"][metric]["difference"],
             "ci": test["differences"][metric]["ci"], "student_ci": student_ci,
-            "relative": (student_value - base_value) / base_value if base_value > 0 else None,
+            # A ratio of correlations means nothing, so only an accuracy lift gets one.
+            "relative": ((student_value - base_value) / base_value
+                         if metric == "accuracy" and base_value > 0 else None),
             "mcnemar_p": test["mcnemar"]["p_value"]}
 
 
@@ -193,3 +203,13 @@ def per_class_table(scored: ScoredSet, methods: Mapping[str, str]) -> dict[str, 
     return {name: {k: asdict(v) for k, v in
                    per_class(scored.gold, list(scored.clean(method)), scored.labels).items()}
             for name, method in methods.items()}
+
+
+def holdout_scores(scored: ScoredSet, base: str, student: str,
+                   references: Sequence[str]) -> dict[str, Any]:
+    """Scores with intervals, the student's lift over the base, and the student against each
+    reference, on rows that informed no choice."""
+    return {"methods": {m: method_scores(scored, m) for m in (student, base, *references)},
+            "lift": lift(scored, base, student),
+            "comparisons": {f"{student}_vs_{ref}": comparison(scored, student, ref)
+                            for ref in references}}

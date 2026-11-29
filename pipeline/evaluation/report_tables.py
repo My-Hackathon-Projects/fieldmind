@@ -40,13 +40,14 @@ def methods_table(task: str, scores: dict[str, Any]) -> str:
                     s["invalid"]] for s in shown.values()])
 
 
-def lift_lines(result: dict[str, Any]) -> str:
+def lift_lines(lifts: dict[str, Any]) -> str:
     lines = []
-    for task, lift in result["lift"].items():
+    for task, lift in lifts.items():
         relative = "" if lift["relative"] is None else f", relative {lift['relative']:+.0%}"
-        lines.append(f"- {task} ({lift['metric']}): base {lift['base']:.3f}, teacher (mean of 2 "
-                     f"runs) {lift['teacher']:.3f}, student on the laptop "
-                     f"{_ci(lift['student'], lift['student_ci'])}; lift "
+        teacher = ("" if lift["teacher"] is None
+                   else f", teacher (mean of 2 runs) {lift['teacher']:.3f}")
+        lines.append(f"- {task} ({lift['metric']}): base {lift['base']:.3f}{teacher}, student on "
+                     f"the laptop {_ci(lift['student'], lift['student_ci'])}; lift "
                      f"{_signed(lift['difference'], lift['ci'])}{relative}, exact McNemar "
                      f"p = {lift['mcnemar_p']:.3g}")
     return "\n".join(lines)
@@ -159,7 +160,10 @@ def ablation_table(rows: list[dict[str, Any]]) -> str:
 def render(result: dict[str, Any]) -> str:
     parts = [f"Scored rows: {result['rows']['scored']}; test-well entries: "
              f"{result['rows']['test_entries']}.", "## Lift over the base model",
-             lift_lines(result)]
+             lift_lines(result["lift"]),
+             f"## Lift on the {result['clean_holdout']['rows']} test-well entries outside the "
+             "scored rows (no choice used them)",
+             lift_lines({task: result["clean_holdout"][task]["lift"] for task in TASKS})]
     for task in TASKS:
         metric = result["lift"][task]["metric"]
         parts += [f"## {task}, every method", methods_table(task, result["methods"][task]),

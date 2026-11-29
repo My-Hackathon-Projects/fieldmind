@@ -12,7 +12,7 @@ distil/<task>/test.jsonl; events: all test-well entries.
 import argparse
 import json
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -24,6 +24,7 @@ from pipeline.config import (
     HIDDEN_PROBLEMS_FILE,
     LABELS_FILE,
     METRICS_FILE,
+    TARGET_COLUMN,
     TASKS,
     PrepareConfig,
 )
@@ -55,6 +56,7 @@ from pipeline.evaluation.local_runs import (
     ITERATION_2_PREFIX,
     RUNS_FILE,
     TEST_WELLS_RUN,
+    TEST_WELLS_RUNS,
     local_models,
 )
 from pipeline.evaluation.metrics import DECIMALS
@@ -71,6 +73,7 @@ from pipeline.evaluation.scored_rows import (
     agreement,
     comparison,
     fragile_labels,
+    holdout_scores,
     lift,
     mean_metrics,
     method_scores,
@@ -91,6 +94,11 @@ from pipeline.evaluation.sources import (
 )
 from server.safety import SAFETY_TERMS_FILE, THRESHOLD_FILE, load_terms, load_threshold
 
+CLEAN_HOLDOUT = ("The test-well entries outside the 400 scored rows. distil labs scored every "
+                 "teacher prompt round, the synthetic top-up and the student sizes on the 400 rows "
+                 "and choices followed those scores; these entries informed no choice. Student: "
+                 "laptop Q8_0; base: Qwen3-0.6B before training on the laptop, same prompt and "
+                 "grammar, greedy, thinking off.")
 TEACHER_RUNS = ("glm_v2_r1", "glm_v2_r2")
 STUDENT, PLATFORM, BASE = "laptop", "platform", "base"
 COMPARED = ("base", "glm_v2_r1", "glm_v2_r2", "gpt", "kimi", "claude", "tfidf", "keyword",
@@ -121,7 +129,8 @@ def inputs(local: Path) -> list[Path]:
     reference = [VERIFICATION_PROBABILITIES / name for name in PROBABILITY_FILES]
     data = [ACTIVITIES_FILE, LABELS_FILE, *(scored_rows_file(t) for t in TASKS),
             *raw_files(), *uploads()]
-    return [*data, *stored, *runs, local_file(local, TEST_WELLS_RUN), local / RUNS_FILE,
+    return [*data, *stored, *runs, *(local_file(local, name) for name in TEST_WELLS_RUNS),
+            local / RUNS_FILE,
             *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS_FILE]
 
 
@@ -181,16 +190,44 @@ def calibration(entries: pd.DataFrame, test_frame: pd.DataFrame, local: Path,
 def held_out_sets(test: pd.DataFrame, computed: dict[str, dict[str, list[str]]],
                   local: Path) -> dict[str, ScoredSet]:
     """Every test-well entry, for the methods that have a prediction for each of them."""
-    activity = read_predictions(local_file(local, TEST_WELLS_RUN))
-    if activity.gold != list(test["label"]):
-        raise ValueError(f"{TEST_WELLS_RUN}.jsonl does not follow the test-well entries")
+    runs = {}
+    for name, (task, _model) in TEST_WELLS_RUNS.items():
+        run = read_predictions(local_file(local, name))
+        if run.gold != list(test[TARGET_COLUMN[task]]):
+            raise ValueError(f"{name}.jsonl does not follow the test-well entries")
+        runs[name] = run.predictions
     problem = [json.loads(line)["label"] for line in
                (local / PROBABILITY_FILES[0]).read_text().splitlines()]
     labels = json.loads(LABELS_FILE.read_text())["labels"]
     return {"activity": ScoredSet("activity", labels, list(test["label"]),
-                                  {**computed["activity"], STUDENT: activity.predictions}),
+                                  {**computed["activity"], STUDENT: runs[TEST_WELLS_RUN],
+                                   BASE: runs["activity-base-test-wells"]}),
             "problem": ScoredSet("problem", list(PROBLEM_LABELS), list(test["problem"]),
-                                 {**computed["problem"], STUDENT: problem})}
+                                 {**computed["problem"], STUDENT: problem,
+                                  BASE: runs["problem-base-test-wells"]})}
+
+
+def load_range(records: Iterable[Mapping[str, Any]]) -> dict[str, float]:
+    """Lowest and highest one-minute load average seen before or after any laptop run."""
+    loads = [r[key][0] for r in records for key in ("load_average_before", "load_average_after")]
+    return {"lowest": min(loads), "highest": max(loads)}
+
+
+def leakage_section(entries: pd.DataFrame, test: pd.DataFrame,
+                    positions: Sequence[int]) -> dict[str, Any]:
+    found = overlap(list(test["comment"]), training_text(uploads()))
+    train_inputs = list(training_entries(entries)["input"])
+    return {"uploads": [relative(path) for path in uploads()],
+            **overlap_counts(found, list(test["comment"]), positions, train_inputs)}
+
+
+def clean_holdout(full: dict[str, ScoredSet], scored_positions: Sequence[int]) -> dict[str, Any]:
+    """The student's lift over the base on the test-well entries outside the scored rows."""
+    taken = set(scored_positions)
+    clean = [i for i in range(len(full["activity"].gold)) if i not in taken]
+    return {"about": CLEAN_HOLDOUT, "rows": len(clean), "rows_sha256": rows_digest(clean),
+            **{task: holdout_scores(full[task].subset(clean), BASE, STUDENT, ("tfidf",))
+               for task in TASKS}}
 
 
 def rounded(value: Any, key: str = "") -> Any:
@@ -284,19 +321,15 @@ def evaluate(local: Path) -> dict[str, Any]:
         name: probability_agreement(local / name, VERIFICATION_PROBABILITIES / name, threshold)
         for name in PROBABILITY_FILES}
     speed = laptop_speed(laptop)
-    loads = [r[key][0] for r in laptop.records.values()
-             for key in ("load_average_before", "load_average_after")]
-    result["laptop_load_average_1_min"] = {"lowest": min(loads), "highest": max(loads)}
+    result["laptop_load_average_1_min"] = load_range(laptop.records.values())
     result["base_answers"] = {task: dict(Counter(sets[task].predictions[BASE]).most_common())
                               for task in TASKS}
-    found = overlap(list(test["comment"]), training_text(uploads()))
-    train_inputs = list(training_entries(entries)["input"])
-    result["leakage"] = {
-        "uploads": [relative(path) for path in uploads()],
-        **overlap_counts(found, list(test["comment"]), positions, train_inputs)}
+    result["leakage"] = leakage_section(entries, test, positions)
+    full = held_out_sets(test, computed_all, local)
     result["contestants"] = [
         {**row, **scored_rows, "test_wells": {**row["test_wells"], **every_row}}
-        for row in contestant_rows(sets, held_out_sets(test, computed_all, local), speed)]
+        for row in contestant_rows(sets, full, speed)]
+    result["clean_holdout"] = clean_holdout(full, positions)
     result["ablation"] = ablation_rows(sets, speed)
     result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS_FILE.read_text()),
                                                hidden_sample(flagged_ok(frame, threshold)))

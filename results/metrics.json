@@ -4900,8 +4900,16 @@
     "mcc": -0.0279
    },
    "test_wells": {
-    "activity": null,
-    "problem": null,
+    "activity": {
+     "accuracy": 0.3298,
+     "macro_f1": 0.0914
+    },
+    "problem": {
+     "f1": 0.2269,
+     "precision": 0.1284,
+     "recall": 0.9743,
+     "mcc": 0.0067
+    },
     "rows": 3038,
     "rows_sha256": "a96a919b7c7e56a0873e0384c68585e07d046c7321a024c88c2947c955f1e34e"
    },
@@ -5198,6 +5206,277 @@
    "rows_sha256": "303a1365be9957ec69bc0df8ba74019c8195900cca3b478112afd0e2ea38bdf0"
   }
  ],
+ "clean_holdout": {
+  "about": "The test-well entries outside the 400 scored rows. distil labs scored every teacher prompt round, the synthetic top-up and the student sizes on the 400 rows and choices followed those scores; these entries informed no choice. Student: laptop Q8_0; base: Qwen3-0.6B before training on the laptop, same prompt and grammar, greedy, thinking off.",
+  "rows": 2638,
+  "rows_sha256": "5076ef27432b3f392e5144e641d23370cdb07ef32c0799dab81255cae28b79f3",
+  "activity": {
+   "methods": {
+    "laptop": {
+     "n": 2638,
+     "accuracy": 0.6054,
+     "macro_f1": 0.5775,
+     "invalid": 0,
+     "ci": {
+      "accuracy": [
+       0.5876,
+       0.6228
+      ],
+      "macro_f1": [
+       0.5531,
+       0.601
+      ]
+     }
+    },
+    "base": {
+     "n": 2638,
+     "accuracy": 0.3306,
+     "macro_f1": 0.0919,
+     "invalid": 0,
+     "ci": {
+      "accuracy": [
+       0.3131,
+       0.3491
+      ],
+      "macro_f1": [
+       0.0854,
+       0.0984
+      ]
+     }
+    },
+    "tfidf": {
+     "n": 2638,
+     "accuracy": 0.5618,
+     "macro_f1": 0.5266,
+     "invalid": 0,
+     "ci": {
+      "accuracy": [
+       0.5425,
+       0.58
+      ],
+      "macro_f1": [
+       0.5029,
+       0.5495
+      ]
+     }
+    }
+   },
+   "lift": {
+    "metric": "accuracy",
+    "base": 0.3306,
+    "student": 0.6054,
+    "teacher": null,
+    "difference": 0.2748,
+    "ci": [
+     0.2498,
+     0.2998
+    ],
+    "student_ci": [
+     0.5876,
+     0.6228
+    ],
+    "relative": 0.8314,
+    "mcnemar_p": 5.95e-96
+   },
+   "comparisons": {
+    "laptop_vs_tfidf": {
+     "differences": {
+      "accuracy": {
+       "difference": 0.0436,
+       "ci": [
+        0.0243,
+        0.0637
+       ]
+      },
+      "macro_f1": {
+       "difference": 0.0509,
+       "ci": [
+        0.0268,
+        0.076
+       ]
+      }
+     },
+     "mcnemar": {
+      "a_only": 387,
+      "b_only": 272,
+      "p_value": 8.53e-06
+     }
+    }
+   }
+  },
+  "problem": {
+   "methods": {
+    "laptop": {
+     "n": 2638,
+     "precision": 0.66,
+     "recall": 0.2973,
+     "f1": 0.4099,
+     "mcc": 0.3946,
+     "accuracy": 0.892,
+     "tp": 99,
+     "fp": 51,
+     "fn": 234,
+     "tn": 2254,
+     "invalid": 0,
+     "ci": {
+      "precision": [
+       0.5886,
+       0.7338
+      ],
+      "recall": [
+       0.2507,
+       0.3465
+      ],
+      "f1": [
+       0.3543,
+       0.4647
+      ],
+      "mcc": [
+       0.3387,
+       0.4501
+      ],
+      "accuracy": [
+       0.8806,
+       0.9033
+      ]
+     }
+    },
+    "base": {
+     "n": 2638,
+     "precision": 0.127,
+     "recall": 0.979,
+     "f1": 0.2248,
+     "mcc": 0.0138,
+     "accuracy": 0.1478,
+     "tp": 326,
+     "fp": 2241,
+     "fn": 7,
+     "tn": 64,
+     "invalid": 0,
+     "ci": {
+      "precision": [
+       0.1155,
+       0.1403
+      ],
+      "recall": [
+       0.9624,
+       0.992
+      ],
+      "f1": [
+       0.2065,
+       0.2455
+      ],
+      "mcc": [
+       -0.0239,
+       0.0459
+      ],
+      "accuracy": [
+       0.1361,
+       0.1611
+      ]
+     }
+    },
+    "tfidf": {
+     "n": 2638,
+     "precision": 0.4978,
+     "recall": 0.3453,
+     "f1": 0.4078,
+     "mcc": 0.3466,
+     "accuracy": 0.8734,
+     "tp": 115,
+     "fp": 116,
+     "fn": 218,
+     "tn": 2189,
+     "invalid": 0,
+     "ci": {
+      "precision": [
+       0.4324,
+       0.5615
+      ],
+      "recall": [
+       0.2984,
+       0.3982
+      ],
+      "f1": [
+       0.3586,
+       0.4586
+      ],
+      "mcc": [
+       0.2934,
+       0.4005
+      ],
+      "accuracy": [
+       0.8609,
+       0.8851
+      ]
+     }
+    }
+   },
+   "lift": {
+    "metric": "mcc",
+    "base": 0.0138,
+    "student": 0.3946,
+    "teacher": null,
+    "difference": 0.3808,
+    "ci": [
+     0.319,
+     0.4497
+    ],
+    "student_ci": [
+     0.3387,
+     0.4501
+    ],
+    "relative": null,
+    "mcnemar_p": 0.0
+   },
+   "comparisons": {
+    "laptop_vs_tfidf": {
+     "differences": {
+      "precision": {
+       "difference": 0.1622,
+       "ci": [
+        0.086,
+        0.2375
+       ]
+      },
+      "recall": {
+       "difference": -0.048,
+       "ci": [
+        -0.1026,
+        0.009
+       ]
+      },
+      "f1": {
+       "difference": 0.0021,
+       "ci": [
+        -0.0583,
+        0.0637
+       ]
+      },
+      "mcc": {
+       "difference": 0.048,
+       "ci": [
+        -0.0164,
+        0.1153
+       ]
+      },
+      "accuracy": {
+       "difference": 0.0186,
+       "ci": [
+        0.008,
+        0.0299
+       ]
+      }
+     },
+     "mcnemar": {
+      "a_only": 132,
+      "b_only": 83,
+      "p_value": 0.00102
+     }
+    }
+   }
+  }
+ },
  "ablation": [
   {
    "group": "size",
@@ -5686,6 +5965,8 @@
   "<local runs>/activity-it2-q5_k_m.jsonl": "3df6f9879d4b1548a3c12a43468e92fa789d6f61650b8b07ac526188f3516c65",
   "<local runs>/activity-it2-q4_k_m.jsonl": "9faa24d6ed00e566104ec9d4f3a9bebb98df0ec8206d7073c5dc9c6e8fb6109d",
   "<local runs>/activity-q8_0-test-wells.jsonl": "244719abeca23d31e3cb97fcbe939bc079c6d3ce50fbe2c93a72f1a57ab53bd6",
+  "<local runs>/activity-base-test-wells.jsonl": "3ecfe759bff3ecc1b215c0b95d47f8b7f1bf46c01bd1bb024e25477d9b50c95f",
+  "<local runs>/problem-base-test-wells.jsonl": "553df42c86ac06b8fddd2f662737f75af46833d1ac85a68dc5d251af3716f227",
   "<local runs>/runs.json": "8faea7fe000173b9a5b7d3b0df8a9ea115deb1f2824e2da14cfa9e89fdcc3a12",
   "<local runs>/test-probabilities.jsonl": "898f4db53f908f84ebb1188f62be961f4012214d057f1a0fcffebe47569d742e",
   "<local runs>/validation-probabilities.jsonl": "0e21b1d106c273902af8f82efea657832e283424258e767cf71aa88206757a47",

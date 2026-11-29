@@ -5,6 +5,7 @@ from pipeline.evaluation.scored_rows import (
     agreement,
     comparison,
     fragile_labels,
+    holdout_scores,
     lift,
     method_scores,
     rows_digest,
@@ -88,3 +89,17 @@ def test_rows_digest_ignores_order_and_changes_with_the_rows() -> None:
     assert rows_digest([3, 1, 2]) == rows_digest([1, 2, 3])
     assert rows_digest([1, 2, 3]) != rows_digest([1, 2, 4])
     assert len(rows_digest([1])) == 64
+
+
+def test_a_subset_keeps_every_method_on_the_chosen_rows() -> None:
+    part = scored().subset([0, 6, 10])
+    assert part.gold == ["a", "b", "c"]
+    assert part.predictions["student"] == ["a", "b", "c"]
+
+
+def test_holdout_scores_lift_the_student_over_the_base_without_a_teacher() -> None:
+    result = holdout_scores(scored(), "base", "student", ["reference"])
+    assert set(result["methods"]) == {"student", "base", "reference"}
+    assert result["lift"]["teacher"] is None
+    assert result["lift"]["difference"] == pytest.approx(4 / 11)
+    assert "student_vs_reference" in result["comparisons"]
