@@ -24,8 +24,9 @@ Run these and make sure each one passes:
 
 When the change touches the models, the data or the problem decision, also run:
 
-- make evaluate, and check that results/metrics.json has no diff unless the change is meant to
-  move a number; say which number moved and why in the pull request
+- make check-regression, which runs make evaluate into a scratch file and fails on any
+  difference from results/metrics.json; if the change is meant to move a number, run make
+  evaluate and say which number moved and why in the pull request
 - make e2e on a Mac with the models present (every feature with outbound network denied)
 - make check-requirements, which rewrites docs/REQUIREMENTS.md
 

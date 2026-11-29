@@ -4,6 +4,8 @@ PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 PYTEST_ARGS ?=
 CI_MARKERS = not models and not e2e
 EVAL_ARGS ?=
+METRICS = results/metrics.json
+REGRESSION_OUT ?= $(or $(TMPDIR),/tmp)/fieldmind-metrics.json
 # A free port of your own for the problem model server that make flags starts.
 FLAGS_PORT ?= 8090
 DATASET = bengsoon/volve_daily_drilling_report
@@ -20,7 +22,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e
+.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e check-regression
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -51,6 +53,12 @@ baselines:
 
 evaluate:
 	$(PY) -m pipeline.evaluation.report $(EVAL_ARGS)
+
+# make evaluate into a scratch file, which must equal the committed results.
+check-regression:
+	$(PY) -m pipeline.evaluation.report $(EVAL_ARGS) --out $(REGRESSION_OUT) > /dev/null
+	diff -u $(METRICS) $(REGRESSION_OUT)
+	@echo "make evaluate reproduces $(METRICS) with no diff"
 
 glossary:
 	$(PY) -m pipeline.data.glossary
