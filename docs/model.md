@@ -12,6 +12,14 @@ labs run logs, the spend recorded from the platform in section 11, the verificat
 November 2026). Changes that would need a retrain or a decision are in
 [changes-required.md](changes-required.md).
 
+**Terms used below.** Precision is the share of flagged entries that are crew problems, recall the
+share of crew problems that are flagged, and F1 the balance of the two (their harmonic mean).
+Macro-F1 is the F1 of each activity label averaged over the 16 labels, so rare labels count as much
+as common ones. MCC, the Matthews correlation coefficient, scores a yes or no detector from -1 to
+1, with 0 for any constant or random guess (section 6). CI is a 95% confidence interval from the
+bootstrap. F16 is a model file with 16-bit weights; Q8_0 stores them at 8 bits (the shipped
+files); Q6_K, Q5_K_M and Q4_K_M are llama.cpp's smaller "K-quant" formats at about 6, 5 and 4 bits.
+
 ```mermaid
 flowchart TD
     RAW["Volve daily drilling reports<br/>1,759 reports, 23,447 crew-labelled entries"] --> PREP["Clean and add context<br/>each entry with the 2 entries before it"]
@@ -178,13 +186,11 @@ Qwen3-0.6B trained on every real row and no generated row [teacher_errors]:
 The shipped activity student repeats 38% of the teacher's consistent mistakes. The same student
 trained without a single teacher-written row repeats 35%, and the difference is not significant
 (p = 0.56), so the 500 generated rows did not teach it the teacher's mistakes. Both repeat more
-than TF-IDF (30%; p = 0.12 against the student, not significant): a language model reads an entry
-the way the teacher does: the most common mistake the student shares with both teacher runs is a
-trip line that the crew coded as drilling (10 rows). The problem
-student, which never saw a teacher-written row, repeats the teacher as often as TF-IDF (38%
-against 39%). Zero-shot large models given the same prompt share 78% to 88% of the teacher's
-mistakes: those mistakes come from reading the written definitions, which is what training on
-the crews' labels avoids. Per teacher run: [teacher_errors.*.per_teacher_run].
+than TF-IDF (30%; p = 0.12 against the student, not significant), as a language model reads an
+entry the way the teacher does. The problem student, which never saw a teacher-written row,
+repeats the teacher as often as TF-IDF (38% against 39%). Zero-shot large models given the same
+prompt share 78% to 88% of the teacher's mistakes: those mistakes come from reading the written
+definitions, which is what training on the crews' labels avoids. Per teacher run: [teacher_errors.*.per_teacher_run].
 
 ## 6. Evaluation
 
@@ -414,8 +420,8 @@ Qwen3-0.6B, 56 of 310 tensors differ in each shipped file, exactly the adapter's
 ([requirements.md](requirements.md), PROOF-1 to PROOF-6).
 
 **Laptop against platform** [parity]. distil labs samples its answers (temperature 0.7, top_p 0.8
-for the Qwen3 students); the laptop takes the most likely label under a grammar that only allows
-the labels.
+for the Qwen3 students, as `SAMPLING` in the downloaded `models/<task>/model_client.py` says); the
+laptop takes the most likely label under a grammar that only allows the labels.
 
 | Task | Rows with the same label | Laptop only right / platform only right | Exact McNemar p |
 | --- | --- | --- | --- |
@@ -561,7 +567,7 @@ and no total is given. It was not re-checked.
 
 | Item | Spend |
 | --- | --- |
-| Teacher rounds (2 rounds, 4 runs of 400 rows each) | $13.12 |
+| Teacher rounds: 2 rounds of 4 runs each (2 runs per task, 400 rows a run), $6.56 a round | $13.12 |
 | Large-model comparisons: first prompt $10.66, frozen prompt with Kimi K3.1 Pro $19.48 | $30.14 |
 | Synthetic data smoke runs | $0.61 |
 | Synthetic data generations | $13.97 |
