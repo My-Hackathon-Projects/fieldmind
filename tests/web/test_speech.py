@@ -52,10 +52,10 @@ def test_travis_speaks_with_a_male_english_voice_on_the_device_first() -> None:
 
 
 @needs_node
-def test_a_british_male_voice_comes_before_another_male_voice() -> None:
-    voices = [{"name": "Alex", "lang": "en-US", "localService": True, "default": True},
-              {"name": "Arthur", "lang": "en-GB", "localService": True, "default": False}]
-    assert _speech("m.chooseVoice(inputs)?.name", voices) == "Arthur"
+def test_an_american_male_voice_comes_before_a_british_one() -> None:
+    voices = [{"name": "Daniel", "lang": "en-GB", "localService": True, "default": True},
+              {"name": "Aaron", "lang": "en-US", "localService": True, "default": False}]
+    assert _speech("m.chooseVoice(inputs)?.name", voices) == "Aaron"
 
 
 @needs_node

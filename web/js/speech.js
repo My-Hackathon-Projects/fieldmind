@@ -2,10 +2,11 @@ export const LAPTOP = "laptop";
 export const DEVICE = "device";
 export const SILENT = "silent";
 const ENGLISH = /^en([-_]|$)/i;
-// Travis is a British man, as the laptop's voice is: system voices known to be male, by the
-// start of their names, British ones first and in order of preference.
-export const MALE_VOICES = ["Daniel", "Arthur", "Oliver", "Google UK English Male", "Alex",
-  "Aaron", "Fred", "Rishi", "Gordon", "Microsoft Guy"];
+// Travis is an American man, as the laptop's voice is: system voices known to be male, by the
+// start of their names, American ones first, then British, in order of preference.
+export const MALE_VOICES = ["Aaron", "Alex", "Fred", "Microsoft Guy", "Microsoft Andrew",
+  "Microsoft Christopher", "Microsoft Eric", "Daniel", "Arthur", "Oliver",
+  "Google UK English Male", "Rishi", "Gordon"];
 const LANGUAGE = "en-US";
 
 // The laptop's voice while it answers; the browser's own voice when the laptop is away or its
