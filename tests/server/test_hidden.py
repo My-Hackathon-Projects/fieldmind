@@ -264,9 +264,8 @@ def test_flags_that_name_entries_the_store_does_not_hold_are_refused(hidden: Hid
 
 def test_a_rebuilt_flags_file_is_read_again(hidden: Hidden) -> None:
     assert hidden.get()["total_entries"] == 4
-    only_b = [row[7] if row[1] == B else [] for row in PLAN]
-    fewer = flags_frame().assign(reasons=pd.Series(only_b))
-    hidden.write(fewer)
+    every = flags_frame()
+    hidden.write(every[every["wellbore"] == B])
     assert _ids_of(hidden.get()) == [["B_2002_05_06#1"]]
 
 
@@ -289,12 +288,12 @@ def test_flags_built_from_reports_that_changed_since_are_refused(
 
 
 @pytest.mark.parametrize(("column", "value"), [("date", "2001-01-05"), ("wellbore", B),
-                                                ("terms", ["kick"]), ("p_problem", 0.1)])
+                                                ("terms", ["kick"])])
 def test_a_flag_that_disagrees_with_its_stored_entry_refuses_the_file(
         hidden: Hidden, column: str, value: Any) -> None:
     edited = flags_frame()
     edited[column] = edited[column].astype(object)
-    edited.at[0, column] = value
+    edited.at[1, column] = value
     hidden.write(edited)
     assert "stored reports" in _not_ready(hidden)
 
@@ -321,4 +320,26 @@ def test_a_flags_file_with_malformed_rows_names_make_flags(hidden: Hidden, damag
     frame = flags_frame()
     damage(frame)
     hidden.write(frame)
+    assert "cannot be read" in _not_ready(hidden)
+
+
+def _edited(row: int, column: str, value: Any) -> pd.DataFrame:
+    frame = flags_frame()
+    frame[column] = [value if n == row else old for n, old in enumerate(frame[column])]
+    return frame
+
+
+@pytest.mark.parametrize(("row", "params"), [(2, {}), (8, {"limit": 1})],
+                         ids=["on the page", "on a later page"])
+def test_a_model_reason_below_the_threshold_refuses_the_file(
+        hidden: Hidden, row: int, params: dict[str, Any]) -> None:
+    assert PLAN[row][6] < load_rules().threshold
+    hidden.write(_edited(row, "reasons", [MODEL_REASON]))
+    body = hidden.get(**params)
+    assert (body["ready"], body["groups"]) == (False, [])
+    assert "make flags" in body["message"]
+
+
+def test_terms_without_the_safety_reason_refuse_the_file(hidden: Hidden) -> None:
+    hidden.write(_edited(8, "terms", ["kick"]))
     assert "cannot be read" in _not_ready(hidden)

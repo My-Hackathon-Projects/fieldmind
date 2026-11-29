@@ -31,7 +31,7 @@ from server.flags import (
     read_flags,
     reason_of,
 )
-from server.safety import ProblemRules, decide
+from server.safety import MODEL_REASON, SAFETY_REASON, ProblemRules, decide
 from server.schemas import EntryOut, HiddenEntryOut, HiddenGroupOut, HiddenResponse
 from server.settings import Settings
 from server.store import Entry, split_id
@@ -73,31 +73,37 @@ class FlagsUnavailableError(RuntimeError):
         self.why = why
 
 
-def _row_flag(row: tuple[Any, ...]) -> Flag | None:
+def _row_flag(row: tuple[Any, ...], threshold: float) -> Flag | None:
     """The flag of one (id, wellbore, date, P(problem), reasons, terms) row, or None when nothing
-    flags it; FlagsFileError for a row that cannot be read."""
+    flags it; FlagsFileError for a row that cannot be read or whose reasons do not follow from its
+    P(problem), the file's threshold and its terms."""
     entry_id, wellbore, day, p_problem, reasons, terms = row
     try:
         split_id(str(entry_id))
         confidence = float(p_problem)
-        reason = reason_of([str(item) for item in reasons])
+        named = [str(item) for item in reasons]
         found = tuple(str(term) for term in terms)
     except (TypeError, ValueError) as error:
         raise FlagsFileError(f"entry {entry_id!r}: {error}") from error
     if not 0 <= confidence <= 1:
         raise FlagsFileError(f"entry {entry_id!r} has P(problem) {p_problem!r}")
+    if ((MODEL_REASON in named) != (confidence >= threshold)
+            or (SAFETY_REASON in named) != bool(found)):
+        raise FlagsFileError(f"entry {entry_id!r} has reasons {named} with P(problem) "
+                             f"{confidence} at threshold {threshold} and terms {list(found)}")
+    reason = reason_of(named)
     return None if reason is None else Flag(str(entry_id), str(wellbore), str(day), reason,
                                             confidence, found)
 
 
-def hidden_flags(frame: pd.DataFrame) -> list[Flag]:
+def hidden_flags(frame: pd.DataFrame, threshold: float) -> list[Flag]:
     """The entries the crew logged as ok and FieldMind flags, by wellbore, date and report row.
     FlagsFileError names the first row that cannot be read."""
     found = []
     columns = (frame[name].tolist() for name in
                ("id", "wellbore", "date", "crew_problem", "p_problem", "reasons", "terms"))
     for entry_id, wellbore, day, crew, p_problem, reasons, terms in zip(*columns, strict=True):
-        flag = _row_flag((entry_id, wellbore, day, p_problem, reasons, terms))
+        flag = _row_flag((entry_id, wellbore, day, p_problem, reasons, terms), threshold)
         if flag is not None and not crew:
             found.append(flag)
     return sorted(found, key=lambda flag: (flag.wellbore, flag.date, split_id(flag.id)))
@@ -171,7 +177,7 @@ class HiddenFlags:
         if self._loaded is None or self._loaded[0] != key:
             try:
                 source, frame = read_flags(self._path)
-                flags = hidden_flags(frame)
+                flags = hidden_flags(frame, source.threshold)
             except (OSError, ValueError) as error:
                 log.warning("flags file %s refused: %s", self._path, error,
                             extra={"flags_file": str(self._path)})
