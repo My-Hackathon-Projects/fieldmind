@@ -5,6 +5,7 @@ pandas-stubs
 pip-audit
 pip-tools
 pytest
+pytest-cov
 pyyaml
 ruff
 types-PyYAML

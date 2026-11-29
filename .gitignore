@@ -20,4 +20,5 @@ distil/runs/
 docs/vendor/
 .pytest_cache/
 .ruff_cache/
+.coverage
 .DS_Store

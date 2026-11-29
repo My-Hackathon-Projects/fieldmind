@@ -2,6 +2,7 @@ PORT ?= 8443
 CERTS ?= certs
 PY ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
 PYTEST_ARGS ?=
+CI_MARKERS = not models and not e2e
 EVAL_ARGS ?=
 DATASET = bengsoon/volve_daily_drilling_report
 DATASET_REVISION = f0cbe11bfebb23f007b57a52cb903d9075db777c
@@ -82,6 +83,10 @@ typecheck:
 
 test:
 	$(PY) -m pytest -q $(PYTEST_ARGS)
+
+.PHONY: coverage
+coverage:
+	$(PY) -m pytest -q -m "$(CI_MARKERS)" --cov=server --cov=pipeline --cov-report=term-missing $(PYTEST_ARGS)
 
 scan:
 	$(PY) -m pip_audit --disable-pip -r requirements.txt -r requirements-dev.txt -r requirements-build.txt
