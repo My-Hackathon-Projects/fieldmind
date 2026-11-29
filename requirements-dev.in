@@ -4,6 +4,7 @@ mypy
 pandas-stubs
 pip-audit
 pip-tools
+playwright
 pytest
 pytest-cov
 pyyaml
