@@ -18,7 +18,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test scan check-requirements e2e
+.PHONY: install install-build lock raw-data data db baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -80,6 +80,14 @@ lint:
 
 typecheck:
 	$(PY) -m mypy
+
+# npm writes this file on every install, so it is older than the lock file only when the
+# installed packages are stale.
+node_modules/.package-lock.json: package.json package-lock.json
+	npm ci
+
+lint-web: node_modules/.package-lock.json
+	npx eslint web
 
 test:
 	$(PY) -m pytest -q $(PYTEST_ARGS)

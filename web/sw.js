@@ -42,7 +42,7 @@ self.addEventListener("activate", (event) => {
 // The shell comes from the laptop whenever it answers, so every file of a page is from one
 // version (a cached old module next to a new one stops the app from starting). Without the
 // laptop the cached copy starts the app. /api/, /models/ and other requests are not handled.
-async function fromShell(event, path) {
+const fromShell = async (event, path) => {
   const cache = await caches.open(CACHE);
   try {
     const response = await fetch(path, { signal: AbortSignal.timeout(SHELL_TIMEOUT_MS) });
@@ -53,18 +53,18 @@ async function fromShell(event, path) {
     if (cached) return cached;
     throw err;
   }
-}
+};
 
 // The vendored runtime changes only together with CACHE, so a refresh would download its 10 to
 // 17 MB wasm files again on every start for nothing.
-async function fromVendor(event, path) {
+const fromVendor = async (event, path) => {
   const cache = await caches.open(CACHE);
   const cached = await cache.match(path, { ignoreSearch: true });
   if (cached) return cached;
   const response = await fetch(path);
   if (response.ok) event.waitUntil(cache.put(path, response.clone()));
   return response;
-}
+};
 
 // The worker only ever fetches the app's own shell files, and only by a path taken from the SHELL
 // list itself, so nothing from the request reaches fetch. A request to any other origin is

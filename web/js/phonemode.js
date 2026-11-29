@@ -33,7 +33,8 @@ async function onDeviceModels() {
   } catch (err) {
     const saved = localStorage.getItem(MODELS_KEY);
     if (err.status !== UNREACHABLE || !saved) {
-      throw new Error(`Turn this on once while the laptop is reachable. ${err.message}`);
+      throw new Error(`Turn this on once while the laptop is reachable. ${err.message}`,
+        { cause: err });
     }
     console.warn("Using the prompts and safety terms saved on this phone", err);
     return JSON.parse(saved);

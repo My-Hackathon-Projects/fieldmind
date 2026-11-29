@@ -88,14 +88,14 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
   const headers = {};
   const token = localStorage.getItem(TOKEN_KEY);
   if (token) headers.Authorization = `Bearer ${token}`;
-  if (json !== undefined) {
-    headers["Content-Type"] = "application/json";
-    body = JSON.stringify(json);
-  }
+  if (json !== undefined) headers["Content-Type"] = "application/json";
   let response;
   try {
     response = await fetch(path, {
-      method, headers, body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      method,
+      headers,
+      body: json === undefined ? body : JSON.stringify(json),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (err) {
     setReachable(false);
