@@ -1,5 +1,6 @@
 import { LAPTOP_EVENT, UNREACHABLE, getJson, postJson } from "./api.js";
 import { bindDictation } from "./dictation.js";
+import { createIncidents } from "./incidents.js";
 import { createOutbox, localTimestamp, newEntryId } from "./outbox.js";
 import { initPhoneMode } from "./phonemode.js";
 import {
@@ -104,6 +105,9 @@ export function initLog() {
   const message = byId("log-message");
   const phone = initPhoneMode(byId("log-ondevice"), byId("log-ondevice-status"),
     byId("log-ondevice-progress"));
+  const incidents = createIncidents({ panel: byId("log-incidents"),
+    message: byId("log-incidents-message"), summary: byId("log-incidents-summary"),
+    audio: byId("log-incidents-audio"), list: byId("log-incidents-list") });
   let earlier = [];
   let shown = null;
 
@@ -116,6 +120,8 @@ export function initLog() {
       const result = phoneResult(shown.outcome, fromSync(answer));
       byId("log-activity").textContent = result.activity;
       showSimilar(result.similar);
+      // The alert on screen is the phone's decision, whatever the laptop labelled.
+      if (result.problem) incidents.show(item.text);
     },
   });
   const sendFailed = (err) => {
@@ -141,7 +147,9 @@ export function initLog() {
   flush();
   window.addEventListener("online", flush);
   window.addEventListener(LAPTOP_EVENT, (event) => {
-    if (event.detail.reachable) flush();
+    if (!event.detail.reachable) return;
+    flush();
+    incidents.retry();
   });
   picker.addEventListener("change", () => {
     earlier = [];
@@ -159,6 +167,8 @@ export function initLog() {
       return;
     }
     clearResult();
+    incidents.clear();
+    incidents.prepare();
     shown = null;
     classify.disabled = true;
     showStatus(message, "Classifying...");
@@ -170,6 +180,7 @@ export function initLog() {
       earlier = [...earlier, entry].slice(-EARLIER_ENTRIES);
       textbox.value = "";
       render(entry, result);
+      if (result.problem) incidents.show(entry);
       showStatus(message, "");
     } catch (err) {
       if (err.status === UNREACHABLE && !phone.isOn()) showStatus(message, LAPTOP_AWAY);

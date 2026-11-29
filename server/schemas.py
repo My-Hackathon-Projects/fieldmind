@@ -151,3 +151,22 @@ class OnDeviceResponse(BaseModel):
     problem: OnDeviceModel
     activity: OnDeviceModel
     alert: OnDeviceAlert
+
+
+class IncidentsRequest(BaseModel):
+    text: EntryText
+
+
+class IncidentOut(BaseModel):
+    report: str
+    date: str
+    wellbore: str
+    md_m: float | None
+    happened: list[SourceOut]
+    resolved: list[SourceOut]
+
+
+class IncidentsResponse(BaseModel):
+    incidents: list[IncidentOut]
+    summary: str
+    ms: float

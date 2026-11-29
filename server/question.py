@@ -180,13 +180,19 @@ def _without(text: str, spans: Sequence[tuple[int, int]]) -> str:
     return " ".join(kept.split())
 
 
+def problem_types(text: str) -> tuple[str, ...]:
+    """The crew problem types the words of a question or an entry point at, in PROBLEM_TYPES
+    order."""
+    return tuple(dict.fromkeys(
+        kind for pattern, kinds in PROBLEM_TYPES if pattern.search(text) for kind in kinds))
+
+
 def parse_question(question: str, wellbores: Sequence[str]) -> Question:
     """wellbores is the store's allow-list; only names on it become a filter."""
     named, wellbore_spans = _named_wellbores(question, wellbores)
     dates, date_spans = _dates(question)
-    problem_types = tuple(dict.fromkeys(
-        kind for pattern, kinds in PROBLEM_TYPES if pattern.search(question) for kind in kinds))
+    kinds = problem_types(question)
     return Question(question=question, text=_without(question, wellbore_spans + date_spans),
                     wellbores=named, section_in=_section(question), depth_m=_depth(question),
-                    dates=dates, problem_types=problem_types,
-                    wants_problem=bool(problem_types) or bool(PROBLEM_WORDS.search(question)))
+                    dates=dates, problem_types=kinds,
+                    wants_problem=bool(kinds) or bool(PROBLEM_WORDS.search(question)))

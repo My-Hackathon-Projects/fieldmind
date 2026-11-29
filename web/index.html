@@ -75,6 +75,13 @@
           <span id="log-reason" class="muted"></span>
           <span id="log-ms" class="muted"></span>
         </p>
+        <div id="log-incidents" hidden>
+          <h2>What fixed it last time</h2>
+          <p id="log-incidents-message" class="message" aria-live="polite"></p>
+          <p id="log-incidents-summary" class="answer"></p>
+          <audio id="log-incidents-audio" controls hidden></audio>
+          <ol id="log-incidents-list" class="entries"></ol>
+        </div>
         <h2 id="log-similar-title">Similar past entries</h2>
         <ul id="log-similar" class="entries"></ul>
       </div>

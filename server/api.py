@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from pipeline.data.labels import PROBLEM
 from server.auth import require_token
+from server.incidents import IncidentIndex
 from server.modelfiles import ModelFiles, model_router
 from server.prompts import ACTIVITY, Source, load_prompts
 from server.question import Question, parse_question
@@ -116,6 +117,7 @@ class Services:
     stt: SpeechToText
     tts: TextToSpeech
     rules: ProblemRules = field(default_factory=load_rules)
+    incidents: IncidentIndex | None = None
 
 
 def get_services(request: Request) -> Services:

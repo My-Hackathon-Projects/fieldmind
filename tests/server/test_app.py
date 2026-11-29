@@ -1,10 +1,13 @@
 import json
+import logging
 from dataclasses import replace
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from pipeline.data.load_chdb import load
 from server.app import app, build_app, serving
 from server.pairing import pairing_banner, pairing_url, startup_banner
 from server.settings import load_settings
@@ -115,3 +118,26 @@ def test_start_up_serves_the_store_prints_the_address_and_closes_the_store_on_sh
     assert "FieldMind is serving at https://192.168.8.10:8443/" in printed
     assert FAKE_TOKEN not in printed
     assert closed == [store_path]
+
+
+def test_a_store_without_crew_flagged_training_events_starts_without_past_incidents(
+        tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    columns = ["doc", "wellbore", "t_start", "t_end", "comment", "md_m", "hours", "date", "label",
+               "problem", "state_detail", "split"]
+    rows = [("R1", "NO 1/1-A", "2001-01-01T01:00:00+01:00", "2001-01-01T02:00:00+01:00",
+             "Drilled ahead", 1000.0, 1.0, "2001-01-01", "drilling_drill", "ok", "success",
+             "train")]
+    pd.DataFrame(rows, columns=columns).to_parquet(tmp_path / "activities.parquet")
+    load(tmp_path / "activities.parquet", tmp_path / "fieldmind.chdb")
+    (tmp_path / "labels.json").write_text(json.dumps({"labels": ["drilling_drill"]}))
+    settings = replace(load_settings({"FM_TOKEN": FAKE_TOKEN, "FM_HOST_IP": "192.168.8.10"}),
+                       chdb_path=tmp_path / "fieldmind.chdb", data_dir=tmp_path)
+
+    with caplog.at_level(logging.WARNING), \
+            TestClient(build_app(settings, serving(settings))) as served:
+        answer = served.post("/api/incidents", json={"text": "Pipe stuck"},
+                             headers={"Authorization": f"Bearer {FAKE_TOKEN}"})
+
+    assert answer.status_code == 503
+    assert answer.json() == {"detail": "past incidents are not loaded on this server"}
+    assert any("no crew-flagged event" in record.getMessage() for record in caplog.records)

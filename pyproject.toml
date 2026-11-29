@@ -34,6 +34,7 @@ ignore = [
 "pipeline/evaluation/distil_predictions.py" = ["T201"]  # scores of one predictions file
 "pipeline/evaluation/flags.py" = ["T201"]  # make flags: the flagged ok entries and run time
 "pipeline/evaluation/hidden_problems.py" = ["T201"]  # the sample to judge by hand
+"pipeline/evaluation/incidents.py" = ["T201"]  # the weights table and the sample to judge
 "pipeline/evaluation/local_eval.py" = ["T201"]  # scores of one laptop run
 "pipeline/evaluation/local_runs.py" = ["T201"]  # progress of the laptop runs
 # mix sizes and the score table; S311: seeded sampling so the training mixes rebuild exactly;

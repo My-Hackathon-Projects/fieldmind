@@ -16,6 +16,8 @@ from typing import Any
 
 from chdb.session import Session
 
+from pipeline.data.split import TRAIN
+
 DATABASE = "fm"
 ACTIVITY_TABLE = "activity"
 TABLE = f"{DATABASE}.{ACTIVITY_TABLE}"
@@ -55,6 +57,11 @@ SELECT count() AS rows FROM {database:Identifier}.{table:Identifier} WHERE split
 ENTRIES = """
 SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
 FROM {database:Identifier}.{table:Identifier} ORDER BY wellbore, t_start, id
+"""
+SPLIT_ENTRIES = """
+SELECT id, wellbore, toString(date) AS date, hours, comment, label, problem, problem_type, md_m
+FROM {database:Identifier}.{table:Identifier} WHERE split = {split:String}
+ORDER BY wellbore, t_start, id
 """
 # Reading no rows still fails on a store built before a column was added.
 SCHEMA_CHECK = """
@@ -166,6 +173,12 @@ class Store:
     def entries(self) -> list[Entry]:
         with self._lock:
             rows = self._rows(ENTRIES)
+        return [_entry(row) for row in rows]
+
+    def training_entries(self) -> list[Entry]:
+        """The training-well report entries: never a test-well or a field entry."""
+        with self._lock:
+            rows = self._rows(SPLIT_ENTRIES, {"split": TRAIN})
         return [_entry(row) for row in rows]
 
     def following(self, entry_id: str, count: int) -> list[Entry]:

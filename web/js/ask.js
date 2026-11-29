@@ -8,8 +8,9 @@ const CITATION = /\[(\d+)\]/g;
 const MAX_TTS_CHARS = 1200;
 const SILENCE_RATE_HZ = 8000;
 const SILENCE_SAMPLES = 800;
+const SOURCE_PREFIX = "source";
 let silenceUrl = "";
-let answerUrl = "";
+const spokenUrls = new WeakMap();
 
 // A 16-bit mono PCM WAV of silence. CSP forbids data: media, so it is played from a blob URL.
 function silentWav() {
@@ -41,7 +42,7 @@ function silentWav() {
 
 // iOS Safari lets a media element play from script only after it has played inside a tap.
 // The spoken answer arrives after several awaits, so the element plays silence here first.
-function unlockAudio(audio) {
+export function unlockAudio(audio) {
   silenceUrl ||= URL.createObjectURL(silentWav());
   audio.src = silenceUrl;
   audio.play().catch((err) => console.warn("Audio unlock did not play", err));
@@ -53,13 +54,14 @@ export function citationParts(answer) {
     .filter((part) => part.text !== "");
 }
 
-function citationNode(part, numbers) {
+// prefix keeps the anchors of two cited answers on one page apart.
+export function citationNode(part, numbers, prefix = SOURCE_PREFIX) {
   if (part.text !== undefined) return part.text;
   const cited = numbers.has(part.n);
   const node = document.createElement(cited ? "a" : "span");
   node.textContent = `[${part.n}]`;
   if (cited) {
-    node.href = `#source-${part.n}`;
+    node.href = `#${prefix}-${part.n}`;
   } else {
     node.className = "cite-missing";
     node.title = "No source with this number";
@@ -67,9 +69,9 @@ function citationNode(part, numbers) {
   return node;
 }
 
-function sourceItem(source) {
+export function sourceItem(source, prefix = SOURCE_PREFIX) {
   const item = entryItem(source);
-  item.id = `source-${source.n}`;
+  item.id = `${prefix}-${source.n}`;
   const number = document.createElement("span");
   number.className = "cite-number";
   number.textContent = `[${source.n}]`;
@@ -89,17 +91,24 @@ function clearResult(audio) {
   byId("ask-result").hidden = true;
   byId("ask-answer").replaceChildren();
   byId("ask-sources").replaceChildren();
-  audio.hidden = true;
-  if (answerUrl) URL.revokeObjectURL(answerUrl);
-  answerUrl = "";
+  silence(audio);
 }
 
-async function speak(audio, answer) {
+export function silence(audio) {
+  audio.hidden = true;
+  const url = spokenUrls.get(audio);
+  if (url) URL.revokeObjectURL(url);
+  spokenUrls.delete(audio);
+}
+
+export async function speak(audio, answer) {
   const spoken = answer.replace(CITATION, "").trim().slice(0, MAX_TTS_CHARS);
   if (!spoken) return;
   const wav = await request("/api/tts", { method: "POST", json: { text: spoken }, as: "blob" });
-  answerUrl = URL.createObjectURL(wav);
-  audio.src = answerUrl;
+  silence(audio);
+  const url = URL.createObjectURL(wav);
+  spokenUrls.set(audio, url);
+  audio.src = url;
   audio.hidden = false;
   await audio.play();
 }

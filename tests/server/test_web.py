@@ -622,7 +622,8 @@ const outcome = { ...inputs.outcome, activity: null };
 const post = async () => ({ activity: "drilling_trip", similar: inputs.similar });
 const classified = m.phoneResult(outcome, await m.fromLaptop({ wellbore: null }, post));
 const synced = m.phoneResult(outcome, m.fromSync({
-  entry: { activity: "drilling_drill" }, recorded: true, similar: inputs.similar }));
+  entry: { activity: "drilling_drill", problem: true }, recorded: true,
+  similar: inputs.similar }));
 const alone = m.phoneResult(outcome);
 const own = m.phoneResult({ ...inputs.outcome, activity: "other" },
   { activity: "drilling_trip", similar: [] });
@@ -636,6 +637,7 @@ const own = m.phoneResult({ ...inputs.outcome, activity: "other" },
         "drilling_drill", LAPTOP_SIMILAR)
     assert (run["alone"]["activity"], run["alone"]["similar"]) == ("Activity from the laptop", [])
     assert run["own"]["activity"] == "other"
+    assert run["synced"]["problem"] is False
     assert run["own"]["problem_confidence"] == 0.02
     assert run["own"]["where"] == "on this phone"
 

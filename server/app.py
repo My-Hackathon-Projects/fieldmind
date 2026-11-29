@@ -16,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 
 from server.api import Services, classifier_files, model_files, protected, public
 from server.hidden import hidden_router
+from server.incident_routes import incident_router
+from server.incidents import IncidentIndex, NoIncidentsError
 from server.limits import RequestLimits
 from server.llm import LlmClient, ModelError, ModelUnavailableError
 from server.pairing import startup_banner
@@ -87,6 +89,7 @@ def build_app(config: Settings, lifespan: Lifespan | None = None) -> FastAPI:
     served = classifier_files(config)
     application.include_router(protected(config.token, served))
     application.include_router(hidden_router(config))
+    application.include_router(incident_router(config.token))
     application.include_router(model_files(served))
     application.mount("/", StaticFiles(directory=str(config.web_dir), html=True), name="web")
     return application
@@ -98,15 +101,27 @@ def create_app(services: Services) -> FastAPI:
     return application
 
 
+def _incident_index(store: Store) -> IncidentIndex | None:
+    """None when the store has no crew-flagged training event; /api/incidents then says past
+    incidents are not loaded, and everything else still serves."""
+    try:
+        return IncidentIndex(store.training_entries())
+    except NoIncidentsError as err:
+        log.warning("past incidents are not loaded: %s", err, extra={"reason": str(err)})
+        return None
+
+
 def serving(config: Settings) -> Lifespan:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         store = Store(config.chdb_path, config.max_field_entries)
         try:
             retriever = Retriever(store.entries())
+            index = _incident_index(store)
             stt, tts = voice_backends(config)
             async with LlmClient(config, load_prompts(config.data_dir)) as llm:
-                application.state.services = Services(config, store, retriever, llm, stt, tts)
+                application.state.services = Services(config, store, retriever, llm, stt, tts,
+                                                      incidents=index)
                 print(startup_banner(config, terminal=sys.stdout.isatty()), flush=True)
                 yield
         finally:

@@ -55,7 +55,7 @@ def _depth(entry: Entry) -> float:
     return np.nan if entry.md_m is None else entry.md_m
 
 
-def _normalised(scores: np.ndarray) -> np.ndarray:
+def normalised(scores: np.ndarray) -> np.ndarray:
     top = scores.max(initial=0.0)
     return scores / top if top > 0 else scores
 
@@ -166,8 +166,8 @@ class Retriever:
             if wellbore is not None:
                 matched &= self._wellbores == wellbore
             allowed = self._candidates(question, matched)
-            base = (CHAR_SHARE * _normalised(np.where(allowed, char, 0.0))
-                    + (1 - CHAR_SHARE) * _normalised(np.where(allowed, bm25, 0.0)))
+            base = (CHAR_SHARE * normalised(np.where(allowed, char, 0.0))
+                    + (1 - CHAR_SHARE) * normalised(np.where(allowed, bm25, 0.0)))
             boost = 1 + PROBLEM_BOOST * (question.wants_problem & self._problems)
             short = np.minimum(1.0, self._bm25.lengths() / SHORT_ENTRY_TOKENS)
             scores = base * boost * short

@@ -1,0 +1,202 @@
+{
+ "about": "What fixed it last time, judged on a seeded sample of crew-flagged training-well entries (python -m pipeline.evaluation.incidents sample, then score). For each entry, the three most similar incidents with a crew problem type and at least one word in common with the entry were found with its own report and every incident of the same wellbore within three days left out. Test wells take no part. relevant: the top incident is the same kind of trouble the entry names; where the entry names no trouble, the same equipment the entry names with a problem on it, else false. supported: true by construction, as the summary quotes the top incident's first entry and the first entry logged after it, and no model writes it; it is still checked for each entry by the script (every sentence equals the text of the entry it cites). Reasons are the judge's own words; no report text is kept here.",
+ "judge": "a language model reading the entry and incident text, not a drilling engineer; indicative only",
+ "seed": 20261129,
+ "population": 2341,
+ "sample": 20,
+ "problem_type_bonus": 1.0,
+ "before": {
+  "commit": "0a02e84",
+  "relevant_top_incident": 0.45,
+  "supported_summary": 0.65,
+  "how": "activity bonus with the predicted activity, untyped incidents allowed, only the entry's own report left out, summary written by the answer model"
+ },
+ "entries": [
+  {
+   "id": "15_9_19_BT2_1997_12_08#1",
+   "date": "1997-12-08",
+   "top_incident": "15_9_19_B_1997_11_26",
+   "nothing_logged_next": true,
+   "relevant": false,
+   "supported": true,
+   "reason": "entry names no trouble; incident logs no problem on the bit or motor"
+  },
+  {
+   "id": "15_9_19_ST2_1993_01_06#17",
+   "date": "1993-01-06",
+   "top_incident": "15_9_19_BT2_1997_12_12",
+   "nothing_logged_next": true,
+   "relevant": true,
+   "supported": true,
+   "reason": "entry names the shakers; incident has shakers blinded by cuttings"
+  },
+  {
+   "id": "15_9_19_ST2_1993_04_14#2",
+   "date": "1993-04-14",
+   "top_incident": "15_9_19_ST2_1993_04_10",
+   "nothing_logged_next": true,
+   "relevant": true,
+   "supported": true,
+   "reason": "both are failed blowout preventer pressure tests"
+  },
+  {
+   "id": "15_9_19_ST2_1993_04_29#15",
+   "date": "1993-04-29",
+   "top_incident": "15_9_F_12_2008_01_23",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "wellhead packoff torque against annulus pressure tests"
+  },
+  {
+   "id": "15_9_19_S_1992_11_23#5",
+   "date": "1992-11-23",
+   "top_incident": "15_9_F_7_2007_09_20",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "control system test against a purge system fault"
+  },
+  {
+   "id": "15_9_F_12_2007_07_20#22",
+   "date": "2007-07-20",
+   "top_incident": "15_9_F_12_2007_07_29",
+   "nothing_logged_next": false,
+   "relevant": true,
+   "supported": true,
+   "reason": "both are radioactive source handling problems"
+  },
+  {
+   "id": "15_9_F_12_2008_01_09#5",
+   "date": "2008-01-09",
+   "top_incident": "15_9_F_4_2008_02_18",
+   "nothing_logged_next": false,
+   "relevant": true,
+   "supported": true,
+   "reason": "both are repairs of the same pipe racker drive"
+  },
+  {
+   "id": "15_9_F_12_2014_11_27#4",
+   "date": "2014-11-27",
+   "top_incident": "15_9_F_14_2010_09_20",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "entry names no trouble; incident is a downhole circuit fault"
+  },
+  {
+   "id": "15_9_F_14_2008_06_21#18",
+   "date": "2008-06-21",
+   "top_incident": "15_9_F_12_2008_01_14",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "entry names no trouble and no equipment"
+  },
+  {
+   "id": "15_9_F_15_2008_12_02#19",
+   "date": "2008-12-02",
+   "top_incident": "15_9_F_9_2008_09_04",
+   "nothing_logged_next": true,
+   "relevant": false,
+   "supported": true,
+   "reason": "pipe handling rollers against a riser pull"
+  },
+  {
+   "id": "15_9_F_15_C_2009_01_20#14",
+   "date": "2009-01-20",
+   "top_incident": "15_9_F_15_2008_12_08",
+   "nothing_logged_next": false,
+   "relevant": true,
+   "supported": true,
+   "reason": "both are pipe racker faults"
+  },
+  {
+   "id": "15_9_F_15_D_2015_08_09#12",
+   "date": "2015-08-09",
+   "top_incident": "15_9_F_9_A_2009_07_15",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "wireline drum against a riser lock ring"
+  },
+  {
+   "id": "15_9_F_1_C_2014_03_12#30",
+   "date": "2014-03-12",
+   "top_incident": "15_9_F_4_2008_02_23",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "entry names no trouble; incident is a stuck wireline job"
+  },
+  {
+   "id": "15_9_F_4_2007_10_25#4",
+   "date": "2007-10-25",
+   "top_incident": "15_9_F_1_C_2014_03_26",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "top drive valve test passed against a crane brake fault"
+  },
+  {
+   "id": "15_9_F_4_2008_02_18#15",
+   "date": "2008-02-18",
+   "top_incident": "15_9_19_A_1997_10_17",
+   "nothing_logged_next": false,
+   "relevant": true,
+   "supported": true,
+   "reason": "both concern the wireline formation tester string"
+  },
+  {
+   "id": "15_9_F_4_2008_02_22#1",
+   "date": "2008-02-22",
+   "top_incident": "15_9_F_4_2007_10_19",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "stuck wireline fishing against a damaged hose"
+  },
+  {
+   "id": "15_9_F_4_2008_04_07#14",
+   "date": "2008-04-07",
+   "top_incident": "15_9_F_9_A_2015_01_30",
+   "nothing_logged_next": true,
+   "relevant": false,
+   "supported": true,
+   "reason": "pipe deck machine fault against a pressure loss"
+  },
+  {
+   "id": "15_9_F_5_2007_11_18#3",
+   "date": "2007-11-18",
+   "top_incident": "15_9_F_1_B_2014_02_06",
+   "nothing_logged_next": false,
+   "relevant": true,
+   "supported": true,
+   "reason": "both concern top drive work"
+  },
+  {
+   "id": "15_9_F_5_2008_08_11#15",
+   "date": "2008-08-11",
+   "top_incident": "15_9_F_15_2008_09_21",
+   "nothing_logged_next": false,
+   "relevant": true,
+   "supported": true,
+   "reason": "both are fishing for an object lost in the hole"
+  },
+  {
+   "id": "15_9_F_9_2009_06_30#6",
+   "date": "2009-06-30",
+   "top_incident": "15_9_F_12_2008_01_17",
+   "nothing_logged_next": false,
+   "relevant": false,
+   "supported": true,
+   "reason": "entry names no trouble and no equipment"
+  }
+ ],
+ "results": {
+  "judged": 20,
+  "relevant_top_incident": 0.4,
+  "supported_summary": 1.0
+ },
+ "overlap_rule": "An incident must share a word with the entry to be returned, so the problem type bonus only reorders incidents that share words. Rerun with the same seed and entries: the top three incidents and the summaries of all 20 entries were unchanged, so relevance stayed 0.40 before and after; the tuning table was unchanged and the rule still chose a bonus of 1.0."
+}

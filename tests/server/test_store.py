@@ -41,8 +41,9 @@ ENTRY_QUERIES = {name: sql for name, sql in QUERIES.items()
 
 def test_the_store_runs_every_query_it_defines() -> None:
     assert set(QUERIES) == {"WELLBORES", "SPLIT_ROWS", "ENTRIES", "SCHEMA_CHECK", "FOLLOWING",
-                            "STATS", "INSERT", "BY_ID"}
-    assert set(ENTRY_QUERIES) == {"ENTRIES", "SCHEMA_CHECK", "FOLLOWING", "BY_ID"}
+                            "STATS", "INSERT", "BY_ID", "SPLIT_ENTRIES"}
+    assert set(ENTRY_QUERIES) == {"ENTRIES", "SCHEMA_CHECK", "FOLLOWING", "BY_ID",
+                                  "SPLIT_ENTRIES"}
 
 
 @pytest.mark.parametrize("name", sorted(QUERIES))

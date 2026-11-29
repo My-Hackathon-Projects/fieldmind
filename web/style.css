@@ -365,3 +365,15 @@ summary {
   width: 100%;
   margin-top: var(--gap);
 }
+
+.incident h3 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.incident {
+  margin: var(--gap) 0;
+  padding-left: var(--gap);
+  border-left: 3px solid var(--border);
+}
