@@ -27,7 +27,9 @@ When the change touches the models, the data or the problem decision, also run:
 - make check-regression, which runs make evaluate into a scratch file and fails on any
   difference from results/metrics.json; if the change is meant to move a number, run make
   evaluate and say which number moved and why in the pull request
-- make e2e on a Mac with the models present (every feature with outbound network denied)
+- make e2e on a Mac with the models present (every feature with outbound network denied, and
+  the app in Chromium and WebKit); install the browsers once with python -m playwright install
+  chromium webkit, which puts them in the Playwright cache in your home folder
 - make check-requirements, which rewrites docs/REQUIREMENTS.md
 
 To run the same checks in Linux, build the image from a git clone with docker build -t

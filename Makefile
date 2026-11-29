@@ -22,7 +22,7 @@ RUN_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 SERVE_HOST = $(or $(HOST),$(PAIRING_IP),127.0.0.1)
 COMPILE = $(PY) -m piptools compile -q --generate-hashes --allow-unsafe --strip-extras --no-emit-index-url
 
-.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e check-regression
+.PHONY: install install-build lock raw-data data db flags baselines evaluate glossary gguf provenance run serve serve-eval lint typecheck test lint-web scan check-requirements e2e e2e-browser check-regression
 
 install:
 	$(PY) -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
@@ -118,5 +118,9 @@ scan:
 check-requirements:
 	$(PY) -m pipeline.requirements
 
+# Both suites: the app in Chromium and WebKit (test_browser.py) and every endpoint (test_offline.py).
 e2e:
 	$(OFFLINE_ENV) $(PY) -m pytest -q -m e2e tests/e2e $(PYTEST_ARGS)
+
+e2e-browser:
+	$(OFFLINE_ENV) $(PY) -m pytest -q -m e2e tests/e2e/test_browser.py $(PYTEST_ARGS)
