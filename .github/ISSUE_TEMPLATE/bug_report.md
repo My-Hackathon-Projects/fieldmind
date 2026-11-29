@@ -16,7 +16,7 @@ happened there.
 ## Where
 
 - Laptop: chip, memory and operating system
-- Phone: model and browser, and whether "On this phone" was switched on
+- Phone: model and browser, and whether "Run models on this phone" was switched on
 - Commit: the output of git rev-parse --short HEAD
 
 ## Logs
