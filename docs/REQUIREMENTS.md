@@ -8,7 +8,7 @@ SKIP means a git-ignored local input, such as the trained models, is not present
 Shares are computed from the counts behind them and rounded half up to one decimal (395 of 400 is
 98.8%). Evidence marked local stays on the machine that made it, with the reason it is not in git.
 
-Summary: 30 PASS, 1 FAIL, 0 MANUAL, 0 SKIP.
+Summary: 31 PASS, 0 FAIL, 0 MANUAL, 0 SKIP.
 
 | Requirement | Source | How we meet it | Evidence | Status |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Summary: 30 PASS, 1 FAIL, 0 MANUAL, 0 SKIP.
 | PARTNER-4: Tavily is used | Big Berlin Hack partner technologies (README.md, Tech stack and partners) | searches public definitions for the drilling glossary: pipeline/data/glossary.py:main (build time) | pipeline/data/glossary.py:main | **PASS** |
 | PARTNER-5: Aikido is used | Big Berlin Hack partner technologies (README.md, Tech stack and partners) | build time: Aikido scans the repository from its dashboard, shown in docs/figures/aikido-feed.png; make scan runs the local dependency, code and secret scans | Makefile target scan, README.md, Tech stack and partners, docs/figures/aikido-feed.png | **PASS** |
 | RULE-1: At least 4 partner technologies are used | Big Berlin Hack rules | 5 partner technologies with evidence of use: distil labs, Gradium, ClickHouse (chDB), Tavily, Aikido | pipeline/data/distil_export.py, server/voice/local.py, server/store.py, pipeline/data/glossary.py, README.md | **PASS** |
-| RULE-2: The source is in a public GitHub repository | Big Berlin Hack rules | the GitHub repository is PRIVATE; the rules ask for a public repository (making it public is the team's decision) | the repository visibility that GitHub reports, https://github.com/My-Hackathon-Projects/fieldmind | **FAIL** |
+| RULE-2: The source is in a public GitHub repository | Big Berlin Hack rules | the GitHub repository is PUBLIC | the repository visibility that GitHub reports, https://github.com/My-Hackathon-Projects/fieldmind | **PASS** |
 | RULE-3: The README has setup steps | Big Berlin Hack rules | README section "Run it yourself" lists the install, download and run commands | README.md | **PASS** |
 | RULE-4: Every API, framework and tool used is documented | Big Berlin Hack rules | all 28 runtime and build dependencies and external tools are named in README or docs | README.md, docs/ARCHITECTURE.md, docs/DATASET_AND_MODELS.md, docs/PROBLEM_STATEMENT.md, docs/PRODUCT_OVERVIEW.md, docs/ROADMAP.md, docs/SECURITY_AND_PRIVACY.md, docs/TECHNICAL_DESIGN.md, requirements.in, requirements-build.in | **PASS** |
 | RULE-6: The Aikido security report is submitted | Big Berlin Hack rules | the Aikido report screenshot for the Most Secure Build challenge is committed and shown in README.md | README.md, docs/figures/aikido-feed.png | **PASS** |
