@@ -74,7 +74,7 @@ on the same term file, and a test runs the same cases through both.
 
 **Retrieval.** Similar entries use TF-IDF (term frequency times inverse document frequency, a
 word-weight score) over character pieces of two to four letters, which also matches misspellings
-and shorthand, plus a weighted match on the crew's problem type. Ask reads the wellbore, hole
+and shorthand, plus a weighted match on the crew's problem type. Ask Travis reads the wellbore, hole
 section, depth, dates and kinds of trouble the question names, filters by them (dropping the least
 certain filter when none match), and ranks by a mix of that TF-IDF score and BM25 (a keyword ranking)
 over drilling word tokens, with a boost for problem entries when the question asks what went wrong.
@@ -83,7 +83,7 @@ The top five go to the answer model, each problem entry with the two entries tha
 **Incident matching.** An incident is a run of consecutive crew-flagged entries in one report, plus
 the three entries the report logged after it, where the crew wrote what they did. Only incidents
 from training-well reports with a named problem type that share a word with the new entry are
-returned, ranked by the same mix as Ask plus a bonus when the incident's problem type is one the
+returned, ranked by the same mix as Ask Travis plus a bonus when the incident's problem type is one the
 entry's words point to. The spoken summary quotes the top incident's first entry and the first entry
 logged after it, with citations; no model writes it.
 
@@ -139,8 +139,8 @@ flags (the safety terms, the problem threshold and the glossary) live in config/
 - **8-bit files, not 4-bit.** The shipped 8-bit files keep the full-precision label on 97% of
   activity rows; 4-bit files are 38% smaller and score the same, but change more labels, so the
   smaller option is left for the phone as a decision ([roadmap](ROADMAP.md), item 8).
-- **Ask on the laptop only.** The answer model's file is about four times the size of a
-  classifier's, too much for a phone tab, so Ask and voice wait for the laptop.
+- **Ask Travis on the laptop only.** The answer model's file is about four times the size of a
+  classifier's, too much for a phone tab, so Ask Travis and voice wait for the laptop.
 - **One table, one process.** The store sits in the API process behind a lock, so there is no
   database server to secure or start, but requests to the store run one at a time.
 - **Re-labelling on sync.** The laptop labels a synced entry again instead of trusting the phone's

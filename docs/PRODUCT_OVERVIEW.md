@@ -4,7 +4,7 @@ FieldMind is offline drilling know-how. Two small classifiers, trained with dist
 crews' own labels in Equinor's Volve daily drilling reports, label each new report entry with its
 activity and whether it belongs to a problem. They run on a laptop and in the phone's browser. An
 alert combines the problem model with safety terms and shows its reason; "What fixed it last time"
-quotes the most similar past incidents; Ask answers questions from past reports with citations;
+quotes the most similar past incidents; Ask Travis answers questions from past reports with citations;
 Hidden problems lists past entries the crew logged as OK that FieldMind flags. Voice works in both
 directions, and nothing leaves the laptop and the phone.
 
@@ -25,7 +25,7 @@ directions, and nothing leaves the laptop and the phone.
 2. **See what fixed it last time.** For an entry flagged as a problem, FieldMind shows the three
    most similar past crew-flagged incidents from the training-well reports, with what each report
    logged next, and reads a summary of the closest one aloud.
-3. **Ask the reports.** "When did we lose circulation before, and what fixed it?" FieldMind answers
+3. **Ask Travis.** "When did we lose circulation before, and what fixed it?" FieldMind answers
    only from the past entries it retrieved, cites each one, and says "The entries do not cover
    this." when they do not.
 4. **Find hidden problems.** A list of past entries the crew logged as OK but FieldMind flags, by
@@ -41,7 +41,7 @@ directions, and nothing leaves the laptop and the phone.
 | Problem alert | Laptop and phone, same rules | A red Problem or green OK badge and the reason: the crew-convention model, a named safety term (for example stuck pipe or overpull), or both, with the model's problem probability |
 | Similar past entries | Laptop | The three past report entries most like the new one |
 | What fixed it last time | Laptop | For a problem entry: up to three past incidents, each with "What happened" and "What the report logged next", numbered citations, and a spoken summary quoted from the top incident's own entries (no model writes it) |
-| Ask | Laptop | A short answer that cites numbered past entries, a Sources list, and the answer read aloud |
+| Ask Travis | Laptop, from the voice orb at the centre of the Ask Travis tab or by typing | A short answer that cites numbered past entries, a Sources list, and the answer read aloud |
 | Hidden problems | Laptop | Past entries logged as OK by the crew that FieldMind flags, grouped by wellbore and day, filterable by wellbore and by reason (model, safety term or both), with the next entries of the same report |
 | Dashboard | Laptop | Problem hours by wellbore and activity |
 | Voice in and out | Laptop | Speech to text for entries and questions (with an editable transcript), text to speech for answers |
@@ -60,7 +60,7 @@ flowchart TD
     C --> D["What fixed it last time: three past incidents, summary read aloud"]
     B -->|"OK"| E["Entry stored with its labels"]
     D --> E
-    E --> F["Next morning: toolpusher checks Hidden problems; engineer uses Ask"]
+    E --> F["Next morning: toolpusher checks Hidden problems; engineer uses Ask Travis"]
 ```
 
 1. **Before the shift.** The phone is paired with the laptop. On the Log tab the driller has
@@ -86,7 +86,7 @@ flowchart TD
    decide what to do.
 6. **The entry is kept.** Because a wellbore is chosen, the entry is stored on the laptop with its
    labels. If the laptop were out of reach, the phone would still label it and keep it in the
-   outbox ("1 entry waiting for the laptop"); What fixed it last time, Ask and voice wait for the
+   outbox ("1 entry waiting for the laptop"); What fixed it last time, Ask Travis and voice wait for the
    laptop.
 7. **Next morning.** The toolpusher opens Hidden problems and filters by the wellbore. A drilling
    engineer asks: "When did we lose circulation before, and what fixed it?" The answer cites the
@@ -126,7 +126,7 @@ Every figure, with its interval and source: [Dataset and models](DATASET_AND_MOD
 
 - Activity and problem labels on the laptop and on the phone, with the same rules on both.
 - The problem alert with its reason and named safety terms.
-- What fixed it last time, Ask with citations, Hidden problems and the Dashboard.
+- What fixed it last time, Ask Travis with citations, Hidden problems and the Dashboard.
 - Speech to text and text to speech on the laptop.
 - Phone mode with an outbox that syncs when the laptop is back.
 - Pairing, encrypted web traffic on the local Wi-Fi (HTTPS) with a locally made certificate, and no
@@ -139,7 +139,7 @@ Every figure, with its interval and source: [Dataset and models](DATASET_AND_MOD
 - Real-time rig sensor data, kick detection from flow or pit volume, or any control of equipment.
 - Advice on what to do: FieldMind quotes past reports; it does not recommend actions.
 - Speech in languages other than English.
-- Ask, voice and past incidents without the laptop.
+- Ask Travis, voice and past incidents without the laptop.
 - Sharing across rigs or a whole company.
 
 ## What makes it different
@@ -148,7 +148,7 @@ Every figure, with its interval and source: [Dataset and models](DATASET_AND_MOD
   laptop and the phone.
 - **Small and trained on the crews' own labels.** A 0.6 billion parameter model that labels drilling
   activity more accurately than the large cloud models we compared, and fits on a phone.
-- **Cites, does not invent.** Ask answers only from retrieved entries and cites them; the incident
+- **Cites, does not invent.** Ask Travis answers only from retrieved entries and cites them; the incident
   summary is quoted word for word from the reports.
 - **Honest alerts.** Each alert says why it fired, and the false-alarm rate and the incident-match
   rate are published with the product.

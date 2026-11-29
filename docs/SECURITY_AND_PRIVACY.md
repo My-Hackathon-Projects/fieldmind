@@ -21,7 +21,7 @@ Central European Time, at commit c9dfb30, logs/e2e-offline.json) confirmed that 
 and that 1.1.1.1 on port 443, 140.82.112.3 on port 443, a name lookup at 8.8.8.8 and a lookup of
 example.com were all refused inside the sandbox, and all 12 features answered: health, wellbores,
 stats, the on-device settings, both phone model files, classify with and without a wellbore,
-entries sync, Ask, text to speech and speech to text. What fixed it last time and Hidden problems
+entries sync, Ask Travis, text to speech and speech to text. What fixed it last time and Hidden problems
 were added after that test's feature list and are not in it. The run needs the models, so it runs
 on the laptop, not in continuous integration; its result is row OFFLINE-1 of
 [Requirements](REQUIREMENTS.md).
@@ -98,7 +98,7 @@ entry is refused before any model runs.
 - tests/server/test_limits.py::test_a_flood_without_the_token_does_not_use_up_the_paired_budget
 - tests/server/test_api.py::test_a_full_field_log_is_507_before_any_model_runs
 
-**Slow-request limit and body read deadline.** Ask, speech to text and text to speech each hold a
+**Slow-request limit and body read deadline.** Ask Travis, speech to text and text to speech each hold a
 large model for seconds, so each client may run two of them at once. A body that has not fully
 arrived within 15 seconds is refused and frees its slot. A short recording that would decode to more
 than 120 seconds of audio is refused before the speech model loads.

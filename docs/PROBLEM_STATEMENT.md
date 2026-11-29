@@ -83,7 +83,7 @@ FieldMind brings a company's own drilling reports to the crew, with no cloud and
 - An alert combines the problem model with a list of safety terms (stuck pipe, losses, kicks,
   overpull with a tonnage) and always shows its reason.
 - "What fixed it last time" quotes the most similar past crew-flagged incidents and what their
-  reports logged next. Ask answers questions from past reports with numbered citations, or says the
+  reports logged next. Ask Travis answers questions from past reports with numbered citations, or says the
   reports do not cover the question. Hidden problems lists past entries the crew logged as OK that
   FieldMind flags.
 - Voice in and out. Nothing leaves the laptop and the phone.

@@ -11,7 +11,7 @@ out of reach. How each part is built and why: [Technical design](TECHNICAL_DESIG
 ```mermaid
 flowchart LR
     subgraph PHONE["Phone: Safari or home-screen app"]
-        UI["Log, Ask, Hidden problems<br/>and Dashboard tabs"]
+        UI["Log, Ask Travis, Hidden problems<br/>and Dashboard tabs"]
         OD["Both classifiers on the phone<br/>wllama: llama.cpp in WebAssembly"]
         OB[("Outbox<br/>entries waiting for the laptop")]
         UI --> OD
@@ -62,7 +62,7 @@ terms, and puts an entry logged with a wellbore in its outbox.
 incidents from the training-well reports, each with the entries its report logged next, and a
 spoken summary quoted from the top incident.
 
-**Ask.** The laptop reads what the question names (wellbore, section, depth, dates, kinds of
+**Ask Travis.** The laptop reads what the question names (wellbore, section, depth, dates, kinds of
 trouble), ranks past entries and sends the top five, each problem entry with the two entries that
 followed it, to the answer model. The model must cite them or say the entries do not cover the
 question; citations to sources it was not sent are dropped.
@@ -112,7 +112,7 @@ the laptop's address is configured; the three model servers listen on the laptop
 (127.0.0.1, ports 8081, 8082 and 8083) with a key only the API knows. At run time nothing calls the
 internet: the server starts Hugging Face in offline mode, and the app's pages may connect only to
 their own origin. With the laptop out of reach, the phone still labels every entry and keeps the
-ones logged with a wellbore; Ask, What fixed it last time, Hidden problems and voice wait for the
+ones logged with a wellbore; Ask Travis, What fixed it last time, Hidden problems and voice wait for the
 laptop. The make e2e command runs every feature with outbound network denied, as recorded in
 [Security and privacy](SECURITY_AND_PRIVACY.md).
 

@@ -16,7 +16,7 @@ The minimum viable product runs today on one laptop and one phone with no intern
   laptop and in the phone's browser.
 - A problem alert: the model's problem probability at 0.25 or more, or a named safety term (kick,
   stuck pipe, losses, overpull of 20 tonnes or more and similar), with its reason shown.
-- What fixed it last time, Ask with citations, Hidden problems, the Dashboard, voice in and out.
+- What fixed it last time, Ask Travis with citations, Hidden problems, the Dashboard, voice in and out.
 - Phone mode with an outbox that sends entries when the laptop is back.
 
 On the 2,638 test-well entries that informed no choice, activity accuracy is 0.605 (0.331 before
@@ -39,7 +39,7 @@ all 3,038 test-well entries, at 0.488 false-alarm events per report-day.
 | The 400 scored rows guided choices | distil labs scored every teacher prompt round, the synthetic top-up and the student sizes on them | Figures on those rows are optimistic; the 2,638-entry figures are the clean ones |
 | Phone speed not measured | The last phone timing (489 milliseconds for the problem check) predates the change to one request per label | Phone speed is not yet a reported figure |
 | Labels can be steered by the text | An instruction written into an entry changed the label in 2 of 10 crafted entries for each classifier in the verification run of 28 November 2026 | The answer always stays inside the label set, but a hostile entry can change it |
-| Laptop needed for some features | Ask, voice and past incidents run on the laptop only | With the laptop out of reach the phone labels and keeps entries, nothing more |
+| Laptop needed for some features | Ask Travis, voice and past incidents run on the laptop only | With the laptop out of reach the phone labels and keeps entries, nothing more |
 | English speech only | Speech to text uses an English-only model | Crews who do not log in English must type |
 
 ## Short-term improvements (days, little or no cost)
@@ -81,7 +81,7 @@ The numbers are the item numbers the team tracks; they run across both tables.
 - **Geothermal and other fields.** Train and test on geothermal drilling reports, where lost
   circulation is the most expensive routine problem.
 - **More languages for voice**, for crews who do not log in English.
-- **Ask and past incidents on the phone**, so the phone alone can answer when the laptop is away.
+- **Ask Travis and past incidents on the phone**, so the phone alone can answer when the laptop is away.
 
 None of these will make FieldMind a safety system. It stays a tool that helps people find what
 earlier crews learned.

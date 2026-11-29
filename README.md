@@ -26,8 +26,9 @@ the phone itself; nothing leaves those two devices.
 - **What fixed it last time.** For a problem entry, the three most similar past crew-flagged
   incidents, each with what its report logged next, cited, with a summary quoted from the report and
   read aloud.
-- **Ask, with citations and declines.** Questions in plain English are answered only from retrieved
-  past entries, each cited; when the reports do not cover a question, the answer says so.
+- **Ask Travis, with citations and declines.** Ask the past reports by voice or text and get a cited
+  answer, read aloud; it answers only from retrieved past entries, and when the reports do not cover
+  a question, it says so.
 - **Hidden problems.** Past entries the crews logged as OK that FieldMind flags, by wellbore and day.
 - **Voice in and out.** Speech to text for entries and questions, text to speech for answers, all on
   the laptop.
