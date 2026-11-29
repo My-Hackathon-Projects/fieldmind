@@ -55,11 +55,12 @@
   --reading: 760px;
 
   /* Type scale on an 18 px root, large enough to read on a rig floor. */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* One family everywhere: SF Pro on Apple devices, the closest system sans elsewhere. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
   --text-xs: 0.78rem;
   --text-sm: 0.875rem;
   --text-lg: 1.15rem;
-  --text-xl: 1.4rem;
   --text-display: clamp(2rem, 6vw, 3.2rem);
 
   --fast: 160ms;
@@ -83,11 +84,11 @@ html {
 }
 
 body {
-  margin: 0 auto;
-  max-width: var(--content);
-  /* iOS blurs a band of content below the status bar in a home-screen app. */
-  padding: calc(var(--space-4) + env(safe-area-inset-top)) max(var(--space-4), env(safe-area-inset-right))
-    max(var(--space-7), env(safe-area-inset-bottom)) max(var(--space-4), env(safe-area-inset-left));
+  --side: 264px;
+  --bar: 64px;
+  margin: 0;
+  padding: 0 max(var(--space-4), env(safe-area-inset-right)) max(var(--space-7), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
   color: var(--text);
   font-family: var(--font);
   line-height: 1.5;
@@ -107,14 +108,6 @@ body::before {
     linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 45%, var(--bg-bottom) 100%);
 }
 
-h1 {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  line-height: 1.1;
-}
-
 h2 {
   margin: var(--space-5) 0 var(--space-2);
   color: var(--text);
@@ -128,46 +121,45 @@ h3 {
   font-size: 1rem;
 }
 
-/* Header */
+/* Sidebar on a laptop, a top bar with a drawer on a phone. */
 
-.statusbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-bottom: var(--space-4);
-}
-
-.brand {
+.topbar {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
 }
 
-/* A small pearl, the same sphere as Travis. */
-.brand-mark {
-  width: 36px;
-  height: 36px;
+.nav-toggle {
+  display: grid;
   flex: none;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 34% 28%, #fff 0%, rgb(235 244 255 / 90%) 14%, transparent 44%),
-    radial-gradient(circle at 70% 78%, rgb(45 212 191 / 60%) 0%, transparent 50%),
-    radial-gradient(circle, #9ccbff 0%, var(--blue) 45%, #1747c9 80%, #0b1a4a 100%);
-  box-shadow: 0 0 22px rgb(41 151 255 / 35%);
+  place-items: center;
+  width: var(--tap-min);
+  min-height: var(--tap-min);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text);
 }
 
-.tagline {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: var(--text-xs);
+.nav-toggle:hover {
+  border-color: var(--hairline);
+  background: var(--surface-raised);
 }
 
-.badges {
+.icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drawer {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .badge {
@@ -180,7 +172,7 @@ h3 {
   background: var(--surface-raised);
   color: var(--text);
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -204,23 +196,52 @@ h3 {
   color: var(--bad-text);
 }
 
-.statusbar .badge {
+/* The status at the foot of the menu: a dot and a short label that never overflows; the
+   detail is in the tooltip. */
+.badges {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--hairline);
+}
+
+.badges .badge {
+  display: block;
   min-height: 32px;
-  padding: 4px 12px;
+  padding: 4px var(--space-3);
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
 }
 
-.statusbar .badge::before {
+.badges .badge::before {
   content: "";
-  width: 8px;
-  height: 8px;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--space-3);
   border-radius: 50%;
-  background: currentcolor;
+  background: var(--muted);
+  vertical-align: 0;
 }
 
-.statusbar .badge.warn {
-  border-color: var(--control-line);
-  background: var(--surface-raised);
-  color: var(--text);
+.badges .badge.good::before {
+  background: var(--good);
+  box-shadow: 0 0 0 3px rgb(48 209 88 / 20%);
+}
+
+.badges .badge.bad {
+  color: var(--bad-text);
+}
+
+.badges .badge.bad::before {
+  background: var(--bad-text);
+  box-shadow: 0 0 0 3px rgb(255 105 97 / 20%);
 }
 
 .visually-hidden {
@@ -235,7 +256,6 @@ h3 {
 /* Glass */
 
 .card,
-.tabs,
 .notice,
 .hidden-day {
   border: 1px solid var(--hairline);
@@ -245,17 +265,11 @@ h3 {
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .card,
-  .tabs,
   .notice,
   .hidden-day {
     background: var(--surface);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
     backdrop-filter: blur(20px) saturate(160%);
-  }
-
-  /* The tabs stay on top of scrolling content, so they let less of it through. */
-  .tabs {
-    background: var(--surface-sticky);
   }
 }
 
@@ -264,10 +278,10 @@ h3 {
   border-radius: var(--radius-lg);
 }
 
-/* Clear of the sticky tabs when a card or a cited entry is scrolled to. */
+/* Clear of the phone's top bar when a card or a cited entry is scrolled to. */
 .card,
 .entry {
-  scroll-margin-top: 96px;
+  scroll-margin-top: 88px;
 }
 
 .card-title {
@@ -282,32 +296,30 @@ h3 {
   color: var(--text);
 }
 
-/* Tabs: a segmented control, the chosen segment a lighter pill. */
+/* Sections: the chosen one a subtle lighter pill. */
 
 .tabs {
-  position: sticky;
-  top: max(var(--space-2), env(safe-area-inset-top));
-  z-index: 2;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
   gap: var(--space-1);
-  margin-bottom: var(--space-6);
-  padding: 4px;
-  border-radius: calc(var(--radius) + 4px);
 }
 
 [role="tab"] {
-  min-height: 52px;
-  padding: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
   border-color: transparent;
   background: transparent;
   color: var(--muted);
   font-weight: 600;
-  line-height: 1.15;
+  text-align: left;
 }
 
 [role="tab"]:hover {
   border-color: transparent;
+  background: var(--surface-raised);
   color: var(--text);
 }
 
@@ -315,7 +327,22 @@ h3 {
   border-color: var(--hairline);
   background: var(--selected);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}
+
+.sidebar {
+  z-index: 5;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  background: rgb(0 0 0 / 55%);
+  animation: fade var(--fast) ease;
+}
+
+.workspace {
+  min-width: 0;
 }
 
 .panel {
@@ -357,6 +384,11 @@ button:disabled {
   opacity: 0.5;
   cursor: progress;
   transform: none;
+}
+
+/* Rings only for keyboard focus, never after a click or a tap. */
+:focus:not(:focus-visible) {
+  outline: none;
 }
 
 button:focus-visible,
@@ -1137,6 +1169,12 @@ details[open] > summary::before {
   }
 }
 
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -1157,9 +1195,116 @@ details[open] > summary::before {
   }
 }
 
-@media (min-width: 960px) {
+/* Phone: a top bar that stays, and the menu in a drawer over the content. */
+@media (max-width: 899px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    margin: 0 calc(-1 * max(var(--space-4), env(safe-area-inset-left))) var(--space-4);
+    /* iOS blurs a band of content below the status bar in a home-screen app. */
+    padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-3) var(--space-2);
+    border-bottom: 1px solid var(--hairline);
+    background: var(--surface-sticky);
+  }
+
+  .topbar {
+    min-height: calc(var(--bar) - var(--space-4));
+  }
+
+  .drawer {
+    position: fixed;
+    top: calc(var(--bar) + env(safe-area-inset-top));
+    bottom: 0;
+    left: 0;
+    width: min(84vw, 320px);
+    padding: var(--space-4) var(--space-3) max(var(--space-4), env(safe-area-inset-bottom));
+    border-right: 1px solid var(--hairline);
+    background: var(--surface-solid);
+    box-shadow: 20px 0 40px rgb(0 0 0 / 50%);
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition: transform var(--slow) var(--ease), visibility 0s linear var(--slow);
+  }
+
+  .drawer-open .drawer {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--slow) var(--ease);
+  }
+
+  .scrim {
+    top: calc(var(--bar) + env(safe-area-inset-top));
+  }
+
+  [role="tab"] {
+    min-height: var(--tap);
+  }
+}
+
+/* Laptop: a sidebar that collapses to a rail of icons. */
+@media (min-width: 900px) {
   body {
+    padding-left: calc(var(--side) + var(--space-6));
+    padding-right: var(--space-6);
+    transition: padding-left var(--slow) var(--ease);
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    width: var(--side);
+    padding: var(--space-4) var(--space-3);
+    overflow: hidden;
+    border-right: 1px solid var(--hairline);
+    background: rgb(22 22 23 / 70%);
+    transition: width var(--slow) var(--ease);
+  }
+
+  .drawer {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .workspace {
+    max-width: var(--content);
+    margin: 0 auto;
     padding-top: calc(var(--space-6) + env(safe-area-inset-top));
+  }
+
+  .nav-rail {
+    --side: 76px;
+  }
+
+  .nav-rail .topbar {
+    justify-content: center;
+  }
+
+  .nav-rail .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .nav-rail [role="tab"] {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* Only the dot in the rail; the label stays for screen readers and in the tooltip. */
+  .nav-rail .badges .badge {
+    padding: 4px 0;
+    font-size: 0;
+    text-align: center;
+  }
+
+  .nav-rail .badges .badge::before {
+    margin: 0;
   }
 
   .split {
@@ -1169,25 +1314,17 @@ details[open] > summary::before {
 
   .split > .card:first-child {
     position: sticky;
-    top: 92px;
+    top: var(--space-6);
   }
 
   .orb {
-    --size: 380px;
+    --size: 360px;
   }
 }
 
 @media (max-width: 480px) {
   .card {
     padding: var(--space-4);
-  }
-
-  .tagline {
-    display: none;
-  }
-
-  [role="tab"] {
-    font-size: var(--text-sm);
   }
 
   .hidden-day {

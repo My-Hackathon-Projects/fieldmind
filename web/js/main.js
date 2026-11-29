@@ -3,11 +3,15 @@ import { initAsk } from "./ask.js";
 import { loadDashboard } from "./dashboard.js";
 import { initHidden, loadHidden } from "./hidden.js";
 import { initLog } from "./log.js";
+import { initNav } from "./nav.js";
 import { startStatusLine } from "./status.js";
 import { initTabs } from "./tabs.js";
 
 takeTokenFromUrl();
 startStatusLine();
+initNav({ toggle: document.getElementById("nav-toggle"),
+  tabs: document.getElementById("sections"), scrim: document.getElementById("nav-scrim"),
+  content: document.querySelector(".workspace") });
 initTabs(document.querySelector('[role="tablist"]'), (panelId) => {
   if (panelId === "panel-dashboard") loadDashboard();
   if (panelId === "panel-hidden") loadHidden();

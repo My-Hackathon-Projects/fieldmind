@@ -16,6 +16,7 @@ const SHELL = [
   "/js/incidents.js",
   "/js/log.js",
   "/js/main.js",
+  "/js/nav.js",
   "/js/ondevice.js",
   "/js/orb.js",
   "/js/outbox.js",

@@ -14,20 +14,48 @@
   <script type="module" src="/js/main.js"></script>
 </head>
 <body>
-  <header class="statusbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <div>
-        <h1>FieldMind</h1>
-        <p class="tagline">Offline drilling report assistant</p>
+  <aside class="sidebar">
+    <div class="topbar">
+      <button id="nav-toggle" class="nav-toggle" type="button" aria-controls="drawer"
+              aria-expanded="true" aria-label="Collapse the menu">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <div id="drawer" class="drawer">
+      <nav id="sections" class="tabs" role="tablist" aria-label="Sections"
+           aria-orientation="vertical">
+        <button id="tab-log" type="button" role="tab" aria-selected="true"
+                aria-controls="panel-log" title="Log">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h3"/></svg>
+          <span class="tab-label">Log</span>
+        </button>
+        <button id="tab-ask" type="button" role="tab" aria-selected="false"
+                aria-controls="panel-ask" tabindex="-1" title="Ask Travis">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8 10.5a4.5 4.5 0 0 1 3.5-3.5"/></svg>
+          <span class="tab-label">Ask Travis</span>
+        </button>
+        <button id="tab-dashboard" type="button" role="tab" aria-selected="false"
+                aria-controls="panel-dashboard" tabindex="-1" title="Dashboard">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>
+          <span class="tab-label">Dashboard</span>
+        </button>
+        <button id="tab-hidden" type="button" role="tab" aria-selected="false"
+                aria-controls="panel-hidden" tabindex="-1" title="Hidden problems">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span class="tab-label">Hidden problems</span>
+        </button>
+      </nav>
+      <div class="badges">
+        <span id="net-badge" class="badge bad" hidden>Offline</span>
+        <span id="health-badge" class="badge">Checking models</span>
+        <span id="cloud-badge" class="badge warn" hidden>Cloud voice</span>
       </div>
     </div>
-    <div class="badges">
-      <span id="net-badge" class="badge bad" hidden>Offline</span>
-      <span id="health-badge" class="badge">Checking models</span>
-      <span id="cloud-badge" class="badge warn" hidden>Cloud voice</span>
-    </div>
-  </header>
+  </aside>
+  <div id="nav-scrim" class="scrim" hidden></div>
+
+  <div class="workspace">
+  <h1 class="visually-hidden">FieldMind</h1>
   <div id="pairing" class="notice" role="alert" hidden>
     <p>Not paired. Scan the pairing QR code shown on the laptop, or paste its address here.</p>
     <form id="pair-form" class="actions">
@@ -37,17 +65,6 @@
       <button type="submit">Pair</button>
     </form>
   </div>
-
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button id="tab-log" type="button" role="tab" aria-selected="true"
-            aria-controls="panel-log">Log</button>
-    <button id="tab-ask" type="button" role="tab" aria-selected="false"
-            aria-controls="panel-ask" tabindex="-1">Ask Travis</button>
-    <button id="tab-dashboard" type="button" role="tab" aria-selected="false"
-            aria-controls="panel-dashboard" tabindex="-1">Dashboard</button>
-    <button id="tab-hidden" type="button" role="tab" aria-selected="false"
-            aria-controls="panel-hidden" tabindex="-1">Hidden problems</button>
-  </nav>
 
   <main>
     <section id="panel-log" class="panel" role="tabpanel" aria-labelledby="tab-log">
@@ -137,10 +154,10 @@
         <ul id="ask-sources" class="entries"></ul>
       </div>
       <div class="typed">
-        <label for="ask-text">Or type a question</label>
+        <label class="visually-hidden" for="ask-text">Question for Travis</label>
         <div class="typed-row">
           <textarea id="ask-text" rows="1" maxlength="500"
-                    placeholder="Ask about past drilling reports"></textarea>
+                    placeholder="Or type a question"></textarea>
           <button id="ask-send" class="primary" type="button">Ask</button>
         </div>
       </div>
@@ -199,5 +216,6 @@
       <button id="hidden-more" type="button" hidden>Show more</button>
     </section>
   </main>
+  </div>
 </body>
 </html>

@@ -6,7 +6,7 @@ const HEALTH_POLL_MS = 30000;
 function setBadge(badge, text, tone, detail = "") {
   badge.textContent = text;
   badge.className = `badge ${tone}`;
-  badge.title = detail;
+  badge.title = detail || text;
 }
 
 export async function checkHealth() {
@@ -15,7 +15,7 @@ export async function checkHealth() {
     const health = await getJson("/api/health");
     const down = Object.entries(health.servers ?? {}).filter(([, up]) => !up).map(([name]) => name);
     if (health.ok && down.length === 0) setBadge(badge, "Models ready", "good");
-    else if (down.length) setBadge(badge, `Down: ${down.join(", ")}`, "bad");
+    else if (down.length) setBadge(badge, "Models down", "bad", `Down: ${down.join(", ")}`);
     else setBadge(badge, "Models not ready", "bad");
     byId("cloud-badge").hidden = health.voice !== "gradium";
   } catch (err) {

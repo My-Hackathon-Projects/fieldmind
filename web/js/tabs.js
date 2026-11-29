@@ -1,4 +1,4 @@
-const STEPS = { ArrowRight: 1, ArrowLeft: -1 };
+const STEPS = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 };
 
 export function initTabs(tablist, onSelect) {
   const tabs = [...tablist.querySelectorAll('[role="tab"]')];
