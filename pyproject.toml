@@ -35,7 +35,9 @@ ignore = [
 "pipeline/evaluation/hidden_problems.py" = ["T201"]  # the sample to judge by hand
 "pipeline/evaluation/local_eval.py" = ["T201"]  # scores of one laptop run
 "pipeline/evaluation/local_runs.py" = ["T201"]  # progress of the laptop runs
-"pipeline/evaluation/mix_sweep.py" = ["T201"]  # mix sizes and the score table
+# mix sizes and the score table; S311: seeded sampling so the training mixes rebuild exactly;
+# not used for security
+"pipeline/evaluation/mix_sweep.py" = ["T201", "S311"]
 "pipeline/evaluation/problem_alerts.py" = ["T201"]  # the validation threshold table
 "pipeline/evaluation/report.py" = ["T201"]  # make evaluate: the result tables
 "pipeline/inference/merge_lora.py" = ["T201"]  # make gguf: where the merged model went
