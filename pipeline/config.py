@@ -14,6 +14,8 @@ MIXES_DIR = DATA_DIR / "mixes"
 METRICS_FILE = RESULTS_DIR / "metrics.json"
 HIDDEN_PROBLEMS_FILE = RESULTS_DIR / "hidden-problems.json"
 TASKS = ("activity", "problem")
+# The column of data/activities.parquet that holds each task's label.
+TARGET_COLUMN = {"activity": "label", "problem": "problem"}
 
 
 @dataclass(frozen=True)

@@ -4,10 +4,12 @@ import re
 from collections import Counter
 from collections.abc import Sequence
 
+import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
+from pipeline.config import TARGET_COLUMN
 from pipeline.data.labels import OK, PROBLEM
 
 # The heuristic used in prior Volve work: words crews use when something goes wrong.
@@ -36,3 +38,15 @@ def tfidf_predict(train_texts: Sequence[str], train_labels: Sequence[str],
         LogisticRegression(max_iter=TFIDF_MAX_ITER, class_weight="balanced"),
     ).fit(list(train_texts), list(train_labels))
     return [str(p) for p in model.predict(list(test_texts))]
+
+
+def baseline_predictions(train: pd.DataFrame, test: pd.DataFrame,
+                         task: str) -> dict[str, list[str]]:
+    """Every baseline's labels for the test rows, in test order, learnt from train only."""
+    target = TARGET_COLUMN[task]
+    result = {"tfidf": tfidf_predict(list(train["input"]), list(train[target]),
+                                     list(test["input"])),
+              "majority": majority(list(train[target]), len(test))}
+    if task == PROBLEM:
+        result["keyword"] = keyword_problem(list(test["comment"]))
+    return result

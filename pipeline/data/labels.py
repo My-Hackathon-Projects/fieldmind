@@ -5,6 +5,7 @@ import re
 import pandas as pd
 
 PROBLEM, OK, OTHER = "problem", "ok", "other"
+PROBLEM_LABELS = (PROBLEM, OK)
 SUCCESS = "success"
 FAIL = "fail"
 
@@ -38,4 +39,4 @@ def activity_labels(codes: pd.Series, mapping: dict[str, str]) -> pd.Series:
 
 
 def label_list(mapping: dict[str, str]) -> list[str]:
-    return sorted(set(mapping.values())) + [OTHER]
+    return [*sorted(set(mapping.values())), OTHER]

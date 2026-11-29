@@ -15,21 +15,20 @@ import argparse
 import asyncio
 import json
 import os
-import secrets
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import pandas as pd
 
-from pipeline.config import ACTIVITIES_FILE, LABELS_FILE, MODELS_DIR, ROOT, TASKS
+from pipeline.config import ACTIVITIES_FILE, MODELS_DIR, ROOT, TASKS
 from pipeline.data.distil_export import Row, read_rows
-from pipeline.data.labels import PROBLEM
+from pipeline.data.split import held_out_entries
 from pipeline.digest import sha256_file
 from pipeline.evaluation import problem_alerts
-from pipeline.evaluation.local_eval import PROBLEM_LABELS, run
-from pipeline.evaluation.sources import relative
-from pipeline.inference.llama_server import running_server
+from pipeline.evaluation.local_eval import Endpoint, run, task_prompt
+from pipeline.evaluation.sources import relative, scored_rows_file
+from pipeline.inference.llama_server import QUANTIZE, new_api_key, running_server, tool_path
 
 DEFAULT_OUT = ROOT / "logs" / "evaluation"
 BASE_MODEL = MODELS_DIR / "Qwen3-0.6B-Q8_0.gguf"
@@ -97,28 +96,21 @@ def local_models(out: Path) -> list[LocalModel]:
 
 def quantise(source: Path, target: Path, kind: str) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(["llama-quantize", str(source), str(target), kind],
+    result = subprocess.run([tool_path(QUANTIZE), str(source), str(target), kind],
                             capture_output=True, text=True, timeout=QUANTISE_TIMEOUT_S,
                             check=False)
     if result.returncode != 0:
-        raise RuntimeError(f"llama-quantize {source.name} to {kind} failed: {result.stderr[-500:]}")
-
-
-def task_inputs(task: str) -> tuple[str, list[str], list[Row]]:
-    task_dir = ROOT / "distil" / task
-    system = json.loads((task_dir / "job_description.json").read_text())["task_description"]
-    labels = (PROBLEM_LABELS if task == PROBLEM
-              else json.loads(LABELS_FILE.read_text())["labels"])
-    return system, labels, read_rows(task_dir / "test.jsonl")
+        raise RuntimeError(f"{QUANTIZE} {source.name} to {kind} failed: {result.stderr[-500:]}")
 
 
 def score_model(spec: LocalModel, port: int, out: Path) -> RunRecord:
-    system, labels, rows = task_inputs(spec.task)
-    key = secrets.token_urlsafe(24)
+    prompt, rows = task_prompt(spec.task), read_rows(scored_rows_file(spec.task))
+    key = new_api_key()
     before = os.getloadavg()
     with running_server(spec.model, port, key, out / f"{spec.name}.log") as url:
-        asyncio.run(run(rows[:1], url, system, labels, key, concurrency=SEQUENTIAL))
-        predictions = asyncio.run(run(rows, url, system, labels, key, concurrency=SEQUENTIAL))
+        endpoint = Endpoint(url, key)
+        asyncio.run(run(rows[:1], endpoint, prompt, concurrency=SEQUENTIAL))
+        predictions = asyncio.run(run(rows, endpoint, prompt, concurrency=SEQUENTIAL))
     after = os.getloadavg()
     (out / f"{spec.name}.jsonl").write_text("".join(
         json.dumps({"gold": r.answer, "prediction": p.label, "ms": round(p.latency_ms, 2)}) + "\n"
@@ -130,16 +122,16 @@ def score_model(spec: LocalModel, port: int, out: Path) -> RunRecord:
 
 def score_test_wells(port: int, out: Path) -> None:
     """The shipped activity model on every test-well entry, in test order (throughput run)."""
-    system, labels, _ = task_inputs("activity")
-    entries = problem_alerts.held_out_entries(pd.read_parquet(ACTIVITIES_FILE))
+    entries = held_out_entries(pd.read_parquet(ACTIVITIES_FILE))
     rows = [Row(user=text, answer=label) for text, label in zip(entries["input"], entries["label"],
                                                                 strict=True)]
-    key = secrets.token_urlsafe(24)
+    key = new_api_key()
     with running_server(MODELS_DIR / "fm-activity-q8_0.gguf", port, key,
                         out / f"{TEST_WELLS_RUN}.log") as url:
         # One at a time: parallel requests share the server's context between slots, and the
         # longest activity inputs then overflow their slot.
-        predictions = asyncio.run(run(rows, url, system, labels, key, concurrency=SEQUENTIAL))
+        predictions = asyncio.run(run(rows, Endpoint(url, key), task_prompt("activity"),
+                                      concurrency=SEQUENTIAL))
     (out / f"{TEST_WELLS_RUN}.jsonl").write_text("".join(
         json.dumps({"gold": r.answer, "prediction": p.label}) + "\n"
         for r, p in zip(rows, predictions, strict=True)))

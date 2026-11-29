@@ -17,7 +17,8 @@ import numpy as np
 import pandas as pd
 
 from pipeline.config import ACTIVITIES_FILE, HIDDEN_PROBLEMS_FILE
-from pipeline.evaluation.problem_alerts import held_out_entries, scored_frame
+from pipeline.data.split import held_out_entries
+from pipeline.evaluation.problem_alerts import scored_frame
 from server.safety import load_terms, load_threshold, matched_terms
 
 SEED = 20261129

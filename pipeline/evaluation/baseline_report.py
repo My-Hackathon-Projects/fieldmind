@@ -9,29 +9,19 @@ from typing import Any
 
 import pandas as pd
 
-from pipeline.config import PrepareConfig
+from pipeline.config import TARGET_COLUMN, TASKS, PrepareConfig
 from pipeline.data.labels import PROBLEM
-from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
+from pipeline.evaluation.baselines import baseline_predictions
 from pipeline.evaluation.metrics import scores
-
-
-def task_predictions(train: pd.DataFrame, test: pd.DataFrame, target: str) -> dict[str, list[str]]:
-    train_texts, test_texts = list(train["input"]), list(test["input"])
-    predictions = {
-        "majority": majority(list(train[target]), len(test)),
-        "tfidf": tfidf_predict(train_texts, list(train[target]), test_texts),
-    }
-    if target == "problem":
-        predictions["keyword"] = keyword_problem(list(test["comment"]))
-    return predictions
 
 
 def run(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, Any]:
     results: dict[str, Any] = {}
-    for task, target, positive in (("activity", "label", None), ("problem", "problem", PROBLEM)):
-        truth = list(test[target])
+    for task in TASKS:
+        truth = list(test[TARGET_COLUMN[task]])
+        positive = PROBLEM if task == PROBLEM else None
         results[task] = {name: scores(truth, pred, positive=positive)
-                         for name, pred in sorted(task_predictions(train, test, target).items())}
+                         for name, pred in sorted(baseline_predictions(train, test, task).items())}
     return results
 
 

@@ -9,10 +9,10 @@ import json
 
 import pandas as pd
 
-from pipeline.config import ACTIVITIES_NAME, LABELS_NAME, PrepareConfig
+from pipeline.config import ACTIVITIES_NAME, LABELS_NAME, TARGET_COLUMN, TASKS, PrepareConfig
 from pipeline.data.clean import clean_entries
 from pipeline.data.context import add_model_inputs
-from pipeline.data.distil_export import export_task
+from pipeline.data.distil_export import ExportPlan, export_task
 from pipeline.data.labels import (
     activity_labels,
     choose_activity_labels,
@@ -39,6 +39,14 @@ def build_entries(cfg: PrepareConfig) -> tuple[pd.DataFrame, dict[str, str], lis
     mapping = choose_activity_labels(df.loc[df["split"] == TRAIN, "code_raw"], cfg.top_k_codes)
     df["label"] = activity_labels(df["code_raw"], mapping)
     return df, mapping, held_out
+
+
+def export_plans(cfg: PrepareConfig) -> dict[str, ExportPlan]:
+    seeds = {"activity": cfg.activity_seeds_per_label, "problem": cfg.problem_seeds_per_label}
+    real = {"activity": cfg.activity_real_rows_per_label,
+            "problem": cfg.problem_real_rows_per_label}
+    return {task: ExportPlan(TARGET_COLUMN[task], seeds[task], real[task], cfg.distil_test_rows,
+                             cfg.seed) for task in TASKS}
 
 
 def report(df: pd.DataFrame, held_out: list[str]) -> None:
@@ -68,11 +76,8 @@ def main(cfg: PrepareConfig | None = None) -> None:
             "low_test_support": thin}
     (cfg.data_dir / LABELS_NAME).write_text(json.dumps(meta, indent=2) + "\n")
 
-    tasks = (("activity", "label", cfg.activity_seeds_per_label, cfg.activity_real_rows_per_label),
-             ("problem", "problem", cfg.problem_seeds_per_label, cfg.problem_real_rows_per_label))
-    for task, target, seeds, real in tasks:
-        counts = export_task(train, test, target, cfg.distil_dir / task, seeds, real,
-                             cfg.distil_test_rows, cfg.seed)
+    for task, plan in export_plans(cfg).items():
+        counts = export_task(train, test, plan, cfg.distil_dir / task)
         print(f"distil/{task}: {counts}")
 
 

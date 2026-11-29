@@ -23,6 +23,7 @@ from typing import Any
 
 from pipeline.config import ROOT
 from pipeline.digest import sha256_file
+from pipeline.inference.llama_server import QUANTIZE, tool_path
 from pipeline.requirements.gguf import GgufDiff, compare
 from pipeline.requirements.markdown import table_rows
 from pipeline.requirements.model import CommandResult, Runner, run_command
@@ -34,7 +35,6 @@ BASE_GGUF = Path("models") / "Qwen3-0.6B-Q8_0.gguf"
 CONVERT_PY = Path("tools") / ".venv-convert" / "bin" / "python"
 CONVERTER = Path("tools") / "llama.cpp-src" / "convert_hf_to_gguf.py"
 LLAMA_SRC = Path("tools") / "llama.cpp-src"
-QUANTIZE = "llama-quantize"
 QUANT_TYPE = "Q8_0"
 BUILD_TIMEOUT_S = 900.0
 BUILD_COMMAND = "python -m pipeline.requirements.provenance build"
@@ -233,7 +233,7 @@ def rebuild_model(model: ShippedModel, root: Path, workdir: Path) -> dict[str, A
     f16, q8 = work / "f16.gguf", work / "q8_0.gguf"
     _build_step([str(root / CONVERT_PY), str(root / CONVERTER), str(merged), "--outfile",
                  str(f16), "--outtype", "f16"])
-    quantised = _build_step([QUANTIZE, str(f16), str(q8), QUANT_TYPE])
+    quantised = _build_step([tool_path(QUANTIZE), str(f16), str(q8), QUANT_TYPE])
     version = VERSION_LINE.search(quantised.stdout + quantised.stderr)
     shipped = {s.step: root / s.path for s in model.chain()}
     rebuilt = {"merge": merged / "model.safetensors", "convert": f16, "quantise": q8}

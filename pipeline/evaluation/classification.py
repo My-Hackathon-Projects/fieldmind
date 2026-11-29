@@ -12,10 +12,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pipeline.data.labels import OK, PROBLEM
+from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
 
 INVALID = "__invalid__"
-PROBLEM_LABELS = (PROBLEM, OK)
 
 
 @dataclass(frozen=True)

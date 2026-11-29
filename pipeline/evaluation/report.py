@@ -28,12 +28,12 @@ from pipeline.config import (
     PrepareConfig,
 )
 from pipeline.data.distil_export import read_rows
-from pipeline.data.labels import OK, PROBLEM
-from pipeline.data.split import TRAIN
+from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
+from pipeline.data.split import held_out_entries, training_entries
 from pipeline.digest import sha256_file
 from pipeline.evaluation import report_tables
 from pipeline.evaluation.ablation import ablation_rows
-from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
+from pipeline.evaluation.baselines import baseline_predictions
 from pipeline.evaluation.calibration import expected_calibration_error, reliability
 from pipeline.evaluation.contestants import contestant_rows
 from pipeline.evaluation.data_summary import data_summary, preparation_counts
@@ -56,11 +56,11 @@ from pipeline.evaluation.local_runs import (
     TEST_WELLS_RUN,
     local_models,
 )
+from pipeline.evaluation.metrics import DECIMALS
 from pipeline.evaluation.problem_alerts import (
     THRESHOLDS,
     alert_scores,
     choose_threshold,
-    held_out_entries,
     scored_400,
     scored_frame,
     validation_entries,
@@ -99,9 +99,7 @@ COMPARED = ("base", "glm_v2_r1", "glm_v2_r2", "gpt", "kimi", "claude", "tfidf", 
 # teacher's prompt, so they show how often reading the definitions leads to the same mistake.
 TEACHER_REFERENCES = {"activity": ("tfidf", "realall_q06_laptop", "gpt", "kimi"),
                       "problem": ("tfidf", "gpt", "kimi")}
-DECIMALS = 4
 P_VALUE_DIGITS = 3
-TARGET = {"activity": "label", "problem": "problem"}
 PROBABILITY_FILES = ("test-probabilities.jsonl", "validation-probabilities.jsonl")
 VERIFICATION_PROBABILITIES = VERIFICATION / "m5-refresh"
 PHONE_LATENCY = ("not measured: needs the phone; the last device timing (489 ms for the problem "
@@ -124,17 +122,6 @@ def inputs(local: Path) -> list[Path]:
             *raw_files(), *uploads()]
     return [*data, *stored, *runs, local_file(local, TEST_WELLS_RUN), local / RUNS_FILE,
             *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS_FILE]
-
-
-def baselines(entries: pd.DataFrame, test: pd.DataFrame, task: str) -> dict[str, list[str]]:
-    """Predictions for every test-well entry, in test order, from the training wells only."""
-    train, target = entries[entries["split"] == TRAIN], TARGET[task]
-    result = {"tfidf": tfidf_predict(list(train["input"]), list(train[target]),
-                                     list(test["input"])),
-              "majority": majority(list(train[target]), len(test))}
-    if task == PROBLEM:
-        result["keyword"] = keyword_problem(list(test["comment"]))
-    return result
 
 
 def scored_set(task: str, test: pd.DataFrame, positions: Sequence[int],
@@ -161,7 +148,7 @@ def scored_set(task: str, test: pd.DataFrame, positions: Sequence[int],
             predictions[f"rerun_{spec.variant}"] = run.predictions
             names[f"rerun_{spec.variant}"] = f"our laptop run, {spec.variant} ({spec.model.name})"
     labels = (json.loads(LABELS_FILE.read_text())["labels"] if task == "activity"
-              else [PROBLEM, OK])
+              else list(PROBLEM_LABELS))
     return ScoredSet(task, labels, gold, predictions), names
 
 
@@ -201,7 +188,7 @@ def held_out_sets(test: pd.DataFrame, computed: dict[str, dict[str, list[str]]],
     labels = json.loads(LABELS_FILE.read_text())["labels"]
     return {"activity": ScoredSet("activity", labels, list(test["label"]),
                                   {**computed["activity"], STUDENT: activity.predictions}),
-            "problem": ScoredSet("problem", [PROBLEM, OK], list(test["problem"]),
+            "problem": ScoredSet("problem", list(PROBLEM_LABELS), list(test["problem"]),
                                  {**computed["problem"], STUDENT: problem})}
 
 
@@ -243,7 +230,7 @@ def evaluate(local: Path) -> dict[str, Any]:
     scored_rows = {"rows": len(positions), "rows_sha256": rows_digest(positions)}
     every_row = {"rows": len(test), "rows_sha256": rows_digest(range(len(test)))}
     for task in TASKS:
-        computed = baselines(entries, test, task)
+        computed = baseline_predictions(training_entries(entries), test, task)
         computed_all[task] = computed
         scored, names = scored_set(task, test, positions, computed, local)
         sets[task] = scored
@@ -302,7 +289,7 @@ def evaluate(local: Path) -> dict[str, Any]:
     result["base_answers"] = {task: dict(Counter(sets[task].predictions[BASE]).most_common())
                               for task in TASKS}
     found = overlap(list(test["comment"]), training_text(uploads()))
-    train_inputs = list(entries.loc[entries["split"] == TRAIN, "input"])
+    train_inputs = list(training_entries(entries)["input"])
     result["leakage"] = {
         "uploads": [relative(path) for path in uploads()],
         **overlap_counts(found, list(test["comment"]), positions, train_inputs)}

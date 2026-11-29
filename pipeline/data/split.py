@@ -32,6 +32,15 @@ def assign_split(entries: pd.DataFrame, held_out: list[str]) -> pd.Series:
     return in_test.map({True: TEST, False: TRAIN})
 
 
+def held_out_entries(entries: pd.DataFrame) -> pd.DataFrame:
+    """The test-well entries: they score models and tune nothing."""
+    return entries[entries["split"] == TEST]
+
+
+def training_entries(entries: pd.DataFrame) -> pd.DataFrame:
+    return entries[entries["split"] == TRAIN]
+
+
 def remove_leaks(entries: pd.DataFrame) -> pd.DataFrame:
     """Drop train rows whose comment also appears in test, then duplicate comments per split."""
     key = entries["comment"].str.lower()

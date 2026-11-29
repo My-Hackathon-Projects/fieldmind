@@ -8,6 +8,8 @@ from collections.abc import Sequence
 
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 
+DECIMALS = 4
+
 
 def scores(y_true: Sequence[str], y_pred: Sequence[str],
            positive: str | None = None) -> dict[str, float]:
@@ -28,4 +30,4 @@ def scores(y_true: Sequence[str], y_pred: Sequence[str],
                                                     average="micro", zero_division=0))
         result["recall"] = float(recall_score(y_true, y_pred, labels=only, average="micro",
                                               zero_division=0))
-    return {k: round(v, 4) for k, v in result.items()}
+    return {k: round(v, DECIMALS) for k, v in result.items()}

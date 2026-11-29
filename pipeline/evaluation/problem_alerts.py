@@ -6,39 +6,35 @@ Run (own llama-server on a free port; the validation slots are training wells, s
 in-sample for the shipped model):
   python -m pipeline.evaluation.problem_alerts predict --rows validation --port 8231 --out val.jsonl
   python -m pipeline.evaluation.problem_alerts table val.jsonl
-  python -m pipeline.evaluation.problem_alerts predict --rows test --port 8231 --out test.jsonl
-  python -m pipeline.evaluation.problem_alerts test test.jsonl --out test-scores.json
+The test wells are scored by make evaluate (pipeline.evaluation.events), from the predictions
+that pipeline.evaluation.local_runs writes with predict.
 """
 
 import argparse
 import asyncio
 import json
-import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import httpx
 import numpy as np
 import pandas as pd
 
-from pipeline.config import ACTIVITIES_FILE, MODELS_DIR, ROOT, PrepareConfig
-from pipeline.data.labels import OK, PROBLEM
-from pipeline.data.split import TEST, TRAIN, well_slot
+from pipeline.config import ACTIVITIES_FILE, MODELS_DIR, PrepareConfig
+from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
+from pipeline.data.split import held_out_entries, training_entries, well_slot
+from pipeline.evaluation.local_eval import CONCURRENCY, Endpoint, client, task_prompt
 from pipeline.evaluation.significance import interval
 from pipeline.inference.chat import CHAT_PATH, label_probability, reply_text, scored_request_body
-from pipeline.inference.llama_server import running_server
-from server.safety import SafetyTerms, load_terms, load_threshold, matched_terms
+from pipeline.inference.llama_server import new_api_key, running_server
+from server.safety import SafetyTerms, load_terms, matched_terms
 
 VALIDATION_SLOTS = ("NO 15/9-F-14", "NO 15/9-F-5", "NO 15/9-F-7", "NO 15/9-F-9")
 THRESHOLDS = (0.5, 0.4, 0.3, 0.25, 0.2, 0.15, 0.1, 0.075, 0.05, 0.03, 0.02, 0.01)
 SHIPPED_THRESHOLD = 0.5
 # One false alarm every two report-days, fixed before the validation table was computed.
 MAX_FALSE_ALARMS_PER_DAY = 0.5
-LABELS = (PROBLEM, OK)
 MODEL = MODELS_DIR / "fm-problem-q8_0.gguf"
-REQUEST_TIMEOUT_S = 60.0
-CONCURRENCY = 4
 
 Event = tuple[int, int]
 
@@ -142,12 +138,8 @@ def ordered(entries: pd.DataFrame) -> pd.DataFrame:
 
 
 def validation_entries(entries: pd.DataFrame) -> pd.DataFrame:
-    train = entries[entries["split"] == TRAIN]
+    train = training_entries(entries)
     return train[train["wellbore"].map(well_slot).isin(VALIDATION_SLOTS)]
-
-
-def held_out_entries(entries: pd.DataFrame) -> pd.DataFrame:
-    return entries[entries["split"] == TEST]
 
 
 def scored_400(test: pd.DataFrame) -> list[int]:
@@ -157,29 +149,29 @@ def scored_400(test: pd.DataFrame) -> list[int]:
                                                    random_state=config.seed).index)
 
 
-async def probabilities(inputs: Sequence[str], url: str, system: str,
-                        api_key: str) -> list[tuple[float, str]]:
+async def probabilities(inputs: Sequence[str], endpoint: Endpoint,
+                        system: str) -> list[tuple[float, str]]:
+    """P(problem) and the answered label of each input, in input order."""
     limit = asyncio.Semaphore(CONCURRENCY)
-    headers = {"Authorization": f"Bearer {api_key}"}
-    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S, headers=headers) as client:
+    async with client(endpoint) as http:
         async def one(text: str) -> tuple[float, str]:
             async with limit:
-                body = scored_request_body(system, text, LABELS)
-                response = await client.post(f"{url}{CHAT_PATH}", json=body)
+                body = scored_request_body(system, text, PROBLEM_LABELS)
+                response = await http.post(f"{endpoint.url}{CHAT_PATH}", json=body)
                 response.raise_for_status()
                 payload = response.json()
-                return label_probability(payload, PROBLEM, LABELS), reply_text(payload)
+                return label_probability(payload, PROBLEM, PROBLEM_LABELS), reply_text(payload)
+
         return list(await asyncio.gather(*(one(text) for text in inputs)))
 
 
 def predict(rows: str, port: int, out: Path) -> None:
     entries = pd.read_parquet(ACTIVITIES_FILE)
     chosen = validation_entries(entries) if rows == "validation" else held_out_entries(entries)
-    system = json.loads((ROOT / "distil" / PROBLEM / "job_description.json").read_text())[
-        "task_description"]
-    key = secrets.token_urlsafe(24)
+    key = new_api_key()
     with running_server(MODEL, port, key, out.with_suffix(".log")) as url:
-        scored = asyncio.run(probabilities(list(chosen["input"]), url, system, key))
+        scored = asyncio.run(probabilities(list(chosen["input"]), Endpoint(url, key),
+                                           task_prompt(PROBLEM).system))
     out.write_text("".join(json.dumps({"position": i, "p_problem": p, "label": label}) + "\n"
                            for i, (p, label) in enumerate(scored)))
 
@@ -232,33 +224,6 @@ def detector_scores(name: str, gold: Sequence[bool], flagged: Sequence[bool],
                           **event_intervals(gold, flagged, reports)}}
 
 
-def score_held_out(predictions: Path, out: Path) -> None:
-    entries = pd.read_parquet(ACTIVITIES_FILE)
-    rows = held_out_entries(entries)
-    frame = scored_frame(rows, predictions, load_terms())
-    threshold = load_threshold()
-    detectors = {
-        f"model alone, threshold {SHIPPED_THRESHOLD} (shipped)": frame["p_problem"]
-        >= SHIPPED_THRESHOLD,
-        f"model alone, threshold {threshold}": frame["p_problem"] >= threshold,
-        f"model {threshold} or safety terms": (frame["p_problem"] >= threshold) | frame["safety"],
-    }
-    sample = frame["position"].isin(scored_400(rows))
-    gold, reports = list(frame["gold"]), list(frame["doc"])
-    result = {
-        "label_agrees_with_probability": int(
-            ((frame["label"] == PROBLEM) == (frame["p_problem"] >= SHIPPED_THRESHOLD)).sum()),
-        "all_3038": [detector_scores(name, gold, list(flags), reports)
-                     for name, flags in detectors.items()],
-        "rows_400": [{"detector": name, **asdict(alert_scores(
-            list(frame["gold"][sample]), list(flags[sample]), list(frame["doc"][sample]))),
-            "intervals": entry_intervals(list(frame["gold"][sample]), list(flags[sample]))}
-            for name, flags in detectors.items()],
-    }
-    out.write_text(json.dumps(result, indent=1))
-    print(json.dumps(result, indent=1))
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -269,16 +234,11 @@ def main() -> None:
     run.add_argument("--out", type=Path, required=True)
     show = commands.add_parser("table", help="threshold table on the validation slots")
     show.add_argument("predictions", type=Path)
-    final = commands.add_parser("test", help="score the shipped choice on the test wells, once")
-    final.add_argument("predictions", type=Path)
-    final.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "predict":
         predict(args.rows, args.port, args.out)
-    elif args.command == "table":
-        table(args.predictions)
     else:
-        score_held_out(args.predictions, args.out)
+        table(args.predictions)
 
 
 if __name__ == "__main__":

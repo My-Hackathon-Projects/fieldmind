@@ -4,7 +4,16 @@ import httpx
 import pytest
 
 from pipeline.data.distil_export import Row
-from pipeline.evaluation.local_eval import Prediction, latency_ms, parity, run, summary
+from pipeline.evaluation.local_eval import (
+    Endpoint,
+    Prediction,
+    TaskPrompt,
+    latency_ms,
+    run,
+    summary,
+)
+
+PROMPT = TaskPrompt(system="sys", labels=("problem", "ok"))
 
 
 def test_run_sends_the_key_and_reads_labels() -> None:
@@ -16,27 +25,25 @@ def test_run_sends_the_key_and_reads_labels() -> None:
         return httpx.Response(200, json={"choices": [{"message": {"content": answer}}]})
 
     examples = [Row("stuck pipe", "problem"), Row("RIH", "ok")]
-    preds = asyncio.run(run(examples, "http://test", "sys", ["problem", "ok"], "secret",
-                            transport=httpx.MockTransport(handler)))
+    endpoint = Endpoint("http://test", "secret", httpx.MockTransport(handler))
+    preds = asyncio.run(run(examples, endpoint, PROMPT))
     assert [p.label for p in preds] == ["problem", "ok"]
     assert seen == ["Bearer secret", "Bearer secret"]
 
 
 def test_a_server_error_is_raised_not_hidden() -> None:
-    transport = httpx.MockTransport(lambda request: httpx.Response(503))
+    endpoint = Endpoint("http://test", "k", httpx.MockTransport(lambda request: httpx.Response(503)))
     with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(run([Row("RIH", "ok")], "http://test", "sys", ["ok"], "k",
-                        transport=transport))
+        asyncio.run(run([Row("RIH", "ok")], endpoint, PROMPT))
 
 
-def test_parity_and_summary() -> None:
-    assert parity(["ok", "problem", "ok"], ["ok", "ok", "ok"]) == round(2 / 3, 4)
-    with pytest.raises(ValueError, match="row counts differ"):
-        parity(["ok"], ["ok", "ok"])
+def test_summary_scores_the_labels_and_their_agreement_with_the_platform() -> None:
     examples = [Row("a", "ok"), Row("b", "problem")]
     preds = [Prediction("ok", 10.0), Prediction("problem", 30.0)]
     result = summary(examples, preds, "problem", ["ok", "ok"])
-    assert result["accuracy"] == 1.0 and result["parity"] == 0.5 and result["median_ms"] == 20.0
+    assert result["accuracy"] == 1.0
+    assert result["parity"] == 0.5
+    assert result["median_ms"] == 20.0
 
 
 def test_latency_is_the_median_and_the_nearest_rank_95th_percentile() -> None:

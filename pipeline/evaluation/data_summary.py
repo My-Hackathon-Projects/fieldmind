@@ -10,13 +10,13 @@ from pipeline.config import PrepareConfig
 from pipeline.data.clean import clean_entries
 from pipeline.data.labels import PROBLEM
 from pipeline.data.load import explode_activities, read_reports
-from pipeline.data.split import TEST, TRAIN, assign_split, holdout_slots
+from pipeline.data.split import TEST, TRAIN, assign_split, holdout_slots, training_entries
 
 
 def data_summary(entries: pd.DataFrame, test: pd.DataFrame,
                  positions: Sequence[int]) -> dict[str, Any]:
     scored = test.iloc[list(positions)]
-    parts = {TRAIN: entries[entries["split"] == TRAIN], TEST: test, "scored": scored}
+    parts = {TRAIN: training_entries(entries), TEST: test, "scored": scored}
     return {
         "entries": {name: len(part) for name, part in parts.items()},
         "reports": {name: int(part["doc"].nunique()) for name, part in parts.items()},

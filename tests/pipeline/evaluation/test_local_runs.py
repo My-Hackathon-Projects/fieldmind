@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ def test_a_failed_quantisation_is_raised_with_its_error(tmp_path: Path,
     def failing(command: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(command, 1, stdout="", stderr="unknown type")
 
+    monkeypatch.setattr(shutil, "which", lambda name: f"/opt/llama/bin/{name}")
     monkeypatch.setattr(subprocess, "run", failing)
     with pytest.raises(RuntimeError, match="unknown type"):
         quantise(tmp_path / "in.gguf", tmp_path / "gguf" / "out.gguf", "Q4_K_M")

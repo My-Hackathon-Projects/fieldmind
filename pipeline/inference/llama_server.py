@@ -1,6 +1,8 @@
 """Start local llama-servers, wait until they are healthy, and always stop them."""
 
 import os
+import secrets
+import shutil
 import stat
 import subprocess
 import tempfile
@@ -16,6 +18,8 @@ import httpx
 from pipeline.paths import owner_only
 
 HOST = "127.0.0.1"
+QUANTIZE = "llama-quantize"
+API_KEY_BYTES = 24
 CONTEXT_TOKENS = 4096
 STARTUP_TIMEOUT_S = 120.0
 POLL_INTERVAL_S = 0.5
@@ -29,6 +33,20 @@ class ServerSpec:
     model: Path
     port: int
     log: Path
+
+
+def new_api_key() -> str:
+    """A fresh key for one run's servers, so no other local process can use them."""
+    return secrets.token_urlsafe(API_KEY_BYTES)
+
+
+def tool_path(name: str) -> str:
+    """The absolute path of a llama.cpp tool on PATH, refused with a hint when it is missing."""
+    found = shutil.which(name)
+    if found is None:
+        raise FileNotFoundError(f"{name} is not on PATH; install llama.cpp "
+                                "(brew install llama.cpp)")
+    return found
 
 
 def server_command(model: Path, port: int, key_file: Path) -> list[str]:

@@ -14,6 +14,18 @@ class Row:
     answer: str
 
 
+@dataclass(frozen=True)
+class ExportPlan:
+    """What one task's files hold: up to seeds_per_label seed rows and real_rows_per_label real
+    rows of each label (None keeps every row), and test_rows rows of the locked test."""
+
+    target: str
+    seeds_per_label: int
+    real_rows_per_label: int | None
+    test_rows: int
+    seed: int
+
+
 def message_text(message: Any) -> str:
     """The answer text of a message object, or the value itself when it is plain text."""
     text = message.get("content") if isinstance(message, dict) else message
@@ -53,15 +65,14 @@ def write_jsonl(df: pd.DataFrame, target: str, path: Path) -> int:
     return len(df)
 
 
-def export_task(train: pd.DataFrame, test: pd.DataFrame, target: str, out_dir: Path,
-                seeds_per_label: int, real_rows_per_label: int | None, test_rows: int,
-                seed: int) -> dict[str, int]:
+def export_task(train: pd.DataFrame, test: pd.DataFrame, plan: ExportPlan,
+                out_dir: Path) -> dict[str, int]:
     """Seeds for synthetic generation, real labelled rows for training, and the locked test."""
-    seeds = balanced_sample(train, target, seeds_per_label, seed)
-    real = balanced_sample(train, target, real_rows_per_label, seed)
-    locked = test.sample(min(len(test), test_rows), random_state=seed)
+    seeds = balanced_sample(train, plan.target, plan.seeds_per_label, plan.seed)
+    real = balanced_sample(train, plan.target, plan.real_rows_per_label, plan.seed)
+    locked = test.sample(min(len(test), plan.test_rows), random_state=plan.seed)
     return {
-        "train": write_jsonl(seeds, target, out_dir / "train.jsonl"),
-        "train_real": write_jsonl(real, target, out_dir / "train_real.jsonl"),
-        "test": write_jsonl(locked, target, out_dir / "test.jsonl"),
+        "train": write_jsonl(seeds, plan.target, out_dir / "train.jsonl"),
+        "train_real": write_jsonl(real, plan.target, out_dir / "train_real.jsonl"),
+        "test": write_jsonl(locked, plan.target, out_dir / "test.jsonl"),
     }

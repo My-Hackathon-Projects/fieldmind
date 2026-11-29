@@ -7,23 +7,13 @@ import argparse
 import json
 from pathlib import Path
 
-from pipeline.data.distil_export import message_text
 from pipeline.evaluation.metrics import scores
-
-
-def read_predictions(path: Path) -> tuple[list[str], list[str]]:
-    """Gold labels and predicted labels, in file order."""
-    gold, predicted = [], []
-    for line in path.read_text().splitlines():
-        row = json.loads(line)
-        gold.append(message_text(row["completion"]))
-        predicted.append(message_text(row["prediction"]))
-    return gold, predicted
+from pipeline.evaluation.sources import read_predictions
 
 
 def score_file(path: Path, positive: str | None) -> dict[str, float]:
-    gold, predicted = read_predictions(path)
-    return scores(gold, predicted, positive=positive)
+    stored = read_predictions(path)
+    return scores(stored.gold, stored.predictions, positive=positive)
 
 
 def main() -> None:

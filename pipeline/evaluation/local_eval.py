@@ -23,17 +23,17 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from pipeline.config import DATA_DIR, LABELS_FILE, ROOT, TASKS
+from pipeline.config import DATA_DIR, DISTIL_DIR, LABELS_FILE, ROOT, TASKS
 from pipeline.data.distil_export import Row, read_rows
-from pipeline.data.labels import OK, PROBLEM
-from pipeline.evaluation.distil_predictions import read_predictions
-from pipeline.evaluation.metrics import scores
+from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
+from pipeline.evaluation.metrics import DECIMALS, scores
+from pipeline.evaluation.scored_rows import agreement
+from pipeline.evaluation.sources import read_predictions, scored_rows_file
 from pipeline.inference.chat import CHAT_PATH, reply_text, request_body
 from pipeline.inference.llama_server import running_server
 
 REQUEST_TIMEOUT_S = 60.0
 CONCURRENCY = 4
-PROBLEM_LABELS = [PROBLEM, OK]
 EVAL_PORT = 8099
 P95 = 0.95
 
@@ -44,33 +44,53 @@ class Prediction:
     latency_ms: float
 
 
-async def classify(client: httpx.AsyncClient, url: str, body: dict[str, Any]) -> Prediction:
+@dataclass(frozen=True)
+class TaskPrompt:
+    """The system prompt a task was trained with and the labels its answer must be one of."""
+
+    system: str
+    labels: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    """A llama-server's base URL and API key; transport replaces the network in tests."""
+
+    url: str
+    api_key: str
+    transport: httpx.AsyncBaseTransport | None = None
+
+
+def task_prompt(task: str) -> TaskPrompt:
+    system = json.loads((DISTIL_DIR / task / "job_description.json").read_text())
+    labels = (PROBLEM_LABELS if task == PROBLEM
+              else tuple(json.loads(LABELS_FILE.read_text())["labels"]))
+    return TaskPrompt(system=system["task_description"], labels=labels)
+
+
+def client(endpoint: Endpoint) -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S, transport=endpoint.transport,
+                             headers={"Authorization": f"Bearer {endpoint.api_key}"})
+
+
+async def classify(http: httpx.AsyncClient, url: str, body: dict[str, Any]) -> Prediction:
     start = time.perf_counter()
-    response = await client.post(f"{url}{CHAT_PATH}", json=body)
+    response = await http.post(f"{url}{CHAT_PATH}", json=body)
     response.raise_for_status()
     label = reply_text(response.json())
     return Prediction(label=label, latency_ms=(time.perf_counter() - start) * 1000)
 
 
-async def run(examples: list[Row], url: str, system: str, labels: list[str], api_key: str,
-              transport: httpx.AsyncBaseTransport | None = None,
+async def run(examples: Sequence[Row], endpoint: Endpoint, prompt: TaskPrompt, *,
               temperature: float = 0.0, concurrency: int = CONCURRENCY) -> list[Prediction]:
     limit = asyncio.Semaphore(concurrency)
-    headers = {"Authorization": f"Bearer {api_key}"}
-    async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S, headers=headers,
-                                 transport=transport) as client:
+    async with client(endpoint) as http:
         async def one(example: Row) -> Prediction:
             async with limit:
-                body = request_body(system, example.user, labels, temperature)
-                return await classify(client, url, body)
+                body = request_body(prompt.system, example.user, prompt.labels, temperature)
+                return await classify(http, endpoint.url, body)
+
         return list(await asyncio.gather(*(one(e) for e in examples)))
-
-
-def parity(local: list[str], platform: list[str]) -> float:
-    """Share of rows where the local model gives the same label as the platform model."""
-    if len(local) != len(platform):
-        raise ValueError(f"row counts differ: local {len(local)}, platform {len(platform)}")
-    return round(sum(a == b for a, b in zip(local, platform, strict=True)) / len(local), 4)
 
 
 def latency_ms(latencies: Sequence[float]) -> dict[str, float]:
@@ -80,15 +100,15 @@ def latency_ms(latencies: Sequence[float]) -> dict[str, float]:
             "p95": ordered[max(0, int(P95 * len(ordered)) - 1)]}
 
 
-def summary(examples: list[Row], predictions: list[Prediction], positive: str | None,
-            platform: list[str] | None) -> dict[str, Any]:
+def summary(examples: Sequence[Row], predictions: Sequence[Prediction], positive: str | None,
+            platform: Sequence[str] | None) -> dict[str, Any]:
     labels = [p.label for p in predictions]
     latency = latency_ms([p.latency_ms for p in predictions])
     result: dict[str, Any] = scores([e.answer for e in examples], labels, positive=positive)
     result["median_ms"] = round(latency["median"], 1)
     result["p95_ms"] = round(latency["p95"], 1)
     if platform is not None:
-        result["parity"] = parity(labels, platform)
+        result["parity"] = round(agreement(labels, platform), DECIMALS)
     return result
 
 
@@ -105,19 +125,15 @@ def main() -> None:
     args = parser.parse_args()
 
     load_dotenv(ROOT / ".env")
-    task_dir = ROOT / "distil" / args.task
-    system = json.loads((task_dir / "job_description.json").read_text())["task_description"]
-    labels = (PROBLEM_LABELS if args.task == PROBLEM
-              else json.loads(LABELS_FILE.read_text())["labels"])
-    examples = read_rows(task_dir / "test.jsonl")
+    examples = read_rows(scored_rows_file(args.task))
     key = os.environ.get("FM_LLM_KEY", "")
     server = (running_server(args.model, EVAL_PORT, key,
                              DATA_DIR / f"llama-server-{args.model.stem}.log")
               if args.model else nullcontext(args.url))
     with server as url:
-        predictions = asyncio.run(run(examples, url, system, labels, key,
+        predictions = asyncio.run(run(examples, Endpoint(url, key), task_prompt(args.task),
                                       temperature=args.temperature))
-    platform = read_predictions(args.parity)[1] if args.parity else None
+    platform = read_predictions(args.parity).predictions if args.parity else None
     if args.out:
         args.out.write_text("".join(json.dumps({"gold": e.answer, "prediction": p.label}) + "\n"
                                     for e, p in zip(examples, predictions, strict=True)))

@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from typing import IO, Any
@@ -9,10 +10,13 @@ import pytest
 from pipeline.inference import llama_server
 from pipeline.inference.llama_server import (
     ServerSpec,
+    QUANTIZE,
     api_key_file,
+    new_api_key,
     running_server,
     server_command,
     start_server,
+    tool_path,
     wait_healthy,
 )
 
@@ -22,6 +26,22 @@ def test_server_binds_to_localhost_with_jinja_and_a_key_file() -> None:
     assert cmd[cmd.index("--host") + 1] == "127.0.0.1"
     assert "--jinja" in cmd and cmd[cmd.index("--api-key-file") + 1] == "key.txt"
     assert "--api-key" not in cmd
+
+
+def test_a_missing_llama_cpp_tool_is_refused_with_how_to_install_it(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(FileNotFoundError, match="llama-quantize is not on PATH; install llama.cpp"):
+        tool_path(QUANTIZE)
+
+
+def test_a_tool_on_path_is_returned_with_its_absolute_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda name: f"/opt/llama/bin/{name}")
+    assert tool_path(QUANTIZE) == "/opt/llama/bin/llama-quantize"
+
+
+def test_every_api_key_is_new() -> None:
+    assert new_api_key() != new_api_key()
 
 
 def test_the_key_file_is_private_and_removed_afterwards() -> None:
