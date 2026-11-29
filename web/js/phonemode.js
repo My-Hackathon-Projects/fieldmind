@@ -1,4 +1,4 @@
-import { UNREACHABLE, getJson } from "./api.js";
+import { MODEL_FILES_CHANGED, UNREACHABLE, getJson } from "./api.js";
 import {
   activityLabel, decideProblem, loadModel, modelInput, parseTerms, problemProbability,
 } from "./ondevice.js";
@@ -31,6 +31,9 @@ async function onDeviceModels() {
     localStorage.removeItem(LEGACY_MODELS_KEY);
     return models;
   } catch (err) {
+    if (err.reason === MODEL_FILES_CHANGED) {
+      throw new Error(`${err.message} Then turn this on again.`, { cause: err });
+    }
     const saved = localStorage.getItem(MODELS_KEY);
     if (err.status !== UNREACHABLE || !saved) {
       throw new Error(`Turn this on once while the laptop is reachable. ${err.message}`,

@@ -3,12 +3,16 @@ export const UNREACHABLE = 0;
 export const SERVER_DOWN_EVENT = "fieldmind:server-down";
 export const UNPAIRED_EVENT = "fieldmind:unpaired";
 export const LAPTOP_EVENT = "fieldmind:laptop";
+export const MODEL_FILES_CHANGED = "model files changed";
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 const CONTENT_TOO_LARGE = 413;
 const UNPROCESSABLE = 422;
 const SERVICE_UNAVAILABLE = 503;
 const MS_PER_S = 1000;
+// The laptop's fixed 503 detail (server/modelfiles.py) when a classifier file is no longer the
+// one it started with: the laptop answered, and no model server is down.
+const MODEL_FILES_UNAVAILABLE = "the model file is unavailable; restart the server";
 // Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
 const REQUEST_TIMEOUT_MS = 90000;
 
@@ -26,10 +30,11 @@ export function isLaptopReachable() {
 }
 
 class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, reason = "") {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -111,14 +116,18 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
   }
   setReachable(true);
   if (!response.ok) {
-    if (response.status === SERVICE_UNAVAILABLE) {
-      window.dispatchEvent(new Event(SERVER_DOWN_EVENT));
-    }
     if (response.status === UNAUTHORIZED) {
       window.dispatchEvent(new Event(UNPAIRED_EVENT));
     }
-    throw new ApiError(errorMessage(path, response.status, await readDetail(response)),
-      response.status);
+    const detail = await readDetail(response);
+    if (response.status === SERVICE_UNAVAILABLE && detail === MODEL_FILES_UNAVAILABLE) {
+      throw new ApiError("The laptop's model files changed. Restart FieldMind on the laptop.",
+        response.status, MODEL_FILES_CHANGED);
+    }
+    if (response.status === SERVICE_UNAVAILABLE) {
+      window.dispatchEvent(new Event(SERVER_DOWN_EVENT));
+    }
+    throw new ApiError(errorMessage(path, response.status, detail), response.status);
   }
   if (as === "blob") return response.blob();
   try {
