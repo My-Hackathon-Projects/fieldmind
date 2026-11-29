@@ -1,7 +1,7 @@
 import { LAPTOP_EVENT, SERVER_DOWN_EVENT, UNPAIRED_EVENT, getJson, isPaired } from "./api.js";
+import { byId } from "./ui.js";
 
 const HEALTH_POLL_MS = 30000;
-const byId = (id) => document.getElementById(id);
 
 function setBadge(badge, text, tone, detail = "") {
   badge.textContent = text;

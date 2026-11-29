@@ -2,7 +2,9 @@ import { LAPTOP_EVENT, UNREACHABLE, getJson, postJson } from "./api.js";
 import { bindDictation } from "./dictation.js";
 import { createOutbox, localTimestamp, newEntryId } from "./outbox.js";
 import { initPhoneMode } from "./phonemode.js";
-import { entryItem, formatMs, problemBadge, problemReason, showError, showStatus } from "./ui.js";
+import {
+  byId, entryItem, formatMs, problemBadge, problemReason, showError, showStatus,
+} from "./ui.js";
 
 const EARLIER_ENTRIES = 2;
 const WELLBORES_KEY = "fieldmind.wellbores";
@@ -11,7 +13,6 @@ const ON_PHONE = "on this phone";
 const WELLBORES_AWAY = "Wellbores load when the laptop is reachable.";
 const LAPTOP_AWAY = "The laptop is not reachable. Turn on \"On this phone\" once while it is, "
   + "and entries are labelled here and sent to the laptop later.";
-const byId = (id) => document.getElementById(id);
 
 // The list is kept from the last visit, so entries can be logged for a wellbore offline.
 async function loadWellbores(picker, message) {

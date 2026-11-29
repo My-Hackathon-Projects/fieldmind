@@ -1,14 +1,13 @@
 import { LAPTOP_EVENT, UNREACHABLE, isLaptopReachable, postJson, request } from "./api.js";
 import { bindDictation } from "./dictation.js";
 import {
-  ASK_AWAY, SPEECH_AWAY, entryItem, formatMs, showError, showStatus,
+  ASK_AWAY, SPEECH_AWAY, byId, entryItem, formatMs, showError, showStatus,
 } from "./ui.js";
 
 const CITATION = /\[(\d+)\]/g;
 const MAX_TTS_CHARS = 1200;
 const SILENCE_RATE_HZ = 8000;
 const SILENCE_SAMPLES = 800;
-const byId = (id) => document.getElementById(id);
 let silenceUrl = "";
 let answerUrl = "";
 

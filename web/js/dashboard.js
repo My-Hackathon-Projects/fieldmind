@@ -1,8 +1,7 @@
 import { UNREACHABLE, getJson } from "./api.js";
-import { showError, showStatus } from "./ui.js";
+import { byId, showError, showStatus } from "./ui.js";
 
 const HOURS_DECIMALS = 1;
-const byId = (id) => document.getElementById(id);
 
 function cell(text, className = "") {
   const td = document.createElement("td");
