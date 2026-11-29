@@ -11,6 +11,7 @@ from typing import Any
 
 from pipeline.inference.llama_server import open_log
 from pipeline.requirements.model import Context, Result, Status, shown
+from pipeline.requirements.rules import GENERATED_DOC
 
 E2E_COMMAND = "make e2e"
 FEATURES = ("/api/health", "/api/wellbores", "/api/stats", "/api/ondevice",
@@ -21,7 +22,6 @@ HEAD_COMMIT = ("git", "rev-parse", "HEAD")
 DIRTY_TREE = ("git", "status", "--porcelain")
 IS_ANCESTOR = ("git", "merge-base", "--is-ancestor")
 CHANGED_FILES = ("git", "diff", "--name-only")
-GENERATED_TABLE = "docs/requirements.md"
 UNKNOWN_COMMIT = "unknown"
 SHORT_COMMIT = 12
 
@@ -123,7 +123,7 @@ def tested_code_is_head(ctx: Context, commit: str, head: str) -> bool:
     if ctx.run((*IS_ANCESTOR, commit, head)).returncode != 0:
         return False
     changed = ctx.run((*CHANGED_FILES, commit, head))
-    return changed.returncode == 0 and set(changed.stdout.split()) <= {GENERATED_TABLE}
+    return changed.returncode == 0 and set(changed.stdout.split()) <= {GENERATED_DOC.as_posix()}
 
 
 def runs_offline(ctx: Context) -> Result:

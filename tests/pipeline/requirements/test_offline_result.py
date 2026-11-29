@@ -14,6 +14,7 @@ from pipeline.requirements.model import (
     Status,
 )
 from pipeline.requirements.report import evaluate, markdown
+from pipeline.requirements.rules import GENERATED_DOC
 
 MakeContext = Callable[..., Context]
 
@@ -24,6 +25,8 @@ RUN = offline.OfflineRun(
     probes=(offline.Probe(offline.LOOPBACK, connected=True, detail="connected"),
             offline.Probe("1.1.1.1:443", connected=False, detail="Operation not permitted")),
     features=tuple(offline.Feature(name, ok=True, detail="200") for name in offline.FEATURES))
+
+TABLE = GENERATED_DOC.as_posix()
 
 
 def at_head(commit: str = COMMIT) -> Runner:
@@ -154,9 +157,9 @@ def git_history(head: str, *, ancestor: bool, changed: str) -> Runner:
 
 
 @pytest.mark.parametrize(("ancestor", "changed", "status"), [
-    (True, "docs/requirements.md\n", Status.PASS),
-    (True, "docs/requirements.md\nserver/api.py\n", Status.MANUAL),
-    (False, "docs/requirements.md\n", Status.MANUAL),
+    (True, f"{TABLE}\n", Status.PASS),
+    (True, f"{TABLE}\nserver/api.py\n", Status.MANUAL),
+    (False, f"{TABLE}\n", Status.MANUAL),
 ])
 def test_only_a_regenerated_table_may_follow_the_run(tmp_path: Path, make_ctx: MakeContext,
                                                      *, ancestor: bool, changed: str,
