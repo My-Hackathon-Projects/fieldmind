@@ -36,7 +36,9 @@ from pipeline.evaluation import report_tables
 from pipeline.evaluation.ablation import ablation_rows
 from pipeline.evaluation.baselines import baseline_predictions
 from pipeline.evaluation.calibration import expected_calibration_error, reliability
+from pipeline.evaluation.candidates import SELECTION_FILE, selection_section
 from pipeline.evaluation.contestants import contestant_rows
+from pipeline.evaluation.crew_convention import crew_convention
 from pipeline.evaluation.data_summary import data_summary, preparation_counts
 from pipeline.evaluation.events import event_report
 from pipeline.evaluation.hidden_problems import flagged_ok
@@ -130,7 +132,7 @@ def inputs(local: Path) -> list[Path]:
     data = [ACTIVITIES_FILE, LABELS_FILE, *(scored_rows_file(t) for t in TASKS),
             *raw_files(), *uploads()]
     return [*data, *stored, *runs, *(local_file(local, name) for name in TEST_WELLS_RUNS),
-            local / RUNS_FILE,
+            local / RUNS_FILE, local / SELECTION_FILE,
             *probabilities, *reference, SAFETY_TERMS_FILE, THRESHOLD_FILE, HIDDEN_PROBLEMS_FILE]
 
 
@@ -228,6 +230,15 @@ def clean_holdout(full: dict[str, ScoredSet], scored_positions: Sequence[int]) -
     return {"about": CLEAN_HOLDOUT, "rows": len(clean), "rows_sha256": rows_digest(clean),
             **{task: holdout_scores(full[task].subset(clean), BASE, STUDENT, ("tfidf",))
                for task in TASKS}}
+
+
+def aimed_top_up(entries: pd.DataFrame, local: Path) -> dict[str, Any]:
+    """How the crews label kick, stuck-pipe, loss and overpull entries in the training wells,
+    and the selection of the aimed top-up that tried to teach the model otherwise."""
+    train = training_entries(entries)
+    return {"crew_convention": crew_convention(list(train["comment"]), list(train["problem"]),
+                                               load_terms()),
+            "selection": selection_section(local / SELECTION_FILE)}
 
 
 def rounded(value: Any, key: str = "") -> Any:
@@ -333,6 +344,7 @@ def evaluate(local: Path) -> dict[str, Any]:
     result["ablation"] = ablation_rows(sets, speed)
     result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS_FILE.read_text()),
                                                hidden_sample(flagged_ok(frame, threshold)))
+    result |= aimed_top_up(entries, local)
     result["inputs"] = {relative(path, local): sha256_file(path) for path in inputs(local)}
     return {key: rounded(value, key) for key, value in result.items()}
 

@@ -5,6 +5,7 @@ probability against a threshold, the safety terms, and both.
 Run (own llama-server on a free port; the validation slots are training wells, so validation is
 in-sample for the shipped model):
   python -m pipeline.evaluation.problem_alerts predict --rows validation --port 8231 --out val.jsonl
+      [--model <problem GGUF>]   (default: the shipped model)
   python -m pipeline.evaluation.problem_alerts table val.jsonl
 The test wells are scored by make evaluate (pipeline.evaluation.events), from the predictions
 that pipeline.evaluation.local_runs writes with predict.
@@ -194,11 +195,11 @@ async def probabilities(inputs: Sequence[str], endpoint: Endpoint, system: str,
         return list(await asyncio.gather(*(one(text) for text in inputs)))
 
 
-def predict(rows: str, port: int, out: Path) -> None:
+def predict(rows: str, port: int, out: Path, model: Path = MODEL) -> None:
     entries = pd.read_parquet(ACTIVITIES_FILE)
     chosen = validation_entries(entries) if rows == "validation" else held_out_entries(entries)
     key = new_api_key()
-    with running_server(MODEL, port, key, out.with_suffix(".log")) as url:
+    with running_server(model, port, key, out.with_suffix(".log")) as url:
         scored = asyncio.run(probabilities(list(chosen["input"]), Endpoint(url, key),
                                            task_prompt(PROBLEM).system))
     out.write_text("".join(json.dumps({"position": i, "p_problem": p, "label": label}) + "\n"
@@ -262,11 +263,12 @@ def main() -> None:
     run.add_argument("--rows", choices=("validation", "test"), required=True)
     run.add_argument("--port", type=int, required=True)
     run.add_argument("--out", type=Path, required=True)
+    run.add_argument("--model", type=Path, default=MODEL, help="problem GGUF (default: shipped)")
     show = commands.add_parser("table", help="threshold table on the validation slots")
     show.add_argument("predictions", type=Path)
     args = parser.parse_args()
     if args.command == "predict":
-        predict(args.rows, args.port, args.out)
+        predict(args.rows, args.port, args.out, args.model)
     else:
         table(args.predictions)
 

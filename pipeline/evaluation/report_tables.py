@@ -108,6 +108,29 @@ def events_table(events: dict[str, Any]) -> str:
                    "On first entry", "False-alarm events", "per report-day"], rows)
 
 
+def crew_convention_table(convention: dict[str, Any]) -> str:
+    groups = (("safety term", "safety_terms"), ("safety category", "safety_categories"),
+              ("plain word", "plain_words"))
+    return _table(["Mention", "Counted as", "Training-well entries", "Labelled ok by the crews",
+                   "Share ok"],
+                  [[row["mention"], kind, row["entries"], row["crew_ok"], f"{row['ok_share']:.3f}"]
+                   for kind, key in groups for row in convention[key]])
+
+
+def selection_table(selection: dict[str, Any]) -> str:
+    runs = _table(["Recipe", "Run", "MCC", "F1", "Precision", "Recall", "Events caught",
+                   "False alarms per report-day"],
+                  [[r["recipe"], r["run"], f"{r['mcc']:.3f}", f"{r['f1']:.3f}",
+                    f"{r['precision']:.3f}", f"{r['recall']:.3f}",
+                    f"{r['caught']} of {r['events']}",
+                    f"{r['false_alarms_per_day']:.3f}"] for r in selection["runs"]])
+    recipes = _table(["Recipe", "Mean MCC", "Seed gap", "Mean false alarms per report-day"],
+                     [[r["recipe"], f"{r['mean_mcc']:.3f}", f"{r['mcc_gap']:.3f}",
+                       f"{r['mean_false_alarms_per_day']:.3f}"] for r in selection["recipes"]])
+    return (f"{runs}\n\n{recipes}\n\nNoise {selection['noise']:.3f}; qualified: "
+            f"{', '.join(selection['qualified']) or 'none'}; winner: {selection['winner']}.")
+
+
 def reliability_table(calibration: dict[str, Any]) -> str:
     rows = [[split, f"[{b['low']}, {b['high']})", b["entries"], b["problems"],
              f"{b['mean_probability']:.3f}", f"{b['observed_rate']:.3f}"]
@@ -190,6 +213,10 @@ def render(result: dict[str, Any]) -> str:
               f"Threshold chosen again on the validation wells: "
               f"{result['calibration']['chosen_threshold']} (shipped "
               f"{result['calibration']['shipped_threshold']})"]
+    parts += ["## How the crews label kicks, stuck pipe, losses and overpull (training wells)",
+              crew_convention_table(result["crew_convention"]),
+              "## Aimed top-up selection on the validation slots", selection_table(
+                  result["selection"])]
     parts += ["## Contestants (same 400 rows)", contestants_table(result["contestants"]),
               "## Ablation", ablation_table(result["ablation"])]
     hidden = result["hidden_problems"]

@@ -4745,6 +4745,11 @@
    "data/mixes/activity/real-all-syn-all/train.jsonl",
    "data/mixes/activity/syn-1500/train.jsonl",
    "data/mixes/activity/syn-all/train.jsonl",
+   "data/mixes/problem/aimed-all-real-1000/train.jsonl",
+   "data/mixes/problem/aimed-all-real-500/train.jsonl",
+   "data/mixes/problem/aimed-sel-real/train.jsonl",
+   "data/mixes/problem/aimed-sel-real-1000/train.jsonl",
+   "data/mixes/problem/aimed-sel-real-500/train.jsonl",
    "data/mixes/problem/real-1500/train.jsonl",
    "data/mixes/problem/real-5000/train.jsonl",
    "data/mixes/problem/real-all-syn-1500/train.jsonl",
@@ -4758,6 +4763,9 @@
    "distil/problem/train_real.jsonl",
    "distil/runs/activity/synthetic-data-generation-train/mix-3000/output/train.jsonl",
    "distil/runs/activity/synthetic-data-generation-train/smoke-1/output/train.jsonl",
+   "distil/runs/problem/synthetic-data-generation-train/aimed-full-1/output/train.jsonl",
+   "distil/runs/problem/synthetic-data-generation-train/aimed-smoke-1/output/train.jsonl",
+   "distil/runs/problem/synthetic-data-generation-train/aimed-smoke-2/output/train.jsonl",
    "distil/runs/problem/synthetic-data-generation-train/mix-3000/output/train.jsonl",
    "distil/runs/problem/synthetic-data-generation-train/smoke-1/output/train.jsonl"
   ],
@@ -5862,6 +5870,188 @@
    "unclear": 4
   }
  },
+ "crew_convention": {
+  "entries": 19490,
+  "crew_ok": 17149,
+  "safety_terms": [
+   {
+    "mention": "overpull",
+    "entries": 76,
+    "crew_ok": 54,
+    "ok_share": 0.7105
+   },
+   {
+    "mention": "kick",
+    "entries": 3,
+    "crew_ok": 2,
+    "ok_share": 0.6667
+   },
+   {
+    "mention": "stuck pipe",
+    "entries": 54,
+    "crew_ok": 29,
+    "ok_share": 0.537
+   },
+   {
+    "mention": "losses",
+    "entries": 184,
+    "crew_ok": 140,
+    "ok_share": 0.7609
+   }
+  ],
+  "safety_categories": [
+   {
+    "mention": "overpull",
+    "entries": 76,
+    "crew_ok": 54,
+    "ok_share": 0.7105
+   },
+   {
+    "mention": "well control",
+    "entries": 108,
+    "crew_ok": 88,
+    "ok_share": 0.8148
+   },
+   {
+    "mention": "stuck pipe",
+    "entries": 124,
+    "crew_ok": 69,
+    "ok_share": 0.5565
+   },
+   {
+    "mention": "losses",
+    "entries": 277,
+    "crew_ok": 214,
+    "ok_share": 0.7726
+   }
+  ],
+  "plain_words": [
+   {
+    "mention": "overpull",
+    "entries": 361,
+    "crew_ok": 302,
+    "ok_share": 0.8366
+   },
+   {
+    "mention": "kick",
+    "entries": 50,
+    "crew_ok": 47,
+    "ok_share": 0.94
+   }
+  ]
+ },
+ "selection": {
+  "rule": "Fixed in distil/runs/problem/log.md before any candidate was trained: each recipe is trained twice (run 1 the default random_seed, run 2 random_seed 124) without the four validation well slots and scored there, model alone at P(problem) >= 0.5. An aimed recipe qualifies when its mean entry MCC beats the control's by more than the noise (the largest MCC gap between the two runs of one recipe) and its mean false alarms per report-day are at most the control's plus 0.1; the highest qualifying mean MCC wins, and the control wins when none qualifies.",
+  "runs": [
+   {
+    "recipe": "real",
+    "run": 1,
+    "mcc": 0.4428,
+    "f1": 0.4572,
+    "precision": 0.6654,
+    "recall": 0.3482,
+    "caught": 135,
+    "events": 181,
+    "event_recall": 0.7459,
+    "false_alarm_events": 52,
+    "false_alarms_per_day": 0.1557
+   },
+   {
+    "recipe": "real",
+    "run": 2,
+    "mcc": 0.4388,
+    "f1": 0.4638,
+    "precision": 0.6279,
+    "recall": 0.3677,
+    "caught": 135,
+    "events": 181,
+    "event_recall": 0.7459,
+    "false_alarm_events": 76,
+    "false_alarms_per_day": 0.2275
+   },
+   {
+    "recipe": "real-500",
+    "run": 1,
+    "mcc": 0.4159,
+    "f1": 0.4403,
+    "precision": 0.6103,
+    "recall": 0.3444,
+    "caught": 140,
+    "events": 181,
+    "event_recall": 0.7735,
+    "false_alarm_events": 76,
+    "false_alarms_per_day": 0.2275
+   },
+   {
+    "recipe": "real-500",
+    "run": 2,
+    "mcc": 0.4281,
+    "f1": 0.4508,
+    "precision": 0.6263,
+    "recall": 0.3521,
+    "caught": 136,
+    "events": 181,
+    "event_recall": 0.7514,
+    "false_alarm_events": 74,
+    "false_alarms_per_day": 0.2216
+   },
+   {
+    "recipe": "real-1000",
+    "run": 1,
+    "mcc": 0.4426,
+    "f1": 0.4617,
+    "precision": 0.6502,
+    "recall": 0.358,
+    "caught": 139,
+    "events": 181,
+    "event_recall": 0.768,
+    "false_alarm_events": 64,
+    "false_alarms_per_day": 0.1916
+   },
+   {
+    "recipe": "real-1000",
+    "run": 2,
+    "mcc": 0.4508,
+    "f1": 0.4742,
+    "precision": 0.6433,
+    "recall": 0.3755,
+    "caught": 137,
+    "events": 181,
+    "event_recall": 0.7569,
+    "false_alarm_events": 74,
+    "false_alarms_per_day": 0.2216
+   }
+  ],
+  "recipes": [
+   {
+    "recipe": "real",
+    "runs": 2,
+    "mean_mcc": 0.4408,
+    "mcc_gap": 0.0041,
+    "mean_event_recall": 0.7459,
+    "mean_false_alarms_per_day": 0.1916
+   },
+   {
+    "recipe": "real-500",
+    "runs": 2,
+    "mean_mcc": 0.422,
+    "mcc_gap": 0.0122,
+    "mean_event_recall": 0.7624,
+    "mean_false_alarms_per_day": 0.2246
+   },
+   {
+    "recipe": "real-1000",
+    "runs": 2,
+    "mean_mcc": 0.4467,
+    "mcc_gap": 0.0082,
+    "mean_event_recall": 0.7624,
+    "mean_false_alarms_per_day": 0.2066
+   }
+  ],
+  "noise": 0.0122,
+  "qualified": [],
+  "winner": "real"
+ },
  "inputs": {
   "data/activities.parquet": "2140089beb74ac9780f3b14c561152f48e6f3e3040673180a26124d7374a7554",
   "data/labels.json": "1cc0e8d4fb118b7bb3f1928d648a50e6b7ce0d3a0821ac3536b4f11e1b3f83c4",
@@ -5875,6 +6065,11 @@
   "data/mixes/activity/real-all-syn-all/train.jsonl": "29daac6b85a3e9452c790e71e93ffcdb7604e9dce27c9946ff0600f185723fde",
   "data/mixes/activity/syn-1500/train.jsonl": "4ebe2ab9eef88a826d14c0ed04e2ba945d691f2ce1820d3fc40543450b128196",
   "data/mixes/activity/syn-all/train.jsonl": "5ca44ed4c64b442effb9070913b3759ad51d4f0614a5e088d32aa69336b8ffbe",
+  "data/mixes/problem/aimed-all-real-1000/train.jsonl": "2e635e7f41430c50751334f82dbd624c8828236ebf22a898167cff9f93584df0",
+  "data/mixes/problem/aimed-all-real-500/train.jsonl": "ec564c66ad06df3f770e27312ef2dc94667983f742018eb2eb2f72c35cfc5dd4",
+  "data/mixes/problem/aimed-sel-real/train.jsonl": "14576b0b755c7b641b57930cf4e904a9033417140436d5cd2a086a75a8de87d0",
+  "data/mixes/problem/aimed-sel-real-1000/train.jsonl": "1268d82feecd25ad6debb13be49b3ffc5df6633e96ba8a50ee1e046e58e9a27c",
+  "data/mixes/problem/aimed-sel-real-500/train.jsonl": "e9c519f1bae9bc6ff2b45d85baa859914b5f37ba58eb2ebdebaac2ff923ebc0a",
   "data/mixes/problem/real-1500/train.jsonl": "f1d27f97617e87842ae49224889e444c4db4bedcbed46c00b53554516e88a97c",
   "data/mixes/problem/real-5000/train.jsonl": "38ea90eba010ab92d16ed3b8f7706e77f540f6103e61d953cbebc52dc7be0d85",
   "data/mixes/problem/real-all-syn-1500/train.jsonl": "f593e48b9d0e446cd6493cfd8f95fc1b3494746abf31ffd1b6beb5493769ab7b",
@@ -5888,6 +6083,9 @@
   "distil/problem/train_real.jsonl": "3003ea16abfbeca106b259c0a3ccc93326a2f2e65805b431643d517f161d861d",
   "distil/runs/activity/synthetic-data-generation-train/mix-3000/output/train.jsonl": "5eb080aca95b19c0d83eaff69508f7783037d87a5b4b497464c7fb5eb0ff4ebc",
   "distil/runs/activity/synthetic-data-generation-train/smoke-1/output/train.jsonl": "33a7bf2989754ebfc0c5169846eceed913af6a6fe7264cb03cb898525dca63a9",
+  "distil/runs/problem/synthetic-data-generation-train/aimed-full-1/output/train.jsonl": "d4eba2578e4aa1e4c81d8c94b40dbec013ad3553fd089af6fc14b382bed84076",
+  "distil/runs/problem/synthetic-data-generation-train/aimed-smoke-1/output/train.jsonl": "0b2e55417720c29a1b14e17742ab9d145fb10dadafeff0cf7a38b8fb695ef77f",
+  "distil/runs/problem/synthetic-data-generation-train/aimed-smoke-2/output/train.jsonl": "4854b1d4f0a044e46c7b1352edbe0d4609078260e792a71a1d62c77831ba1821",
   "distil/runs/problem/synthetic-data-generation-train/mix-3000/output/train.jsonl": "7b6fad219f522c7708f901de13e7d05b42b677e5477dcca065af36fea90ac751",
   "distil/runs/problem/synthetic-data-generation-train/smoke-1/output/train.jsonl": "c3cfd83f18ad6d8abd2f1f080d8d3e268e0ee899961590a580128bad23162a51",
   "logs/verification/work/metrics/base-activity-grammar400.jsonl": "5b12e4a1ddb0fc7620c6f653a175982e0480309e3c0e47a44d3b9fb8465e1edf",
@@ -5968,6 +6166,7 @@
   "<local runs>/activity-base-test-wells.jsonl": "3ecfe759bff3ecc1b215c0b95d47f8b7f1bf46c01bd1bb024e25477d9b50c95f",
   "<local runs>/problem-base-test-wells.jsonl": "553df42c86ac06b8fddd2f662737f75af46833d1ac85a68dc5d251af3716f227",
   "<local runs>/runs.json": "8faea7fe000173b9a5b7d3b0df8a9ea115deb1f2824e2da14cfa9e89fdcc3a12",
+  "<local runs>/problem-aimed-selection.json": "03898de5248d8a410cd7963ce4aa366dc9a78522280366b3343d03016aae64bf",
   "<local runs>/test-probabilities.jsonl": "898f4db53f908f84ebb1188f62be961f4012214d057f1a0fcffebe47569d742e",
   "<local runs>/validation-probabilities.jsonl": "0e21b1d106c273902af8f82efea657832e283424258e767cf71aa88206757a47",
   "logs/verification/work/metrics/m5-refresh/test-probabilities.jsonl": "a63b020e740028cad8326683869005c7dfebe2f5999a7824f92795e7e46f2002",

@@ -68,3 +68,20 @@ def test_activity_mutators_cover_exactly_the_described_labels() -> None:
 def test_activity_labels_match_the_prepared_label_list() -> None:
     labels = sorted(json.loads(LABELS_FILE.read_text())["labels"])
     assert sorted(described_labels("activity")) == labels
+
+
+def test_aimed_generation_keeps_the_trained_prompt_and_judge() -> None:
+    aimed = json.loads((ROOT / "distil" / "problem" / "aimed" / "job_description.json")
+                       .read_text())
+    assert set(aimed) <= JOB_FIELDS
+    for field in ("task_description", "llm_as_a_judge_instructions"):
+        assert aimed[field] == job("problem")[field]
+
+
+def test_aimed_generation_config_differs_from_the_shipped_one_only_in_synthgen() -> None:
+    aimed = yaml.safe_load((ROOT / "distil" / "problem" / "aimed" / "config.yaml").read_text())
+    shipped = config("problem")
+    assert {k: v for k, v in aimed.items() if k != "synthgen"} == {
+        k: v for k, v in shipped.items() if k != "synthgen"}
+    values = aimed["synthgen"]["mutators"][0]["values"]
+    assert {value.rsplit(" ", 1)[-1] for value in values} == {"problem", "ok"}

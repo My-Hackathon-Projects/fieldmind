@@ -1,0 +1,42 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3-0.6B
+  teacher_model_name: zai.glm-5.3-low-thinking
+  llm_num_parallel_requests: 32
+tuning:
+  num_train_epochs: 3
+  per_device_train_batch_size: 16
+  gradient_accumulation_steps: 1
+  learning_rate: 2e-4
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-low-thinking
+synthgen:
+  train_generation_target: 1200
+  validation_instructions: >-
+    Decide the label of the last entry yourself from the task description and the earlier
+    entries before reading the answer. Reject the example if any of these holds: your label
+    differs from the answer; the answer is anything other than exactly 'problem' or 'ok'; the
+    user message does not follow the format 'Earlier entries in this report:', two entries
+    numbered '1.' and '2.', a blank line, then 'Entry to classify:' and the entry; any entry is
+    written all or mostly in upper case; an entry names its own label, or calls the work a
+    problem, non-productive time, NPT or downtime; the answer is 'problem' but the entries show
+    only planned work, a drill, a test that passed or a flow check with the well static; the
+    answer is 'ok' but the last entry describes a kick or gain, stuck pipe, overpull that was not
+    planned, losses, or an operation that failed.
+  mutators:
+    - name: case
+      method: adaptive
+      description: which kind of entry the last entry is, and so its label
+      values:
+        - "a last entry describing a kick or well control event: a pit gain, flow seen on a flow check, the well shut in on the BOP, or an influx circulated out through the choke, so the correct label is problem"
+        - "a last entry describing stuck pipe, tight hole with an overpull given in tonnes well above normal drag, a pack-off, or jarring or working the pipe free, so the correct label is problem"
+        - "a last entry describing mud losses to the formation with a rate in m3/hr or l/hr, partial or total loss of returns, or pumping an LCM pill against losses, so the correct label is problem"
+        - "a last entry describing an operation or a test that failed and had to be repeated: a pressure test that did not hold, a tool that did not set or open downhole, or a run that was aborted, so the correct label is problem"
+        - "a last entry that reads like a routine step (circulating, reciprocating the string, waiting, pulling out slowly, monitoring the well) while the two earlier entries show a kick, stuck pipe, losses or a failure that is not yet solved, so the correct label is problem"
+        - "a last entry describing a planned kick drill, trip drill, BOP drill or choke drill held with the crew, so the correct label is ok"
+        - "a last entry describing a routine flow check or pit check that shows the well static with no gain, so the correct label is ok"
+        - "a last entry describing a planned pressure test, BOP test or inflow test that held and passed, so the correct label is ok"
+        - "a last entry describing planned work that pulls or sets weight on purpose, such as confirming a packer, hanger or anchor is set with a small overpull, or recording up and down weights, so the correct label is ok"
+        - "a last entry describing planned drilling, tripping, circulating or casing work going normally, with depths, flow rates or weights, so the correct label is ok"
+        - "a last entry describing normal planned work after a problem was solved, where the earlier entries show the problem ending (pipe worked free, losses cured, well killed and static), so the correct label is ok"
+      target_distribution: [2, 2, 2, 1, 2, 4, 5, 4, 4, 6, 4]

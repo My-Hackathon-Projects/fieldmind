@@ -63,6 +63,26 @@ Every number comes from `make evaluate`, which recomputes it from the raw predic
 [results/metrics.json](results/metrics.json). Chart:
 [docs/figures/contestants.png](docs/figures/contestants.png).
 
+## What the crews' labels taught us
+
+In the training wells the crews labelled as ok 71% of the entries with an overpull of 20 tonnes or
+more (54 of 76) and 81% of the entries with a kick or another well control term such as an influx,
+a pit gain or a shut-in (88 of 108), counted with the same word rules as the safety terms. We
+tried to teach the model otherwise with 500 or 1,000 teacher-written rows aimed at kicks, stuck
+pipe, losses and overpull, trained each recipe twice, and compared them on four training wells
+the candidates never trained on (5,128 entries, 334 report-days):
+
+| Training data (two runs each) | Mean MCC | Mean false alarms per report-day |
+| --- | --- | --- |
+| Crew rows only | 0.441 | 0.192 |
+| Crew rows plus 500 aimed rows | 0.422 | 0.225 |
+| Crew rows plus 1,000 aimed rows | 0.447 | 0.207 |
+
+The largest gap between two runs of the same recipe is 0.012 MCC, so no top-up beats crew rows
+alone beyond the noise. So the model learns the crews' convention, and the safety layer flags
+what that convention leaves out; the aimed top-up was not shipped because it did not beat real
+rows alone beyond the noise. Details: [docs/model.md](docs/model.md), section 12.
+
 ## Documentation
 
 - [docs/model.md](docs/model.md): data, split, teacher rounds, every training iteration, synthetic

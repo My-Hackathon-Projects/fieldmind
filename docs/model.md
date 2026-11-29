@@ -603,6 +603,100 @@ and no total is given. It was not re-checked.
 A retrain of one Qwen3-0.6B student on every real row costs about $1.35 for both tasks, the figure
 the estimates in [changes-required.md](changes-required.md) use.
 
+## 12. Iteration 3: an aimed top-up for the problem model (29 November 2026, not shipped)
+
+**Why.** The problem model alone says ok to most plain kicks and overpull (section 7) because the
+crews flag mostly equipment trouble [crew_convention]. Counted with the safety-term matcher of
+`server/safety.py` (whole words, drills and other senses of a word left out, negations ignored,
+overpull only at 20 tonnes or more and not when a tool is being set or tested), the crews in the
+training wells labelled ok 71% of the entries with an overpull (54 of 76), 81% of those with a
+well control term such as a kick, influx, gain or shut-in (88 of 108), 56% of those with a stuck
+pipe term (69 of 124) and 77% of those with a loss term (214 of 277). The word "kick" itself
+appears in only 3 such entries; counted as a plain word it appears in 50 entries, 47 of them ok,
+but most of those are kick drills and kicked-off sidetracks, so that 94% says little. The safety
+terms cover the gap today at the cost of false alarms. The question: can a few hundred teacher-written rows aimed at kicks, stuck
+pipe, losses and overpull teach the model itself to flag them, without losing what it learned
+from the crews?
+
+**What changed.** One generation on the all-real Dataset (ea6bde64), with new generation
+instructions, validator and mutator, and the trained system prompt unchanged
+([distil/problem/aimed/](../distil/problem/aimed/); a test checks that its task description and
+judge equal the shipped ones). The mutator `case` has 11 values written by hand from the task
+description's categories: five problem cases (a kick or well control event; stuck pipe or
+overpull given in tonnes; losses with a rate; a failed or repeated operation or test; a
+routine-looking step while the two earlier entries show an unsolved problem) and six ok
+look-alikes (kick, trip, BOP and choke drills; static flow checks; passed tests; planned pulls
+such as confirming a packer is set; normal work; normal work after a solved problem), weighted
+about 1 problem to 3 ok, adaptive. The instructions ask for the trained input format with two
+earlier entries, sentence case and crew shorthand; the validator re-derives the label and rejects
+rows with a non-label answer, another format, upper case, an entry that names its label, and
+problem or ok rows the entries do not support. Two 128-row smoke runs were read row by row
+against training-well rows; the second fixed polished prose and repeated kick wording. The full
+run added 1,201 rows; a local filter (`pipeline/evaluation/aimed_mixes.py`) kept 1,187 (346
+problem) after dropping rows with an upper-case line (9), another format (4) or a non-label answer
+(1), and drops any row with a line that repeats a test-well or validation-slot entry (none did).
+No test-well text was used for seeds, values, prompts, the validator or thresholds.
+
+**How it was selected.** On training wells only, with the four validation slots of section 7
+(F-5, F-7, F-9, F-14) left out of training, so every candidate is scored on 5,128 entries it never
+saw. Three recipes, each trained twice with the shipped configuration (the second run with
+`random_seed` 124): every other real training row (14,362, the control), plus the first 500 kept
+aimed rows, plus the first 1,000. The rule, written in the run log before any training: an aimed
+recipe must beat the control's mean entry MCC by more than the largest gap between two runs of
+one recipe, with mean false alarms per report-day at most the control's plus 0.1; otherwise the
+control wins and no new model is built. Each run was merged, converted and quantised to Q8_0 as
+`make gguf` does and scored on the laptop, model alone at P(problem) 0.5
+(`python -m pipeline.evaluation.candidates select`, copied into results/metrics.json by
+`make evaluate` [selection]; 334 report-days, 181 crew events):
+
+| Training data | Run | MCC | F1 | Precision | Recall | Events caught | False alarms per report-day |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Real rows (control) | 1 | 0.443 | 0.457 | 0.665 | 0.348 | 135 (75%) | 0.156 |
+| Real rows (control) | 2 | 0.439 | 0.464 | 0.628 | 0.368 | 135 (75%) | 0.228 |
+| Real plus 500 aimed | 1 | 0.416 | 0.440 | 0.610 | 0.344 | 140 (77%) | 0.228 |
+| Real plus 500 aimed | 2 | 0.428 | 0.451 | 0.626 | 0.352 | 136 (75%) | 0.222 |
+| Real plus 1,000 aimed | 1 | 0.443 | 0.462 | 0.650 | 0.358 | 139 (77%) | 0.192 |
+| Real plus 1,000 aimed | 2 | 0.451 | 0.474 | 0.643 | 0.375 | 137 (76%) | 0.222 |
+
+Mean MCC: control 0.441, plus 500 0.422, plus 1,000 0.447; the largest run-to-run gap is 0.012.
+The 1,000-row top-up is 0.006 above the control, inside that noise, and the 500-row top-up is
+below it, so neither qualifies and the control wins. Events caught rise by about 3 of 181 with
+either top-up, also within the spread of the runs.
+
+**The demo lines.** P(problem) of the model alone, each line sent with no earlier entries
+(shipped model; then the two runs of each recipe):
+
+| Line | Shipped | Control | Plus 500 | Plus 1,000 |
+| --- | --- | --- | --- | --- |
+| Overpull 25 tonnes, worked pipe free (docs/demo.md) | 0.001 | 0.001, 0.002 | 0.139, 0.198 | 0.973, 0.007 |
+| Top drive failure, repaired | 0.996 | 0.993, 0.982 | 0.983, 0.963 | 0.939, 0.996 |
+| Drilled 8 1/2 in hole | 0.000 | 0.000, 0.000 | 0.000, 0.000 | 0.000, 0.000 |
+| Flow checked well, 400 l/hr static loss | 0.007 | 0.003, 0.011 | 0.046, 0.003 | 0.003, 0.018 |
+| Took 2 m3 gain, shut in well (written for this check) | 0.000 | 0.000, 0.000 | 0.014, 0.005 | 0.011, 0.226 |
+| Flow check positive, closed BOP (written for this check) | 0.003 | 0.001, 0.005 | 0.002, 0.001 | 0.079, 0.475 |
+| Pipe stuck, jarred, no movement (written for this check) | 0.473 | 0.956, 0.874 | 0.986, 0.902 | 0.981, 0.985 |
+| Lost total returns, losses 15 m3/hr (written for this check) | 0.952 | 0.795, 0.995 | 0.993, 0.992 | 0.998, 0.997 |
+| Held kick drill (ok look-alike) | 0.002 | 0.000, 0.001 | 0.001, 0.004 | 0.002, 0.001 |
+| Flow checked well, static (ok look-alike) | 0.004 | 0.001, 0.001 | 0.001, 0.000 | 0.001, 0.001 |
+| BOP pressure test ok (ok look-alike) | 0.001 | 0.004, 0.004 | 0.001, 0.005 | 0.001, 0.000 |
+
+The top-up moves kicks and overpull in single runs only (overpull 0.973 in one run of the
+1,000-row recipe and 0.007 in the other): the 291 aimed problem rows in that recipe do not
+outweigh the crew rows that call the same wording ok (54 of the 76 training-well entries with an
+overpull of 20 tonnes or more). The look-alikes stay ok in every run.
+
+**Result.** Not shipped, by the rule fixed in advance. No model was trained on every well, the
+test wells were not scored, and no serving file changed; the shipped problem model and the safety
+terms stay as in section 7. A side result: on the control runs, which never trained on the
+validation slots, the existing threshold rule picks 0.15 rather than the shipped 0.25, and at 0.25
+the model alone raises 0.30 and 0.37 false alarms per report-day there, close to the 0.30 the
+shipped model raises on the test wells ([changes-required.md](changes-required.md) item 4).
+
+**Cost.** Quoted by `--dry-run` before each job: two smoke runs $0.30 each, the generation $2.73,
+the six trainings $0.49 to $0.51 each ($3.00), $6.33 in all. The balance fell from $229.38 to
+$226.41 by the end of the work; the platform may still bill the rest. Run log:
+`distil/runs/problem/log.md`, section "Memorable workstream 1".
+
 ## Reproduce
 
 ```bash
