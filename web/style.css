@@ -286,9 +286,10 @@ h3 {
   border-radius: var(--radius-lg);
 }
 
-/* Clear of the top bar when a card or a cited entry is scrolled to. */
+/* Clear of the top bar when a card, a cited entry or the asked question is scrolled to. */
 .card,
-.entry {
+.entry,
+.asked {
   scroll-margin-top: 88px;
 }
 
