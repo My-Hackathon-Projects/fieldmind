@@ -1,10 +1,14 @@
 const TOKEN_KEY = "fieldmind.token";
-const SERVICE_UNAVAILABLE = 503;
 export const UNREACHABLE = 0;
 export const SERVER_DOWN_EVENT = "fieldmind:server-down";
 export const UNPAIRED_EVENT = "fieldmind:unpaired";
 export const LAPTOP_EVENT = "fieldmind:laptop";
 const UNAUTHORIZED = 401;
+const NOT_FOUND = 404;
+const CONTENT_TOO_LARGE = 413;
+const UNPROCESSABLE = 422;
+const SERVICE_UNAVAILABLE = 503;
+const MS_PER_S = 1000;
 // Longer than the server's own model timeouts, so its 503 arrives before the phone gives up.
 const REQUEST_TIMEOUT_MS = 90000;
 
@@ -64,11 +68,11 @@ function errorMessage(path, status, detail) {
     case UNAUTHORIZED:
       return "Not paired with this laptop, or the pairing changed. Scan the pairing QR code again, "
         + "or paste the pairing address at the top.";
-    case 404:
+    case NOT_FOUND:
       return `${path} is not available on this server yet.`;
-    case 413:
+    case CONTENT_TOO_LARGE:
       return "The recording is too large. Record a shorter message.";
-    case 422:
+    case UNPROCESSABLE:
       return `The server rejected the input: ${detail || "invalid request"}.`;
     case SERVICE_UNAVAILABLE:
       return `${detail || "A model server is not reachable"}. Start it on the laptop and retry.`;
@@ -100,7 +104,8 @@ export async function request(path, { method = "GET", json, body, as = "json" } 
   } catch (err) {
     setReachable(false);
     if (err.name === "TimeoutError") {
-      throw new ApiError(`${path} did not answer in ${REQUEST_TIMEOUT_MS / 1000} s.`, UNREACHABLE);
+      throw new ApiError(`${path} did not answer in ${REQUEST_TIMEOUT_MS / MS_PER_S} s.`,
+        UNREACHABLE);
     }
     throw new ApiError(`Cannot reach the laptop (${err.message}). Check the Wi-Fi.`, UNREACHABLE);
   }
