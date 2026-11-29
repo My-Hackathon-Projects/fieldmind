@@ -8,7 +8,8 @@ phone, why it was done, and what it scored. Every measured number below comes fr
 and prediction files and writes [results/metrics.json](../results/metrics.json); its section name
 is given in brackets, for example [lift]. Settings (seeds, thresholds, row caps) come from the code
 and configs named next to them, and the few figures from elsewhere name their source (the distil
-labs run logs, the recorded spend in training-log.md, the verification report). Changes that would need a retrain or a decision are in
+labs run logs, the spend recorded from the platform in section 11, the verification run of 28
+November 2026). Changes that would need a retrain or a decision are in
 [changes-required.md](changes-required.md).
 
 ```mermaid
@@ -78,10 +79,10 @@ activity headline is accuracy.
 GLM-5.3 (low thinking) is the teacher. Its prompt (the job description) was written in two rounds,
 each scored twice on the 400 rows to measure the run-to-run noise [methods]:
 
-| Round | What changed | Activity accuracy (two runs) | Problem F1 (two runs) |
-| --- | --- | --- | --- |
-| 1 | Label definitions from the most distinctive words per label | 0.427, 0.425 | 0.390, 0.392 |
-| 2 | Every boundary stated, the crew codes inside `other` listed; two crew conventions for problems | 0.505, 0.505 | 0.403, 0.373 |
+| Round | What changed | Activity accuracy (two runs) | Problem F1 (two runs) | Cost, both tasks (section 11) |
+| --- | --- | --- | --- | --- |
+| 1 | Label definitions from the most distinctive words per label | 0.427, 0.425 | 0.390, 0.392 | $6.56 |
+| 2 | Every boundary stated, the crew codes inside `other` listed; two crew conventions for problems | 0.505, 0.505 | 0.403, 0.373 | $6.56 |
 
 Round 2 was kept and frozen: activity gained 8 points against a run spread under 1 point; problem
 F1 stayed within the noise while accuracy rose from 0.71 to 0.77. The two round-2 runs agree on
@@ -91,13 +92,13 @@ F1 stayed within the noise while accuracy rose from 0.71 to 0.77. The two round-
 
 Each iteration changed one thing against the one before. Scores on the 400 rows [methods]:
 
-| Step | Change | Student | Activity accuracy / macro-F1 | Problem F1 (MCC) |
-| --- | --- | --- | --- | --- |
-| Iteration 1 | Train on real crew labels, capped per label (6,338 activity and 5,341 problem rows, per the run logs) | Qwen3-0.6B | 0.448 / 0.428 | 0.400 (0.292) |
-| Iteration 1 | Same data | Qwen3.5-0.8B | 0.537 / 0.497 | 0.435 (0.340) |
-| Iteration 2 | Remove the cap: every real training entry, 19,490 rows | Qwen3-0.6B | 0.640 / 0.602 | 0.390 (0.361), **shipped problem model** |
-| Iteration 2 | Same data | Qwen3.5-0.8B | 0.603 / 0.573 | 0.439 (0.420) |
-| Sweep | Every real row plus 500 synthetic rows (19,990 rows) | Qwen3-0.6B | 0.637 / 0.662, **shipped activity model** | n/a |
+| Step | Change | Student | Activity accuracy / macro-F1 | Problem F1 (MCC) | Cost, both tasks (section 11) |
+| --- | --- | --- | --- | --- | --- |
+| Iteration 1 | Train on real crew labels, capped per label (6,338 activity and 5,341 problem rows, per the run logs) | Qwen3-0.6B | 0.448 / 0.428 | 0.400 (0.292) | $0.42 |
+| Iteration 1 | Same data | Qwen3.5-0.8B | 0.537 / 0.497 | 0.435 (0.340) | $0.42 |
+| Iteration 2 | Remove the cap: every real training entry, 19,490 rows | Qwen3-0.6B | 0.640 / 0.602 | 0.390 (0.361), **shipped problem model** | $1.35 |
+| Iteration 2 | Same data | Qwen3.5-0.8B | 0.603 / 0.573 | 0.439 (0.420) | $1.35 |
+| Sweep | Every real row plus 500 synthetic rows (19,990 rows) | Qwen3-0.6B | 0.637 / 0.662, **shipped activity model** | n/a | not recorded |
 
 Removing the cap was the largest single gain (activity accuracy 0.448 to 0.640 for the 0.6B
 student). The 0.6B student was kept for both tasks because no larger student beats it beyond the
@@ -105,13 +106,44 @@ training noise and it is the size that fits the phone (Ablation below). Training
 by training the same data twice: 3.3 points of activity accuracy (0.640 and 0.608), 7.1 points of
 problem F1 (0.439 and 0.368, the 0.8B student) [methods].
 
+**The data-mix sweep.** The question: how much teacher-written data should sit next to the crews'
+labels? The same student was trained on a ladder of mixes, each scored on the 400 rows. The
+synthetic rows come from one 3,000-row generation per task on the all-real dataset (3,009 activity
+and 3,040 problem rows kept, per the run logs), so the mixes differ only in how many rows they use.
+The rule, fixed before the results: a mix counts as better only if it beats every real row by more
+than the training noise. These points are measurements, not steps of the shipped lineage, which
+only ever added rows [methods]:
+
+| Training data | Activity, Qwen3-0.6B: accuracy / macro-F1 | Problem, Qwen3.5-0.8B: F1 (precision), MCC |
+| --- | --- | --- |
+| 1,500 real rows | 0.450 / 0.468 | 0.239 (0.306), 0.150 |
+| 5,000 real rows | 0.525 / 0.492 | 0.326 (0.467), 0.268 |
+| Every real row, two runs | 0.640 / 0.602 and 0.608 / 0.576 | 0.439 (0.692), 0.420 and 0.368 (0.700), 0.370 |
+| 1,500 synthetic rows | 0.368 / 0.291 | 0.314 (0.216), 0.168 |
+| Every synthetic row | 0.398 / 0.300 | 0.278 (0.202), 0.119 |
+| Every real row plus 500 synthetic, two runs for activity | 0.637 / 0.662 and 0.618 / 0.621 | 0.375 (0.625), 0.353 |
+| Every real row plus 1,500 synthetic | 0.615 / 0.591 | 0.462 (0.818), 0.472 |
+| Every real row plus every synthetic row | 0.593 / 0.560 | 0.390 (0.714), 0.390 |
+
+What it settled: real labels stay the base. More real rows kept helping up to every row (activity
+0.450, 0.525, 0.640), synthetic-only students score lowest on activity and flag problems with the
+lowest precision (0.20 to 0.22), and 1,500 or more synthetic rows on top of every real row lower
+activity accuracy. On problems no mix beats every real row by more than the 7-point noise. The
+500-row top-up was kept for activity; section 10 shows its gain rests on three test rows.
+
 ## 5. Synthetic data and teacher bias
 
 **What was generated.** The teacher wrote synthetic rows from seed rows of the training wells (40
 per activity label, 100 per problem label), steered by mutators (which label or problem case, how much context)
 and filtered by a validator (the same teacher re-labels each row and rejects disagreements,
 non-labels and malformed inputs). Configs: `distil/<task>/config.yaml`; runs:
-`distil/runs/*/synthetic-data-generation-train/`.
+`distil/runs/*/synthetic-data-generation-train/`. Each mutator adds one line, "Generated examples
+should be ...", to every generation prompt: for activity, the label (16 values, uniform) and the
+context (two earlier entries, one, none, or all upper case, weighted 4 : 2 : 1 : 1); for problems,
+the case (8 values weighted to equipment failure, stuck pipe, losses or a kick, a failed operation,
+a routine-looking step inside a problem stretch, and three kinds of ok entry). A 128-row smoke run
+came before the first 1,500-row generation of each task; the 3,000-row generations for the
+data-mix sweep went straight to the full run (per the run logs).
 
 **The controls that already exist.**
 
@@ -129,8 +161,8 @@ non-labels and malformed inputs). Configs: `distil/<task>/config.yaml`; runs:
 **Does the student repeat the teacher's mistakes?** A teacher mistake here is a row where both
 round-2 teacher runs give the same wrong label: the kind of mistake its generated rows would carry.
 On those rows we count how often a model gives the teacher's wrong label, the crew's label, or a
-third label, and compare with models that never saw the teacher's output: TF-IDF trained on the
-crews' labels (the chance rate of sharing a mistake on a hard row) and, for activity, the same
+third label, and compare with models that never saw the teacher's output: TF-IDF (word-weight
+features with logistic regression) trained on the crews' labels (the chance rate of sharing a mistake on a hard row) and, for activity, the same
 Qwen3-0.6B trained on every real row and no generated row [teacher_errors]:
 
 | Task | Model | Teacher mistakes | Repeats the teacher | Gives the crew label | Another label | Paired test against the student (exact McNemar) |
@@ -246,7 +278,7 @@ marginal cost.
 | **FieldMind on the laptop** | **0.655** | **0.627** | **0.386** | **0.593** | 0.286 | **43 / 87 ms; 29 / 44 ms** | **610 MiB each** | **none** | **yes** |
 
 Every row was scored on the same 400 rows (`rows_sha256` in [contestants] and [lift]). The cloud
-costs come from `docs/training-log.md` (Spend): four 400-row GLM-5.3 runs cost $6.56, and six
+costs come from the recorded spend (section 11): four 400-row GLM-5.3 runs cost $6.56, and six
 400-row runs of GPT-6.1 Terra, Kimi K3.1 Pro and Claude Sonnet 5.5 together cost $19.48; they
 include whatever the platform bills around an evaluation. Local models have no marginal cost on a
 laptop the crew already has. Laptop timings: one request at a time, warm, load average 3.4 to 7.9
@@ -365,6 +397,21 @@ planned maintenance, and two are wrong term matches ("kick stand", and mud pumpe
 lost-circulation material from the tools).
 
 ## 8. Laptop, quantisation and latency
+
+**The laptop path.** distil labs delivers a LoRA (low-rank adaptation) adapter of rank 64 on the
+attention query and value projections. `make gguf TASK=<task> SLM=<id>` downloads it with the
+distil CLI (`distil slm download`), unpacks it, merges it into Qwen3-0.6B with the PEFT
+(parameter-efficient fine-tuning) library (`pipeline/inference/merge_lora.py`), converts the merged
+weights to an F16 GGUF file (llama.cpp's model format) with `convert_hf_to_gguf.py` and quantises
+that to Q8_0 (8-bit weights) with `llama-quantize`: 639,446,880 bytes (610 MiB) per classifier.
+llama-server serves each file on 127.0.0.1 with the trained system prompt (read from
+`distil/<task>/job_description.json`), thinking switched off as in training, and a grammar that
+allows only the labels. Every file in that
+chain, from the downloaded `model.tar` to the shipped Q8_0, is recorded by sha256 in
+[distil/provenance.json](../distil/provenance.json); `make check-requirements` re-hashes them,
+and a rebuild from `model.tar` reproduced both shipped files byte for byte. Against the base
+Qwen3-0.6B, 56 of 310 tensors differ in each shipped file, exactly the adapter's targets
+([requirements.md](requirements.md), PROOF-1 to PROOF-6).
 
 **Laptop against platform** [parity]. distil labs samples its answers (temperature 0.7, top_p 0.8
 for the Qwen3 students); the laptop takes the most likely label under a grammar that only allows
@@ -492,10 +539,11 @@ TF-IDF, 0.488 for GPT-6.1 Terra, 0.483 for Kimi, and 0.476 and 0.466 for the two
 [contestants].
 
 **Label noise.** The scores are against the crews' own labels, which are noisy. A one-reader review
-in the verification report found the crew's activity code plainly wrong on about 4% of 50 random
-test entries, with a systematic habit of coding trips as drilling, and about a third of the shipped
-models' errors are entries whose label only follows from the surrounding stretch of the report
-(docs/verification.md, 1.2.5). No test label was changed.
+in the verification run of 28 November 2026 found the crew's activity code plainly wrong on about
+4% of 50 random test entries, with a systematic habit of coding trips as drilling, and about a
+third of the shipped models' errors are entries whose label only follows from the surrounding
+stretch of the report (not recomputed by `make evaluate`; notes in the git-ignored
+`logs/verification/part1-data.md`). No test label was changed.
 
 **Is the 500-row synthetic top-up justified?** Two training runs of each mix [synthetic_top_up]: every real row scores
 0.640 and 0.608 accuracy (mean 0.624), every real row plus 500 synthetic rows 0.637 and 0.618
@@ -504,6 +552,23 @@ scored rows the means are 0.604 and 0.611: the gain sits in the three single-row
 waiting on weather, rig up and down). The top-up does not hurt and does not copy the teacher's
 mistakes (section 5), but the evidence for keeping it is three test rows; dropping it is a free
 option ([changes-required.md](changes-required.md) item 3).
+
+## 11. Cost
+
+The spend was read from the distil labs platform at 16:40 on 28 November 2026 and not updated after
+that, so the later runs (the data-mix sweep and its 3,000-row generations among them) are not in it
+and no total is given. It was not re-checked.
+
+| Item | Spend |
+| --- | --- |
+| Teacher rounds (2 rounds, 4 runs of 400 rows each) | $13.12 |
+| Large-model comparisons: first prompt $10.66, frozen prompt with Kimi K3.1 Pro $19.48 | $30.14 |
+| Synthetic data smoke runs | $0.61 |
+| Synthetic data generations | $13.97 |
+| Trainings (the four iteration 1 and 2 students in section 4) | $3.54 |
+
+A retrain of one Qwen3-0.6B student on every real row costs about $1.35 for both tasks, the figure
+the estimates in [changes-required.md](changes-required.md) use.
 
 ## Reproduce
 
