@@ -126,17 +126,17 @@ export function levelAt(frames, seconds) {
   return frames[Math.floor((seconds * MS_PER_S) / FRAME_MS)] ?? 0;
 }
 
-export function createOrbView(button, caption) {
+// sphere draws the orb (sphere.js): it is told the view and the live loudness.
+export function createOrbView(button, caption, sphere) {
   return {
     show(shown) {
       const { label, caption: text } = orbText(shown);
       button.dataset.state = shown;
       button.setAttribute("aria-label", label);
       caption.textContent = text;
+      sphere.setView(shown);
     },
-    level(value) {
-      button.style.setProperty("--level", value.toFixed(LEVEL_DIGITS));
-    },
+    level: (value) => sphere.setLevel(value),
   };
 }
 

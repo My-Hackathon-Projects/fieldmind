@@ -23,6 +23,7 @@ const SHELL = [
   "/js/phonemode.js",
   "/js/recorder.js",
   "/js/speech.js",
+  "/js/sphere.js",
   "/js/status.js",
   "/js/tabs.js",
   "/js/ui.js",

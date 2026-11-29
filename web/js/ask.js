@@ -8,6 +8,7 @@ import {
 } from "./orb.js";
 import { NOTHING_RECORDED, createRecorder } from "./recorder.js";
 import { DEVICE, LAPTOP, SILENT, createDeviceVoice, speechRoute } from "./speech.js";
+import { createSphere } from "./sphere.js";
 import { checkHealth } from "./status.js";
 import {
   SPEECH_AWAY, byId, entryItem, formatMs, showError, showStatus,
@@ -159,7 +160,9 @@ export function initAsk() {
   const away = byId("ask-away");
   const asked = byId("ask-question");
   const voiceToggle = byId("ask-voice");
-  const orb = createOrbView(byId("ask-speak"), byId("orb-caption"));
+  const sphere = createSphere(byId("orb-canvas"),
+    { reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+  const orb = createOrbView(byId("ask-speak"), byId("orb-caption"), sphere);
   const microphone = createMicrophoneLevel();
   const device = createDeviceVoice();
   let state = START;

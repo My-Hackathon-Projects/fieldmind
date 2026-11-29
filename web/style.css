@@ -893,7 +893,7 @@ details[open] > summary::before {
   position: absolute;
   inset: 0 -20%;
   z-index: -1;
-  background: radial-gradient(closest-side at 50% 58%, #0b1028 0%, rgb(5 8 22 / 85%) 55%,
+  background: radial-gradient(closest-side at 50% 56%, #05090f 0%, rgb(5 9 15 / 85%) 55%,
     transparent 100%);
   pointer-events: none;
 }
@@ -993,17 +993,14 @@ details[open] > summary::before {
   border-radius: var(--pill);
 }
 
-/* The orb: a dark, softly defocused sphere lit from inside by slowly turning lobes of blue,
-   violet, pink and a little ember, inside one faint ring of ticks. --level (0 to 1) is the live
-   microphone or answer loudness. */
+/* The orb: Travis as a sphere of cyan points, drawn on a canvas by sphere.js. The sphere
+   fills 76% of the canvas; the rest leaves room for the points to swell. */
 
 .orb {
-  --level: 0;
-  --sphere: min(58vw, 270px);
-  --turn: 10s;
+  --sphere: min(55vw, 256px);
   position: relative;
-  width: calc(var(--sphere) * 1.6);
-  height: calc(var(--sphere) * 1.6);
+  width: calc(var(--sphere) / 0.76);
+  height: calc(var(--sphere) / 0.76);
   margin: 0 auto var(--space-2);
   padding: 0;
   border: 0;
@@ -1022,147 +1019,28 @@ details[open] > summary::before {
 }
 
 .orb:focus-visible {
-  outline-offset: -6%;
+  outline-offset: -4%;
 }
 
-.orb > span,
-.orb > svg,
-.orb-sphere,
-.orb-sphere > span,
-.orb-lobes > span {
+.orb-canvas,
+.orb-glow {
   position: absolute;
-  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
   pointer-events: none;
 }
 
-.orb-ticks {
-  inset: 0;
-  border-radius: 50%;
-  background: repeating-conic-gradient(rgb(150 170 230 / 40%) 0deg 0.7deg, transparent 0.7deg 3deg);
-  -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 87%, #000 95%, transparent 96%);
-  mask: radial-gradient(closest-side, transparent 86%, #000 87%, #000 95%, transparent 96%);
-  opacity: 0.3;
-  transition: opacity var(--slow) ease;
-  animation: spin 140s linear infinite reverse;
-}
-
-/* The light the sphere spills onto the ground around it. */
+/* A faint cyan glow at the limb, where the points are densest. */
 .orb-glow {
-  inset: 4%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(90 70 255 / 34%) 50%, rgb(255 95 210 / 12%) 72%,
-    transparent 100%);
-  opacity: calc(0.75 + var(--level) * 0.25);
-  transition: opacity var(--fast) ease;
-  animation: breathe 6s ease-in-out infinite alternate;
-}
-
-.orb-level {
-  inset: 18.75%;
-  border-radius: 50%;
-  transform: scale(calc(1 + var(--level) * 0.1));
-  transition: transform var(--fast) ease-out;
-}
-
-.orb-sphere {
-  inset: 0;
-  overflow: hidden;
-  border-radius: 50%;
-  background: radial-gradient(circle, #0c1236 0%, #080b26 60%, #05071a 100%);
-  box-shadow: inset 0 0 calc(var(--sphere) * 0.08) rgb(80 100 255 / 25%),
-    0 0 calc(var(--sphere) * 0.22) rgb(47 75 255 / 18%);
-  /* A soft edge, as if slightly out of focus. */
-  -webkit-mask: radial-gradient(closest-side, #000 92%, transparent 100%);
-  mask: radial-gradient(closest-side, #000 92%, transparent 100%);
-}
-
-.orb-lobes {
-  inset: 0;
-  filter: blur(calc(var(--sphere) * 0.045)) saturate(1.25);
-  animation: spin var(--turn) linear infinite;
-}
-
-/* Each lobe has a white-hot centre and saturated edges, with a slight red and blue fringe. */
-.orb-lobe {
-  border-radius: 50%;
-  mix-blend-mode: screen;
-  box-shadow: calc(var(--sphere) * -0.02) 0 calc(var(--sphere) * 0.04) rgb(255 90 60 / 30%),
-    calc(var(--sphere) * 0.02) 0 calc(var(--sphere) * 0.04) rgb(47 75 255 / 35%);
-}
-
-.orb-lobe-blue {
-  inset: 8% 8% 54% 12%;
-  background:
-    radial-gradient(circle at 56% 62%, #fff 0%, rgb(255 230 250 / 90%) 12%, transparent 34%),
-    linear-gradient(100deg, #2f4bff 0%, #5a3dff 34%, #ff5fd2 66%, #ff5a3c 100%);
-  animation: morph 7s ease-in-out infinite alternate;
-}
-
-.orb-lobe-pink {
-  inset: 56% 14% 8% 16%;
-  background:
-    radial-gradient(circle at 48% 40%, #fff 0%, rgb(255 236 246 / 90%) 12%, transparent 36%),
-    linear-gradient(80deg, #ff5a3c 0%, #ff5fd2 34%, #7b3cff 64%, #2f4bff 100%);
-  animation: morph 9s ease-in-out infinite alternate-reverse;
-}
-
-.orb-lobe-ember {
-  inset: 38% 66% 38% 6%;
-  background: radial-gradient(circle, rgb(123 60 255 / 80%), transparent 70%);
-  animation: morph 8s ease-in-out infinite alternate;
-}
-
-/* The light at the centre, which follows the voice. */
-.orb-core {
-  inset: 32%;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(240 230 255 / 70%), rgb(160 140 255 / 20%) 45%,
-    transparent 70%);
-  opacity: calc(0.12 + var(--level) * 0.88);
-  filter: blur(calc(var(--sphere) * 0.03));
-  transition: opacity var(--fast) ease;
-}
-
-.orb-specks {
-  inset: 0;
-  background:
-    radial-gradient(circle at 30% 62%, rgb(220 230 255 / 70%) 0 0.6px, transparent 1.2px),
-    radial-gradient(circle at 64% 40%, rgb(220 230 255 / 60%) 0 0.5px, transparent 1px),
-    radial-gradient(circle at 46% 74%, rgb(220 230 255 / 50%) 0 0.6px, transparent 1.2px),
-    radial-gradient(circle at 72% 66%, rgb(255 200 230 / 60%) 0 0.5px, transparent 1px),
-    radial-gradient(circle at 38% 34%, rgb(220 230 255 / 50%) 0 0.5px, transparent 1px);
-  animation: drift 12s ease-in-out infinite alternate;
-}
-
-.orb[data-state="listening"] .orb-core {
-  opacity: calc(0.4 + var(--level) * 0.6);
-}
-
-.orb[data-state="listening"] .orb-sphere {
-  box-shadow: 0 0 calc(var(--sphere) * 0.3) rgb(47 75 255 / 35%);
-}
-
-.orb[data-state="thinking"] {
-  --turn: 2.6s;
-}
-
-.orb[data-state="thinking"] .orb-ticks {
-  opacity: 0.12;
-}
-
-.orb[data-state="speaking"] .orb-core,
-.orb[data-state="greeting"] .orb-core {
-  animation: pulse 1.6s ease-in-out infinite;
+  background: radial-gradient(closest-side, transparent 66%, rgb(34 211 238 / 10%) 74%,
+    rgb(34 211 238 / 4%) 84%, transparent 100%);
 }
 
 .orb[data-state="away"] {
   cursor: default;
-  filter: grayscale(0.9) brightness(0.55);
-  opacity: 0.6;
-}
-
-.orb[data-state="away"] * {
-  animation-play-state: paused;
+  filter: grayscale(0.9) brightness(0.6);
 }
 
 .orb-caption {
@@ -1182,31 +1060,6 @@ details[open] > summary::before {
 
   to {
     transform: rotate(1turn);
-  }
-}
-
-@keyframes pulse {
-  50% {
-    transform: scale(1.12);
-  }
-}
-
-@keyframes morph {
-  to {
-    border-radius: 42% 58% 52% 48%;
-    transform: translate(4%, -3%) scale(1.08);
-  }
-}
-
-@keyframes breathe {
-  to {
-    transform: scale(1.06);
-  }
-}
-
-@keyframes drift {
-  to {
-    transform: translate(2%, -2%);
   }
 }
 
@@ -1389,7 +1242,7 @@ details[open] > summary::before {
   }
 
   .orb {
-    --sphere: 286px;
+    --sphere: 272px;
   }
 }
 
@@ -1412,13 +1265,7 @@ details[open] > summary::before {
     scroll-behavior: auto !important;
   }
 
-  .orb-level,
   button:active {
-    transform: none;
-  }
-
-  /* Without motion the orb is a still frame; level and state still change its light. */
-  .orb-level {
     transform: none;
   }
 }

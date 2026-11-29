@@ -135,19 +135,8 @@
         <h2 class="stage-title">Let’s ask Travis</h2>
         <button id="ask-speak" class="orb" type="button" data-state="idle"
                 aria-label="Tap to meet Travis" aria-describedby="orb-caption">
-          <span class="orb-ticks" aria-hidden="true"></span>
           <span class="orb-glow" aria-hidden="true"></span>
-          <span class="orb-level" aria-hidden="true">
-            <span class="orb-sphere">
-              <span class="orb-lobes">
-                <span class="orb-lobe orb-lobe-blue"></span>
-                <span class="orb-lobe orb-lobe-pink"></span>
-                <span class="orb-lobe orb-lobe-ember"></span>
-              </span>
-              <span class="orb-core"></span>
-              <span class="orb-specks"></span>
-            </span>
-          </span>
+          <canvas id="orb-canvas" class="orb-canvas" aria-hidden="true"></canvas>
         </button>
         <p id="orb-caption" class="orb-caption" aria-live="polite">Hi, I’m Travis. How can I
           help you?</p>
