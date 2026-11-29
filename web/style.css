@@ -24,7 +24,7 @@
   /* One calm blue for primary actions, the selected item, links and focus. */
   --blue: #2997ff;
   --blue-fill: #0071e3;
-  --blue-fill-hover: #0077ed;
+  --blue-fill-hover: #0066cc;
   --on-blue: #fff;
   --selected: rgb(255 255 255 / 14%);
   /* Green only for OK, red only for problems and their reasons. */
@@ -335,6 +335,11 @@ h3 {
   border-color: var(--hairline);
   background: var(--selected);
   color: var(--text);
+}
+
+/* The pill is subtle; the blue icon gives the chosen section a cue of at least 3:1. */
+[role="tab"][aria-selected="true"] .icon {
+  color: var(--blue);
 }
 
 .sidebar {
