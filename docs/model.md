@@ -24,7 +24,7 @@ files); Q6_K, Q5_K_M and Q4_K_M are llama.cpp's smaller "K-quant" formats at abo
 flowchart TD
     RAW["Volve daily drilling reports<br/>1,759 reports, 23,447 crew-labelled entries"] --> PREP["Clean and add context<br/>each entry with the 2 entries before it"]
     PREP --> SPLIT{"Split by whole well"}
-    SPLIT -->|"F-10 and F-11 with sidetracks"| TEST["Test wells<br/>3,038 entries, scoring only"]
+    SPLIT -->|"F-10 and F-11 with sidetracks"| TEST["Test wells<br/>3,038 entries, never trained on"]
     SPLIT -->|"every other well"| TRAIN["Training wells<br/>19,490 entries"]
     TEST --> S400["400 scored entries<br/>random sample, seed 7"]
     TRAIN --> TEACHER["Teacher GLM-5.3<br/>2 prompt rounds, zero-shot score"]
@@ -78,7 +78,12 @@ report is in both splits (tested, see Leakage).
 **The 400 scored rows.** distil labs scores on a test file of 400 rows: a simple random sample of
 the 3,038 test-well entries with seed 7, drawn once before any training
 (`distil/<task>/test.jsonl`, `problem_alerts.scored_400`). Every method below is scored on these
-same 400 rows. Three activity labels have a single scored row (waiting on weather, cut, rig up and
+same 400 rows. They were not used for scoring alone: distil labs scored every teacher prompt round
+(section 3), every training iteration, the synthetic top-ups and the student sizes (sections 4 and
+6) on them, and the choices of prompt round 2, the 500-row top-up for activity and the 0.6B
+student followed those scores. No model trained on them, but because the choices did, the 400-row
+figures are optimistic. The other 2,638 test-well entries informed no choice; section 6
+gives the lift on them [clean_holdout]. Three activity labels have a single scored row (waiting on weather, cut, rig up and
 down) and one has four [fragile_labels]; that makes activity macro-F1 on 400 rows fragile, so the
 activity headline is accuracy.
 
@@ -215,6 +220,28 @@ constant or random detector whatever the problem rate; accuracy is not (answerin
 scores 0.86) and neither is F1 (answering "problem" everywhere scores 0.25 at a 14% problem rate,
 and the base model scores 0.24 that way). The McNemar p-value for problems is dominated by the 344
 ok rows, so read the MCC interval first.
+
+**Clean holdout: the test-well entries that informed no choice** [clean_holdout]. The 2,638
+test-well entries outside the 400 scored rows, scored with the same laptop files, prompt and
+grammar (`rows_sha256`
+`5076ef27432b3f392e5144e641d23370cdb07ef32c0799dab81255cae28b79f3`). Only FieldMind, the base model and TF-IDF
+have predictions there; the teacher and the large models were scored on the 400 rows only.
+
+| Method, 2,638 entries | Activity accuracy [95% CI] | Activity macro-F1 [95% CI] | Problem MCC [95% CI] | Problem F1 [95% CI] | Precision | Recall |
+| --- | --- | --- | --- | --- | --- | --- |
+| Qwen3-0.6B before training (laptop) | 0.331 [0.313, 0.349] | 0.092 [0.085, 0.098] | 0.014 [-0.024, 0.046] | 0.225 [0.207, 0.246] | 0.127 | 0.979 |
+| TF-IDF + logistic regression | 0.562 [0.543, 0.580] | 0.527 [0.503, 0.550] | 0.347 [0.293, 0.401] | 0.408 [0.359, 0.459] | 0.498 | 0.345 |
+| **FieldMind on the laptop (Q8_0)** | **0.605 [0.588, 0.623]** | **0.578 [0.553, 0.601]** | **0.395 [0.339, 0.450]** | **0.410 [0.354, 0.465]** | 0.660 | 0.297 |
+
+| Comparison, 2,638 entries | Activity accuracy [95% CI] | Exact McNemar p | Problem MCC [95% CI] | Exact McNemar p |
+| --- | --- | --- | --- | --- |
+| **Lift: FieldMind minus base** | **+0.275 [+0.250, +0.300]**, +83% | 6.0e-96 | **+0.381 [+0.319, +0.450]** | below 1e-300 (stored as 0) |
+| FieldMind minus TF-IDF | +0.044 [+0.024, +0.064] | 8.5e-6 | +0.048 [-0.016, +0.115] | 0.001 |
+
+Against the 400 rows, the activity lift is smaller (+0.275 against +0.330) and the problem lift the
+same (+0.381 against +0.379). The student still beats TF-IDF on activity (macro-F1 +0.051 [+0.027,
++0.076] as well) and ties it on problem MCC, with higher precision (+0.162 [+0.086, +0.238]). The
+McNemar tests are on per-entry correctness, so for problems they are dominated by the ok entries.
 
 **Every method on activity** [methods.activity, comparisons.activity]:
 
