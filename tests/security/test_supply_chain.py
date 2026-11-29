@@ -15,6 +15,7 @@ MAKEFILE = ROOT / "Makefile"
 INSTALL_TARGETS = ("install", "install-build")
 PINNED_ACTION = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
 CHECKOUT = "actions/checkout@"
+READ_ONLY = {"contents": "read"}
 SECRET_SCAN = "gitleaks git"
 FULL_HISTORY = 0
 REQUIREMENT = re.compile(r"^(?P<name>[A-Za-z0-9][\w.-]*)==(?P<version>\S+)")
@@ -53,6 +54,11 @@ def make_recipe(target: str) -> str:
 
 def test_there_is_a_workflow_to_check() -> None:
     assert WORKFLOWS
+
+
+def test_workflows_may_only_read_the_repository() -> None:
+    grants = [yaml.safe_load(workflow.read_text()).get("permissions") for workflow in WORKFLOWS]
+    assert grants == [READ_ONLY] * len(WORKFLOWS)
 
 
 def test_every_action_is_pinned_to_a_full_commit() -> None:
