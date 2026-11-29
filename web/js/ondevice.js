@@ -164,35 +164,29 @@ export function decideProblem(probability, text, rules) {
   return { problem: reasons.length > 0, confidence: probability, reasons, terms };
 }
 
-function loadParams({ threads, gpuLayers = 0, onProgress }) {
+function loadParams(onProgress) {
   return {
     n_ctx: CONTEXT_TOKENS,
     n_parallel: 1,
-    n_gpu_layers: gpuLayers,
+    n_gpu_layers: 0,
     jinja: true,
-    ...(threads ? { n_threads: threads } : {}),
     ...(onProgress ? { progressCallback: onProgress } : {}),
   };
 }
 
-// source is a URL ending in .gguf (cached in OPFS after the first download) or a Blob or File.
-// onDownloaded is called once the file is in the cache, just before it is loaded into memory.
-// chat sends one chat request, in the shape the laptop sends to llama-server, to this model.
-export async function loadModel(source, { onDownloaded = () => {}, ...options } = {}) {
+// url ends in .gguf; the file is cached in OPFS after the first download. onDownloaded is called
+// once the file is in the cache, just before it is loaded into memory. chat sends one chat
+// request, in the shape the laptop sends to llama-server, to this model.
+export async function loadModel(url, { onDownloaded = () => {}, onProgress } = {}) {
   const wllama = new Wllama(ASSETS, { allowOffline: true });
   wllama.setCompat(COMPAT);
-  const params = loadParams(options);
+  const params = loadParams(onProgress);
   const started = performance.now();
   try {
-    if (typeof source === "string") {
-      // What wllama's loadModelFromUrl does, in two steps, so the caller sees where they meet.
-      const cached = await wllama.modelManager.getModelOrDownload({ url: source }, params);
-      onDownloaded();
-      await wllama.loadModel(cached, params);
-    } else {
-      onDownloaded();
-      await wllama.loadModel([source], params);
-    }
+    // What wllama's loadModelFromUrl does, in two steps, so the caller sees where they meet.
+    const cached = await wllama.modelManager.getModelOrDownload({ url }, params);
+    onDownloaded();
+    await wllama.loadModel(cached, params);
   } catch (err) {
     // A phone has little memory: free the workers before a retry loads a second copy.
     await wllama.exit();
@@ -200,7 +194,6 @@ export async function loadModel(source, { onDownloaded = () => {}, ...options } 
   }
   return {
     loadMs: performance.now() - started,
-    threads: wllama.getNumThreads(),
     chat: (body) => wllama.createChatCompletion(body),
     unload: () => wllama.exit(),
   };
