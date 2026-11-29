@@ -33,7 +33,10 @@ from pipeline.requirements.provenance import (
 )
 
 BILLING_COMMAND = "distil billing manage"
-COST_SOURCE = ("the distil labs CLI does not report per-training cost; read it on the billing "
+# A training is charged its estimate when submitted, so a dry run of the same Dataset and config
+# prices it again without starting anything.
+COST_SOURCE = ("the distil labs CLI does not report a past training's cost; price the same Dataset "
+               "and config with distil slm create-from-dataset --dry-run, or read the billing "
                f"page ({BILLING_COMMAND})")
 # Hugging Face module name of a LoRA target: the GGUF tensor kind it becomes.
 GGUF_KINDS = {"q_proj": "attn_q.weight", "k_proj": "attn_k.weight", "v_proj": "attn_v.weight",

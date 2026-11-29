@@ -26,7 +26,7 @@
       "lineage": {
         "parent": "DM5",
         "what": "sweep, Qwen3-0.6B, all real plus 500 synthetic; shipped (GGUF 20:14)",
-        "cost_usd": "not recorded",
+        "cost_usd": "0.69 (dry-run price of the same Dataset and config, 29 Nov)",
         "status": "done, 0.6375 / 0.662",
         "parent_id": "not recorded"
       },

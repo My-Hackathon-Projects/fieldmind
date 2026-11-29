@@ -94,7 +94,8 @@ def test_an_unrecorded_cost_is_left_for_a_person(shipped_root: Path,
 
     assert result.status is Status.MANUAL
     assert ("activity training cost is not recorded in distil/runs/activity/log.md: the distil "
-            "labs CLI does not report per-training cost; read it on the billing page (distil "
+            "labs CLI does not report a past training's cost; price the same Dataset and config "
+            "with distil slm create-from-dataset --dry-run, or read the billing page (distil "
             "billing manage)") in result.how
     assert "distil billing manage" in result.evidence
 
