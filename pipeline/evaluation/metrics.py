@@ -17,6 +17,9 @@ def scores(y_true: Sequence[str], y_pred: Sequence[str],
            positive: str | None = None) -> dict[str, float]:
     """Accuracy and macro-F1 over the reference labels; with a positive class, its F1,
     precision and recall."""
+    if not y_true or len(y_true) != len(y_pred):
+        raise ValueError(f"cannot score {len(y_pred)} predictions against {len(y_true)} labels; "
+                         "both must be the same, non-zero length")
     gold, pred = np.asarray(y_true), np.asarray(y_pred)
     result = {"n": float(len(y_true)), **activity_metrics(gold, pred)}
     if positive is not None:

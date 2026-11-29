@@ -17,6 +17,12 @@ def test_scores_match_hand_computed_values() -> None:
     assert "f1" not in scores(y_true, y_pred)
 
 
+@pytest.mark.parametrize(("gold", "pred"), [([], []), (["a", "b", "a"], ["a"])])
+def test_no_labels_or_a_length_mismatch_is_refused(gold: list[str], pred: list[str]) -> None:
+    with pytest.raises(ValueError, match="same, non-zero length"):
+        scores(gold, pred)
+
+
 def test_prose_answers_count_as_wrong_without_adding_classes() -> None:
     y_true = ["problem", "ok", "ok", "ok"]
     y_pred = ["problem", "ok", "The entry describes routine work", "ok"]
