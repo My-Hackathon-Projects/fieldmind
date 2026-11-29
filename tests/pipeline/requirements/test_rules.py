@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from pipeline.config import ROOT
 from pipeline.requirements import rules
-from pipeline.requirements.model import CommandResult, Context, Runner, Status
+from pipeline.requirements.model import CommandResult, Context, Runner, Status, run_command
 
 MakeContext = Callable[..., Context]
 URL = "https://github.com/example/fieldmind"
@@ -89,9 +90,44 @@ def test_missing_tools_are_listed(tmp_path: Path, make_ctx: MakeContext) -> None
     assert "fastapi" not in result.how
 
 
-def test_video_and_aikido_report_are_manual(tmp_path: Path, make_ctx: MakeContext) -> None:
+def test_the_video_is_manual(tmp_path: Path, make_ctx: MakeContext) -> None:
     assert rules.video(make_ctx(tmp_path)).status is Status.MANUAL
-    assert rules.aikido_report(make_ctx(tmp_path)).status is Status.MANUAL
+
+
+def test_the_aikido_report_is_a_screenshot_shown_in_the_readme(tmp_path: Path,
+                                                              make_ctx: MakeContext) -> None:
+    (tmp_path / "README.md").write_text("# App\n\n![Aikido report](figures/aikido.png)\n")
+    assert rules.aikido_report(make_ctx(tmp_path)).status is Status.FAIL
+
+    (tmp_path / "figures").mkdir()
+    (tmp_path / "figures" / "aikido.png").write_bytes(b"png")
+    result = rules.aikido_report(make_ctx(tmp_path))
+    assert result.status is Status.PASS
+    assert "figures/aikido.png" in result.evidence
+
+
+ATTRIBUTION = ("Volve data (c) Equinor and the Volve licence partners, under the Equinor Open\n"
+               "Data Licence.")
+
+
+@pytest.mark.parametrize(("readme", "notice", "status"), [
+    (ATTRIBUTION, ATTRIBUTION, Status.PASS),
+    (ATTRIBUTION.replace("(c)", "\u00a9"), ATTRIBUTION, Status.PASS),
+    ("Volve data from Equinor.", ATTRIBUTION, Status.FAIL),
+    (ATTRIBUTION, ATTRIBUTION.replace("Equinor Open\nData Licence", "CC BY 4.0"), Status.FAIL),
+    (ATTRIBUTION, None, Status.FAIL),
+])
+def test_volve_data_is_attributed_in_readme_and_notice(
+        tmp_path: Path, make_ctx: MakeContext, readme: str, notice: str | None,
+        status: Status) -> None:
+    (tmp_path / "README.md").write_text(readme)
+    if notice is not None:
+        (tmp_path / "NOTICE").write_text(notice)
+
+    result = rules.volve_attributed(make_ctx(tmp_path))
+
+    assert result.status is status, result.how
+    assert result.evidence == ("README.md", "NOTICE")
 
 
 @pytest.mark.parametrize(("authors", "status"), [(2, Status.PASS), (6, Status.FAIL),
@@ -103,13 +139,31 @@ def test_team_size(tmp_path: Path, make_ctx: MakeContext, authors: int, status: 
     assert rules.team_size(make_ctx(tmp_path)).status is status
 
 
-def test_first_commit_is_shown_for_a_person_to_judge(tmp_path: Path,
-                                                    make_ctx: MakeContext) -> None:
-    run = answering("2026-11-28T10:02:00+01:00\n")
+@pytest.mark.parametrize(("first_commits", "status"), [
+    ("2026-11-28T12:10:14+01:00\n", Status.PASS),
+    ("2026-11-28T00:00:00+01:00\n", Status.PASS),
+    ("2026-11-27T23:30:00Z\n", Status.PASS),
+    ("2026-11-27T23:59:59+01:00\n", Status.FAIL),
+    ("2026-11-29T09:00:00+01:00\n2026-11-20T09:00:00+01:00\n", Status.FAIL),
+    ("", Status.FAIL),
+    ("yesterday\n", Status.FAIL),
+])
+def test_the_first_commit_must_be_on_or_after_the_hackathon_start(
+        tmp_path: Path, make_ctx: MakeContext, first_commits: str, status: Status) -> None:
+    result = rules.built_at_hackathon(make_ctx(tmp_path, run=answering(first_commits)))
 
-    result = rules.built_at_hackathon(make_ctx(tmp_path, run=run))
+    assert result.status is status, result.how
 
-    assert result.status is Status.MANUAL
-    assert "2026-11-28T10:02:00+01:00" in result.how
-    assert rules.built_at_hackathon(
-        make_ctx(tmp_path, run=answering("", 128, "not a repo"))).status is Status.FAIL
+
+def test_the_first_commit_check_fails_outside_a_repository(tmp_path: Path,
+                                                          make_ctx: MakeContext) -> None:
+    result = rules.built_at_hackathon(make_ctx(tmp_path, run=answering("", 128, "not a repo")))
+
+    assert result.status is Status.FAIL
+    assert "not a repo" in result.how
+
+
+def test_this_repository_was_started_during_the_hackathon(make_ctx: MakeContext) -> None:
+    result = rules.built_at_hackathon(make_ctx(ROOT, run=run_command))
+
+    assert result.status is Status.PASS, result.how

@@ -2,9 +2,11 @@
 
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from pipeline.requirements.model import README, Context, Result, Status
+from pipeline.requirements.partners import AIKIDO, aikido_screenshots
 
 DOCS = Path("docs")
 GENERATED_DOC = DOCS / "requirements.md"
@@ -12,6 +14,11 @@ REQUIREMENT_FILES = (Path("requirements.in"), Path("requirements-build.in"))
 REPO_VIEW = ("gh", "repo", "view", "--json", "visibility,url")
 PUBLIC = "PUBLIC"
 FIRST_COMMIT = ("git", "log", "--max-parents=0", "--format=%cI")
+# Big Berlin Hack began on 28 November 2026 in Berlin, which is at UTC+1 in November.
+HACKATHON_START = datetime(2026, 11, 28, tzinfo=timezone(timedelta(hours=1)))
+NOTICE = Path("NOTICE")
+VOLVE_COPYRIGHT = re.compile(r"Volve data (?:\(c\)|\u00a9) Equinor")
+VOLVE_LICENCE = "Equinor Open Data Licence"
 SETUP_HEADING = re.compile(r"^#+ .*(setup|install|run it yourself)", re.IGNORECASE | re.MULTILINE)
 SETUP_BLOCK = re.compile(r"```(bash|sh)\n(?:(?!```).)*make install", re.DOTALL)
 AUTHORS_HEADING = "## Authors"
@@ -96,10 +103,33 @@ def video(_ctx: Context) -> Result:
                   ("submission form: video link",))
 
 
-def aikido_report(_ctx: Context) -> Result:
-    return Result(Status.MANUAL, "screenshot of the Aikido security report (number and kind of "
-                                 "issues) for the Most Secure Build challenge",
-                  ("Aikido dashboard screenshot", "make scan"))
+def aikido_report(ctx: Context) -> Result:
+    shots = aikido_screenshots(ctx.root)
+    if not shots:
+        return Result(Status.FAIL, f"{README} shows no screenshot of the {AIKIDO} report that is "
+                                   "in the repository", (str(README),))
+    return Result(Status.PASS, f"the {AIKIDO} report screenshot for the Most Secure Build "
+                               f"challenge is committed and shown in {README}",
+                  (str(README), *shots))
+
+
+def volve_attributed(ctx: Context) -> Result:
+    files = (README, NOTICE)
+    problems = []
+    for path in files:
+        if not (ctx.root / path).is_file():
+            problems.append(f"{path} is missing")
+            continue
+        text = " ".join((ctx.root / path).read_text().split())
+        if not VOLVE_COPYRIGHT.search(text):
+            problems.append(f"{path} does not say Volve data (c) Equinor")
+        if VOLVE_LICENCE not in text:
+            problems.append(f"{path} does not name the {VOLVE_LICENCE}")
+    evidence = tuple(map(str, files))
+    if problems:
+        return Result(Status.FAIL, "; ".join(problems), evidence)
+    return Result(Status.PASS, f"{' and '.join(evidence)} credit the Volve data to Equinor and "
+                               f"the Volve licence partners under the {VOLVE_LICENCE}", evidence)
 
 
 def team_size(ctx: Context) -> Result:
@@ -119,5 +149,14 @@ def built_at_hackathon(ctx: Context) -> Result:
     if done.returncode != 0:
         return Result(Status.FAIL, f"could not read the first commit: {done.stderr.strip()}",
                       (command,))
-    return Result(Status.MANUAL, f"first commit {done.stdout.strip()}; compare with the start "
-                                 "of the hackathon", (command,))
+    try:
+        first = min(datetime.fromisoformat(line) for line in done.stdout.split())
+    except ValueError as err:
+        return Result(Status.FAIL, f"could not read the first commit date from "
+                                   f"{done.stdout.strip()!r}: {err}", (command,))
+    start = f"{HACKATHON_START:%d %B %Y}"
+    if first < HACKATHON_START:
+        return Result(Status.FAIL, f"first commit {first.isoformat()} is before the hackathon "
+                                   f"started on {start}", (command,))
+    return Result(Status.PASS, f"first commit {first.isoformat()}, on or after the hackathon "
+                               f"start on {start}", (command,))

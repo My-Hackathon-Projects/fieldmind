@@ -109,7 +109,7 @@ def test_a_result_outside_the_repository_is_shown_by_file_name(tmp_path: Path,
 
     document = markdown(evaluate(entries, make_ctx(repo, run=at_head(), e2e_result=outside)))
 
-    assert "`e2e-offline.json`" in document
+    assert "e2e-offline.json" in document
     assert "machine-local" not in document
     assert str(tmp_path) not in document
 

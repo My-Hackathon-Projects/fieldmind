@@ -21,7 +21,8 @@ from pipeline.requirements.model import (
 from pipeline.requirements.provenance import run_log
 
 CHIP = "M5 Pro"
-RAM = re.compile(r"\b24\s?GB\b")
+RAM = re.compile(r"\b24\s?GB RAM\b")
+PHONE = "iPhone 17"
 CHAT = Path("pipeline") / "inference" / "chat.py"
 SERVER_LLM = Path("server") / "llm.py"
 ONDEVICE = Path("web") / "js" / "ondevice.js"
@@ -89,14 +90,15 @@ def lift_reported(ctx: Context) -> Result:
 
 
 def hardware_stated(ctx: Context) -> Result:
-    readme = (ctx.root / README).read_text()
-    found = {"chip " + CHIP: CHIP in readme, "24 GB RAM": bool(RAM.search(readme))}
+    readme = " ".join((ctx.root / README).read_text().split())
+    found = {"chip " + CHIP: CHIP in readme, "24 GB RAM": bool(RAM.search(readme)),
+             "phone " + PHONE: PHONE in readme}
     missing = [name for name, ok in found.items() if not ok]
     if missing:
         return Result(Status.FAIL, f"README does not state the {', '.join(missing)}",
                       (str(README),))
-    return Result(Status.PASS, f"README states the laptop: Apple {CHIP}, 24 GB RAM",
-                  (str(README),))
+    return Result(Status.PASS, f"README states the laptop, Apple {CHIP} with 24 GB RAM, and "
+                               f"the phone, {PHONE}", (str(README),))
 
 
 def _thinking_off_in_chat(source: str) -> bool:
@@ -165,7 +167,7 @@ def thinking_consistent(ctx: Context) -> Result:
                  if (root / p).is_file() and CLIENT_THINKING_OFF not in (root / p).read_text()]
     rows = [Path("distil") / task / "train.jsonl" for task in TASKS]
     present = [p for p in rows if (root / p).is_file()]
-    problems += [f"{p} has assistant answers with `{THINK_TAG}`" for p in present
+    problems += [f"{p} has assistant answers with {THINK_TAG}" for p in present
                  if _trained_rows_think(root / p)]
     absent = [str(p) for p in (*clients, *rows) if not (root / p).is_file()]
     if absent:
@@ -175,7 +177,7 @@ def thinking_consistent(ctx: Context) -> Result:
     if problems:
         return Result(Status.FAIL, "; ".join(problems), evidence)
     return Result(Status.PASS, "trained without thinking (no thinking key in the configs, no "
-                  f"`{THINK_TAG}` in the training answers, distil's clients send enable_thinking "
+                  f"{THINK_TAG} in the training answers, distil's clients send enable_thinking "
                   "false) and served without it: every laptop request body and the phone's "
                   "request send enable_thinking false" + ("; " + "; ".join(notes) if notes else ""),
                   evidence)

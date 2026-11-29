@@ -10,6 +10,7 @@ PROOF = "Proof of distillation (distil/provenance.json)"
 PARTNER = "Big Berlin Hack partner technologies (README.md, Partner technologies)"
 RULES = "Big Berlin Hack rules (docs/architecture.md, Hackathon requirements)"
 OFFLINE = "FieldMind offline claim (README, What runs offline)"
+DATA = "Volve data licence (NOTICE)"
 
 
 def _entry(key: str, source: str, text: str, check: Check) -> Entry:
@@ -26,7 +27,7 @@ REQUIREMENTS = (
     _entry("TRACK-4", WORKSHOP, "The final model runs on the team's own hardware",
            offline.runs_on_own_hardware),
     _entry("TRACK-5", f"{WORKSHOP}; docs/architecture.md, Hackathon requirements",
-           "The hardware is stated at submission (chip and RAM)", track.hardware_stated),
+           "The hardware is stated at submission (chip, RAM and phone)", track.hardware_stated),
     _entry("TRACK-6", WORKSHOP, "Thinking is the same in training and in use",
            track.thinking_consistent),
     _entry("TRACK-7", WORKSHOP, "The effect of quantisation is measured",
@@ -68,6 +69,8 @@ REQUIREMENTS = (
     _entry("RULE-7", RULES, "The team has at most 5 people", rules.team_size),
     _entry("RULE-8", RULES, "The project is built during the hackathon",
            rules.built_at_hackathon),
+    _entry("DATA-1", DATA, "The Volve data is credited to Equinor under the Equinor Open Data "
+           "Licence in the README and NOTICE", rules.volve_attributed),
     _entry("OFFLINE-1", OFFLINE, "Every feature works with outbound network denied",
            offline.runs_offline),
 )

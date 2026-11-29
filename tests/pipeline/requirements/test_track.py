@@ -88,15 +88,16 @@ def test_thinking_names_local_files_it_could_not_read(code_root: Path,
     assert "not checked: distil/problem/train.jsonl" in result.how
 
 
-def test_hardware_needs_chip_and_ram(tmp_path: Path, make_ctx: MakeContext) -> None:
+def test_hardware_needs_chip_ram_and_phone(tmp_path: Path, make_ctx: MakeContext) -> None:
     readme = tmp_path / "README.md"
-    readme.write_text("Tested on an Apple M5 Pro laptop with 24 GB RAM.")
+    readme.write_text("Tested on an Apple M5 Pro laptop with 24 GB\nRAM and an iPhone 17.")
     assert track.hardware_stated(make_ctx(tmp_path)).status is Status.PASS
 
     readme.write_text("Tested on an Apple M5 Pro laptop.")
     result = track.hardware_stated(make_ctx(tmp_path))
     assert result.status is Status.FAIL
     assert "24 GB RAM" in result.how
+    assert "iPhone 17" in result.how
 
 
 METRIC_CHECKS = (track.compared_on_same_data, track.lift_reported, track.quantisation_measured,

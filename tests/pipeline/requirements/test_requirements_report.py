@@ -49,7 +49,19 @@ def test_markdown_table_reads_back_with_escaped_pipes(tmp_path: Path,
     assert [row["Status"] for row in rows] == ["**PASS**", "**MANUAL**"]
     assert "a \\| b" in document
     assert rows[1]["How we meet it"] == "a | b"
-    assert "`README.md`, `make test`" in document
+    assert "README.md, make test" in document
+    assert "`" not in document
+
+
+def test_markdown_keeps_angle_brackets_as_text(tmp_path: Path, make_ctx: MakeContext) -> None:
+    entries = [Entry(Requirement("A-4", "guide", "Rebuild"),
+                     fixed(Status.PASS, "rebuilt in <empty folder>"))]
+
+    document = markdown(evaluate(entries, make_ctx(tmp_path)))
+
+    assert "rebuilt in \\<empty folder>" in document
+    assert table_rows(document, ("How we meet it",))[0]["How we meet it"] == (
+        "rebuilt in <empty folder>")
 
 
 def test_table_rows_skip_other_tables_and_the_separator() -> None:

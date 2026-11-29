@@ -6,11 +6,14 @@ from collections.abc import Iterable, Sequence
 SEPARATOR_CELL = "---"
 CELL_BORDER = re.compile(r"(?<!\\)\|")
 ESCAPED_PIPE = "\\|"
+# A cell such as "<empty folder>" would otherwise be read as an HTML tag and not shown.
+ESCAPED_ANGLE = "\\<"
 
 
 def _cells(line: str) -> list[str]:
     inner = line.strip().removeprefix("|").removesuffix("|")
-    return [cell.strip().replace(ESCAPED_PIPE, "|") for cell in CELL_BORDER.split(inner)]
+    return [cell.strip().replace(ESCAPED_PIPE, "|").replace(ESCAPED_ANGLE, "<")
+            for cell in CELL_BORDER.split(inner)]
 
 
 def table_rows(text: str, required: Iterable[str]) -> list[dict[str, str]]:
@@ -31,7 +34,7 @@ def table_rows(text: str, required: Iterable[str]) -> list[dict[str, str]]:
 
 
 def escape(text: str) -> str:
-    return text.replace("|", ESCAPED_PIPE).replace("\n", " ")
+    return text.replace("|", ESCAPED_PIPE).replace("<", ESCAPED_ANGLE).replace("\n", " ")
 
 
 def render_table(header: Sequence[str], rows: Iterable[Sequence[str]]) -> str:

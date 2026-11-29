@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -55,17 +56,48 @@ def test_every_partner_code_path_exists_in_this_repository(partner: partners.Par
     assert result.status is Status.PASS, result.how
 
 
-def test_aikido_is_manual_while_make_scan_exists(tmp_path: Path, make_ctx: MakeContext) -> None:
-    write(tmp_path, "Makefile", "lint:\n\truff\nscan:\n\tbandit\n")
-    assert partners.aikido(make_ctx(tmp_path)).status is Status.MANUAL
+AIKIDO_README = ("# App\n\n| Partner | What it does |\n| --- | --- |\n"
+                 "| Aikido | Scans the code |\n\n![Aikido repository page](shots/aikido.png)\n")
 
-    write(tmp_path, "Makefile", "lint:\n\truff\n")
+
+def aikido_root(root: Path, *, makefile: str = "lint:\n\truff\nscan:\n\tbandit\n",
+                readme: str = AIKIDO_README, screenshot: bool = True) -> Path:
+    write(root, "Makefile", makefile)
+    write(root, "README.md", readme)
+    if screenshot:
+        write(root, "shots/aikido.png", "png")
+    return root
+
+
+def test_aikido_passes_with_make_scan_its_partner_row_and_its_screenshot(
+        tmp_path: Path, make_ctx: MakeContext) -> None:
+    result = partners.aikido(make_ctx(aikido_root(tmp_path)))
+
+    assert result.status is Status.PASS, result.how
+    assert "shots/aikido.png" in result.evidence
+
+
+@pytest.mark.parametrize("broken", [
+    {"makefile": "lint:\n\truff\n"},
+    {"readme": AIKIDO_README.replace("| Aikido | Scans the code |\n", "")},
+    {"screenshot": False},
+])
+def test_aikido_fails_without_any_of_its_evidence(tmp_path: Path, make_ctx: MakeContext,
+                                                  broken: dict[str, Any]) -> None:
+    result = partners.aikido(make_ctx(aikido_root(tmp_path, **broken)))
+
+    assert result.status is Status.FAIL
+
+
+def test_aikido_fails_in_an_empty_folder(tmp_path: Path, make_ctx: MakeContext) -> None:
     assert partners.aikido(make_ctx(tmp_path)).status is Status.FAIL
 
 
-def test_at_least_four_counts_partners_with_code(make_ctx: MakeContext, tmp_path: Path) -> None:
+def test_at_least_four_counts_partners_with_evidence(make_ctx: MakeContext,
+                                                     tmp_path: Path) -> None:
     passing = partners.at_least_four(make_ctx(ROOT))
     assert passing.status is Status.PASS
-    assert passing.how.startswith("4 partner technologies")
+    assert passing.how.startswith("5 partner technologies")
+    assert "Aikido" in passing.how
 
     assert partners.at_least_four(make_ctx(tmp_path)).status is Status.FAIL
