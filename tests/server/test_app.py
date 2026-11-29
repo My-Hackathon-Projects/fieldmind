@@ -1,10 +1,14 @@
+import json
 from dataclasses import replace
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from server.app import app
+from server.app import app, build_app, serving
 from server.pairing import pairing_banner, pairing_url, startup_banner
 from server.settings import load_settings
+from server.store import Store
 
 FAKE_TOKEN = "fake-pairing-token-0123456789abcdef"
 client = TestClient(app)
@@ -83,3 +87,31 @@ def test_app_files_are_checked_with_the_laptop_before_a_cached_copy_is_used() ->
         resp = client.get(path)
         assert resp.headers["cache-control"] == "no-cache", path
         assert resp.headers.get("etag"), path
+
+
+
+
+def test_start_up_serves_the_store_prints_the_address_and_closes_the_store_on_shut_down(
+        store_path: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "labels.json").write_text(json.dumps({"labels": ["drilling_drill"]}))
+    settings = replace(load_settings({"FM_TOKEN": FAKE_TOKEN, "FM_HOST_IP": "192.168.8.10"}),
+                       chdb_path=store_path, data_dir=tmp_path)
+    closed: list[Path] = []
+
+    class RecordingStore(Store):
+        def close(self) -> None:
+            super().close()
+            closed.append(store_path)
+
+    monkeypatch.setattr("server.app.Store", RecordingStore)
+
+    with TestClient(build_app(settings, serving(settings))) as served:
+        wellbores = served.get("/api/wellbores",
+                               headers={"Authorization": f"Bearer {FAKE_TOKEN}"}).json()
+
+    assert wellbores == {"wellbores": ["NO 1/1-A", "NO 2/2-B"]}
+    printed = capsys.readouterr().out
+    assert "FieldMind is serving at https://192.168.8.10:8443/" in printed
+    assert FAKE_TOKEN not in printed
+    assert closed == [store_path]
