@@ -8,7 +8,7 @@
   /* Graphite glass. --surface-solid stands in where backdrop blur is not supported. */
   --surface: rgb(28 28 30 / 72%);
   --surface-solid: #161617;
-  --surface-sticky: rgb(22 22 23 / 92%);
+  --surface-sticky: rgb(22 22 23 / 98%);
   --surface-raised: rgb(255 255 255 / 5%);
   --field: rgb(0 0 0 / 40%);
   --hairline: rgb(255 255 255 / 10%);
