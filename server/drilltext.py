@@ -42,11 +42,13 @@ SHORTHAND = tuple((re.compile(pattern), token) for pattern, token in _SHORTHAND)
 WORD = re.compile(r"[a-z][a-z0-9]*|\d+(?:[.,]\d+)?")
 # "Fixed" in a question asks whether a problem ended, which the problem boost already serves; as a
 # word it matches short "Fixed same." repair entries of any kind.
-STOPWORDS = frozenset(
-    "a an and are as at be been before by can could did do does during fix fixed fixes fixing "
-    "for from had has have how i if in into is it its of on or our so that the their them then "
-    "there they this to us was we were what when where which while who why will with "
-    "would".split())
+STOPWORDS = frozenset({
+    "a", "an", "and", "are", "as", "at", "be", "been", "before", "by", "can", "could", "did", "do",
+    "does", "during", "fix", "fixed", "fixes", "fixing", "for", "from", "had", "has", "have",
+    "how", "i", "if", "in", "into", "is", "it", "its", "of", "on", "or", "our", "so", "that",
+    "the", "their", "them", "then", "there", "they", "this", "to", "us", "was", "we", "were",
+    "what", "when", "where", "which", "while", "who", "why", "will", "with", "would"
+})
 MIN_STEM = 4
 
 

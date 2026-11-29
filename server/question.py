@@ -18,21 +18,22 @@ DEPTH_TOLERANCE_M = 50.0
 FIRST_YEAR = 1990
 LAST_YEAR = 2039
 SECTION_WORDS = re.compile(r"\s*(?:hole|section)\b", re.IGNORECASE)
-MONTHS = {name.lower(): number for number, name in enumerate(calendar.month_name) if name}
-MONTHS |= {name.lower(): number for number, name in enumerate(calendar.month_abbr) if name}
+MONTHS = {name.lower(): number for names in (calendar.month_name, calendar.month_abbr)
+          for number, name in enumerate(names) if name}
 _MONTH = "|".join(sorted(MONTHS, key=len, reverse=True))
 _YEAR = r"(?:19|20)\d\d"
-DAY_DATE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH})\.?,?\s+({_YEAR})\b", re.I)
-MONTH_DATE = re.compile(rf"\b({_MONTH})\.?,?\s+({_YEAR})\b", re.I)
+DAY_DATE = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+({_MONTH})\.?,?\s+({_YEAR})\b",
+                      re.IGNORECASE)
+MONTH_DATE = re.compile(rf"\b({_MONTH})\.?,?\s+({_YEAR})\b", re.IGNORECASE)
 _UNIT = r"\s*(?:m|mmd|md|meters?|metres?|lpm|l/min|bar|psi|rpm|kg|t|mt|tonnes?|ft)\b"
-YEAR = re.compile(rf"(?<![\d/.,-])({_YEAR})\b(?!{_UNIT})(?![.,]\d)", re.I)
+YEAR = re.compile(rf"(?<![\d/.,-])({_YEAR})\b(?!{_UNIT})(?![.,]\d)", re.IGNORECASE)
 _DEPTH = r"(\d{2,5}(?:[.,]\d+)?)"
 _METRES = r"\s*(?:m|mmd|m md|meters?|metres?)\b"
 DEPTH_RANGE = re.compile(rf"\b(?:from|between)\s+{_DEPTH}(?:{_METRES})?\s+(?:to|and)\s+"
-                         rf"{_DEPTH}{_METRES}", re.I)
-DEPTH_BELOW = re.compile(rf"\b(?:below|deeper than|beyond)\s+{_DEPTH}{_METRES}", re.I)
-DEPTH_ABOVE = re.compile(rf"\b(?:above|shallower than)\s+{_DEPTH}{_METRES}", re.I)
-DEPTH_AT = re.compile(rf"(?<![\d.,/-]){_DEPTH}{_METRES}", re.I)
+                         rf"{_DEPTH}{_METRES}", re.IGNORECASE)
+DEPTH_BELOW = re.compile(rf"\b(?:below|deeper than|beyond)\s+{_DEPTH}{_METRES}", re.IGNORECASE)
+DEPTH_ABOVE = re.compile(rf"\b(?:above|shallower than)\s+{_DEPTH}{_METRES}", re.IGNORECASE)
+DEPTH_AT = re.compile(rf"(?<![\d.,/-]){_DEPTH}{_METRES}", re.IGNORECASE)
 WELLBORE_NAME = re.compile(r"NO (\d+)/(\d+)-(.+)")
 F_WELL = re.compile(r"F-(\d+)(?: (\w+))?")
 
@@ -44,21 +45,24 @@ OPERATION_FAILED = "operation failed"
 INJURY = "injury"
 PROBLEM_TYPES = (
     (re.compile(r"\blos[et]\b.{0,20}\b(?:circulation|returns)\b|\bcirculation loss|\blosses\b"
-                r"|\blosing (?:circulation|returns|mud)\b|\bno returns\b", re.I),
+                r"|\blosing (?:circulation|returns|mud)\b|\bno returns\b", re.IGNORECASE),
      (CIRCULATION_LOSS, MUD_LOSS)),
-    (re.compile(r"\bmud (?:was |were )?lost\b|\blost mud\b|\bmud loss", re.I), (MUD_LOSS,)),
+    (re.compile(r"\bmud (?:was |were )?lost\b|\blost mud\b|\bmud loss", re.IGNORECASE),
+     (MUD_LOSS,)),
     (re.compile(r"\bstuck\b|\bpack(?:ed)?[ -]?off\b|\btight hole\b|\boverpull|\bfreed?\b"
-                r"|\bjar(?:red|ring)?\b|\bfish", re.I), (STUCK,)),
-    (re.compile(r"\bfail", re.I), (EQUIPMENT_FAILURE, OPERATION_FAILED)),
+                r"|\bjar(?:red|ring)?\b|\bfish", re.IGNORECASE), (STUCK,)),
+    (re.compile(r"\bfail", re.IGNORECASE), (EQUIPMENT_FAILURE, OPERATION_FAILED)),
     (re.compile(r"\bfault|\bbroke|\bbreakdown|\brepair|\bleak|\bmalfunction|\balarm"
-                r"|\bshut ?down|\bwashout|\bwashed out|\bdamage", re.I), (EQUIPMENT_FAILURE,)),
+                r"|\bshut ?down|\bwashout|\bwashed out|\bdamage", re.IGNORECASE),
+     (EQUIPMENT_FAILURE,)),
     (re.compile(r"\bcould(?: \w+){0,3} not\b|\bcouldn't\b|\bunable\b|\bnot able\b"
                 r"|\bwent wrong\b|\bno go\b|\boff depth\b|\bdid not\b|\bwithout success\b",
-                re.I), (OPERATION_FAILED,)),
-    (re.compile(r"\binjur|\bincident\b|\bhurt\b|\baccident\b|\bfirst aid\b", re.I), (INJURY,)),
+                re.IGNORECASE), (OPERATION_FAILED,)),
+    (re.compile(r"\binjur|\bincident\b|\bhurt\b|\baccident\b|\bfirst aid\b", re.IGNORECASE),
+     (INJURY,)),
 )
 PROBLEM_WORDS = re.compile(r"\bproblems?\b|\bwrong\b|\bissues?\b|\btrouble|\bhappened\b"
-                           r"|\bfix(?:ed)?\b", re.I)
+                           r"|\bfix(?:ed)?\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -80,17 +84,17 @@ def _wellbore_pattern(wellbore: str) -> re.Pattern[str]:
     because "19 A" alone could be a day or a count. Suffix letters must be capitals."""
     name = WELLBORE_NAME.fullmatch(wellbore)
     if name is None:
-        return re.compile(rf"(?<![\w/]){re.escape(wellbore)}(?!\w)", re.I)
+        return re.compile(rf"(?<![\w/]){re.escape(wellbore)}(?!\w)", re.IGNORECASE)
     quadrant, block, rest = name.groups()
     prefix = rf"(?:no\s*)?{quadrant}\s*/\s*{block}\s*-?\s*"
     f_well = F_WELL.fullmatch(rest)
     if f_well is not None:
         number, suffix = f_well.groups()
         body = rf"f\s*-?\s*{number}" + (rf"\s*-?\s*(?-i:{suffix})" if suffix else "")
-        return re.compile(rf"(?<![\w/])(?:{prefix})?{body}(?!\w)", re.I)
+        return re.compile(rf"(?<![\w/])(?:{prefix})?{body}(?!\w)", re.IGNORECASE)
     number, _, suffix = rest.partition(" ")
     body = re.escape(number) + (rf"\s*(?-i:{re.escape(suffix)})" if suffix else "")
-    return re.compile(rf"(?<![\w/]){prefix}{body}(?!\w)", re.I)
+    return re.compile(rf"(?<![\w/]){prefix}{body}(?!\w)", re.IGNORECASE)
 
 
 def _named_wellbores(question: str,
@@ -170,9 +174,10 @@ def _section(question: str) -> float | None:
 
 
 def _without(text: str, spans: Sequence[tuple[int, int]]) -> str:
+    kept = text
     for start, end in sorted(spans, reverse=True):
-        text = f"{text[:start]} {text[end:]}"
-    return " ".join(text.split())
+        kept = f"{kept[:start]} {kept[end:]}"
+    return " ".join(kept.split())
 
 
 def parse_question(question: str, wellbores: Sequence[str]) -> Question:
