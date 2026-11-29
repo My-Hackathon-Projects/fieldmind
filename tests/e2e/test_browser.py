@@ -64,6 +64,23 @@ BROWSER_OFFSET = 4
 DATA_FILES = ("labels.json", "activities.parquet", "flags.parquet")
 SCREENSHOTS_ENV = "FM_E2E_SCREENSHOTS"
 LAPTOP_VIEWPORT = ViewportSize(width=1440, height=900)
+# Nothing a test browser does is heard: Chromium runs with --mute-audio, and in every page the
+# device voice only records what it was asked to say and every media element plays muted.
+SILENT_PAGE = """
+window.spoken = [];
+if (window.speechSynthesis) {
+  speechSynthesis.speak = (utterance) => {
+    window.spoken.push(utterance.text);
+    setTimeout(() => utterance.onend?.(new Event("end")), 0);
+  };
+  speechSynthesis.cancel = () => {};
+}
+const play = HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play = function () {
+  this.muted = true;
+  return play.call(this);
+};
+"""
 # Below this width the sections sit in a drawer behind the menu button (web/style.css).
 NARROW_SCREEN = "matchMedia('(max-width: 899px)').matches"
 PHONE_VIEWPORT = ViewportSize(width=393, height=852)
@@ -258,7 +275,8 @@ def chromium(playwright: Playwright, stack: Stack, speech: tuple[Path, float],
     wrapper = sandboxed_browser(stack, playwright.chromium.executable_path,
                                 tmp_path_factory.mktemp("chromium") / "chromium.sh")
     browser = playwright.chromium.launch(executable_path=str(wrapper), args=[
-        "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={wav}%noloop"])
+        "--mute-audio", "--use-fake-device-for-media-stream",
+        f"--use-file-for-fake-audio-capture={wav}%noloop"])
     yield browser
     browser.close()
 
@@ -269,6 +287,7 @@ def laptop(chromium: Browser, stack: Stack, test_failed: Callable[[], bool],
            tmp_path_factory: pytest.TempPathFactory) -> Iterator[Page]:
     context = chromium.new_context(viewport=LAPTOP_VIEWPORT, service_workers="block",
                                    permissions=["microphone"])
+    context.add_init_script(SILENT_PAGE)
     outside = OutsideRequests()
     outside.guard(context)
     page = context.new_page()
@@ -288,6 +307,7 @@ def phone_page(playwright: Playwright, stack: Stack,
         tmp_path_factory.mktemp("phone-profile"), viewport=PHONE_VIEWPORT,
         device_scale_factor=PHONE_SCALE, has_touch=True, is_mobile=True,
         service_workers="block")
+    context.add_init_script(SILENT_PAGE)
     outside = OutsideRequests()
     outside.guard(context)
     page = context.new_page()
