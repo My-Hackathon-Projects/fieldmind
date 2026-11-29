@@ -13,10 +13,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from pipeline.data.context import model_input
-from pipeline.data.labels import PROBLEM
+from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
 from pipeline.inference.chat import label_probability, request_body, scored_request_body
 from server.app import app
-from server.prompts import ACTIVITY, PROBLEM_LABELS, task_description
+from server.prompts import ACTIVITY, task_description
 from server.safety import MODEL_REASON, SAFETY_REASON, decide, load_rules, matched_terms
 from server.schemas import CLIENT_ID_PATTERN
 from server.settings import settings
@@ -749,7 +749,7 @@ export async function resolve(specifier, context, next) {
       + "async (source) => { globalThis.calls.push('download ' + source.url); "
       + "return 'model'; } }; }"
       + " setCompat() {} async loadModel(model) { globalThis.calls.push('load ' + model); }"
-      + " getNumThreads() { return 1; } async exit() {} }"), shortCircuit: true };
+      + " async exit() {} }"), shortCircuit: true };
   }
   return next(specifier, context);
 }`));

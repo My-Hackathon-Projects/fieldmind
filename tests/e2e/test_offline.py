@@ -32,6 +32,7 @@ from pipeline.inference.llama_server import (
     stop_server,
     wait_healthy,
 )
+from pipeline.requirements.model import E2E_RESULT_FILE
 from pipeline.requirements.offline import (
     DIRTY_TREE,
     E2E_COMMAND,
@@ -58,7 +59,7 @@ MODELS = {"activity": ROOT / "models" / "fm-activity-q8_0.gguf",
           "answer": ROOT / "models" / "Qwen3-4B-Instruct-2507-Q4_K_M.gguf"}
 DATA_FILES = ("labels.json", "fieldmind.chdb")
 HF_HOME = ROOT / ".cache" / "huggingface"
-DEFAULT_RESULT = ROOT / "logs" / "e2e-offline.json"
+DEFAULT_RESULT = ROOT / E2E_RESULT_FILE
 # Outbound is refused for everything but loopback; the resolver's socket is refused too, so a
 # name lookup fails instead of leaking the name to the network.
 PROFILE = """(version 1)
