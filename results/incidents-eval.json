@@ -1288,5 +1288,1225 @@
    ]
   },
   "not_adopted": "The gate was not adopted: its test-well precision, 17 of 40 (0.425 [0.285, 0.578]), did not support the training figure of 5 of 6 (0.833 [0.436, 0.970]). User decision, 29 November 2026: FieldMind claims no match and shows the nearest reports for reference."
+ },
+ "relevance": {
+  "about": "Incident relevance reranker (python -m pipeline.evaluation.relevance; run log distil/runs/relevance/log.md). A student trained on distil labs gives P(relevant) for each of the 10 incidents the index finds for a crew-flagged entry; the incidents are reranked by it and the top one is shown only when its P(relevant) is at least a threshold. Relevant has the definition under gate.about. teacher_check: 50 seeded validation-well pairs judged blind from the pair text against the teacher's labels. selection: student and threshold chosen on 200 seeded crew-flagged validation-well entries (wells F-14, F-5, F-7, F-9) with teacher labels, by the rule in the module docstring, before any test-well entry was scored. test_wells: the chosen gate scored once, with the protocol of gate.test_wells (every crew-flagged test-well entry a query, incidents from training wells only, a seeded sample of up to 40 shown top incidents judged blind); adopted only at a judged precision of at least 0.70. Judge: a language model, not a drilling engineer; indicative only. Reasons are the judge's own words; no report text is kept here.",
+  "teacher_check": {
+   "commit": "made on a local branch whose changes are in the commit that adds the relevance key (5ce0b7b there)",
+   "pairs": 50,
+   "agree": 47,
+   "agreement": 0.94,
+   "agreement_wilson": [
+    0.838,
+    0.979
+   ],
+   "cohen_kappa": 0.82,
+   "judge_relevant": 12,
+   "teacher_relevant": 9,
+   "both_relevant": 9,
+   "teacher_relevant_judged_relevant": 1.0,
+   "entries": [
+    {
+     "n": 1,
+     "query": "15_9_F_14_2008_04_30#6",
+     "incident": "15_9_F_15_B_2009_01_15#9",
+     "relevant": false,
+     "teacher": false,
+     "reason": "riser tension system work against a hose repair"
+    },
+    {
+     "n": 2,
+     "query": "15_9_F_14_2008_05_20#10",
+     "incident": "15_9_19_S_1992_12_11#2",
+     "relevant": true,
+     "teacher": false,
+     "reason": "both are a stuck string or tool worked with overpull"
+    },
+    {
+     "n": 3,
+     "query": "15_9_F_14_2008_05_20#13",
+     "incident": "15_9_19_ST2_1993_03_14#4",
+     "relevant": true,
+     "teacher": false,
+     "reason": "both are a stuck tool freed or worked with overpull"
+    },
+    {
+     "n": 4,
+     "query": "15_9_F_14_2008_05_20#4",
+     "incident": "15_9_F_12_2008_01_16#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "failed seal pressure test against waiting for and setting a packer"
+    },
+    {
+     "n": 5,
+     "query": "15_9_F_14_2008_05_21#11",
+     "incident": "15_9_F_12_2007_09_13#4",
+     "relevant": false,
+     "teacher": false,
+     "reason": "top drive cylinder repair against tension cylinder maintenance"
+    },
+    {
+     "n": 6,
+     "query": "15_9_F_14_2008_05_23#7",
+     "incident": "15_9_F_12_2007_08_13#3",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are a lost or poor MWD signal"
+    },
+    {
+     "n": 7,
+     "query": "15_9_F_14_2008_05_29#7",
+     "incident": "15_9_F_4_2008_02_25#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "failure to pressure up against a wireline fishing job"
+    },
+    {
+     "n": 8,
+     "query": "15_9_F_14_2008_05_29#7",
+     "incident": "15_9_F_4_2008_02_20#2",
+     "relevant": false,
+     "teacher": false,
+     "reason": "failure to pressure up against stuck wireline and cut and thread"
+    },
+    {
+     "n": 9,
+     "query": "15_9_F_14_2008_06_06#14",
+     "incident": "15_9_F_5_2008_07_27#2",
+     "relevant": false,
+     "teacher": false,
+     "reason": "incompatible tool joints against a pipe handler setting error"
+    },
+    {
+     "n": 10,
+     "query": "15_9_F_14_2008_06_07#18",
+     "incident": "15_9_F_4_2008_02_19#11",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are a stuck tool worked with pull"
+    },
+    {
+     "n": 11,
+     "query": "15_9_F_14_2008_06_08#2",
+     "incident": "15_9_F_12_2008_01_19#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident logs no problem on the blowout preventer valves"
+    },
+    {
+     "n": 12,
+     "query": "15_9_F_14_2008_06_09#19",
+     "incident": "15_9_F_15_2008_09_21#7",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a stuck string on other equipment"
+    },
+    {
+     "n": 13,
+     "query": "15_9_F_14_2008_06_09#4",
+     "incident": "15_9_F_4_2008_02_08#2",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a pipe ram seal problem"
+    },
+    {
+     "n": 14,
+     "query": "15_9_F_14_2008_06_09#7",
+     "incident": "15_9_F_12_2007_09_05#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident logs no fault on the casing tong"
+    },
+    {
+     "n": 15,
+     "query": "15_9_F_14_2008_06_17#3",
+     "incident": "15_9_19_S_1992_12_11#2",
+     "relevant": false,
+     "teacher": false,
+     "reason": "packer leak against a packed off hole"
+    },
+    {
+     "n": 16,
+     "query": "15_9_F_14_2008_06_20#7",
+     "incident": "15_9_F_15_D_2014_01_01#7",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are an elevator malfunction fixed by changing the elevator"
+    },
+    {
+     "n": 17,
+     "query": "15_9_F_14_2008_06_22#13",
+     "incident": "15_9_F_4_2008_03_12#9",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are a fault on the pipe handler rollers"
+    },
+    {
+     "n": 18,
+     "query": "15_9_F_14_2008_06_28#26",
+     "incident": "15_9_19_S_1992_11_22#8",
+     "relevant": false,
+     "teacher": false,
+     "reason": "failure to release the diverter against a seal change on its connection"
+    },
+    {
+     "n": 19,
+     "query": "15_9_F_14_2008_07_08#12",
+     "incident": "15_9_F_12_2014_11_27#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a cable head rebuild, not the same equipment"
+    },
+    {
+     "n": 20,
+     "query": "15_9_F_14_2008_07_09#9",
+     "incident": "15_9_F_15_D_2015_08_09#14",
+     "relevant": false,
+     "teacher": false,
+     "reason": "parted drain hose against a routine trip and valve test"
+    },
+    {
+     "n": 21,
+     "query": "15_9_F_14_2009_03_13#3",
+     "incident": "15_9_F_1_B_2013_09_21#11",
+     "relevant": false,
+     "teacher": false,
+     "reason": "waiting on maintenance against waiting on parts, different causes"
+    },
+    {
+     "n": 22,
+     "query": "15_9_F_5_2007_11_18#12",
+     "incident": "15_9_F_7_2007_09_25#9",
+     "relevant": false,
+     "teacher": false,
+     "reason": "housing protector removal against MWD survey failures"
+    },
+    {
+     "n": 23,
+     "query": "15_9_F_5_2008_07_17#3",
+     "incident": "15_9_F_15_2008_09_30#8",
+     "relevant": false,
+     "teacher": false,
+     "reason": "top drive washpipe leak against pipe handler cables"
+    },
+    {
+     "n": 24,
+     "query": "15_9_F_5_2008_07_28#13",
+     "incident": "15_9_F_12_2007_08_16#5",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a washpipe leak"
+    },
+    {
+     "n": 25,
+     "query": "15_9_F_5_2008_07_28#21",
+     "incident": "15_9_19_ST2_1993_01_18#4",
+     "relevant": true,
+     "teacher": true,
+     "reason": "entry names no trouble; incident had a problem making up the same size BHA"
+    },
+    {
+     "n": 26,
+     "query": "15_9_F_5_2008_07_28#23",
+     "incident": "15_9_F_9_2008_08_30#4",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a diverter fault"
+    },
+    {
+     "n": 27,
+     "query": "15_9_F_5_2008_07_29#14",
+     "incident": "15_9_F_15_2008_09_27#6",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is full cuttings skips"
+    },
+    {
+     "n": 28,
+     "query": "15_9_F_5_2008_07_29#2",
+     "incident": "15_9_19_BT2_1997_12_11#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident logs no problem on the BHA"
+    },
+    {
+     "n": 29,
+     "query": "15_9_F_5_2008_08_11#15",
+     "incident": "15_9_19_S_1992_12_13#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "junk lost in the well against a stuck pipe cut and pulled"
+    },
+    {
+     "n": 30,
+     "query": "15_9_F_5_2008_08_13#23",
+     "incident": "15_9_F_12_2007_09_04#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a packer pressure test leak"
+    },
+    {
+     "n": 31,
+     "query": "15_9_F_5_2008_08_14#1",
+     "incident": "15_9_F_14_2008_06_07#16",
+     "relevant": true,
+     "teacher": false,
+     "reason": "both are the setting tool hanging in the casing latch profile"
+    },
+    {
+     "n": 32,
+     "query": "15_9_F_5_2008_08_14#3",
+     "incident": "15_9_F_12_2007_09_04#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "latch dog repair against a packer pressure test leak"
+    },
+    {
+     "n": 33,
+     "query": "15_9_F_5_2008_08_15#4",
+     "incident": "15_9_F_1_C_2014_04_03#1",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are trouble landing and engaging the tie-back"
+    },
+    {
+     "n": 34,
+     "query": "15_9_F_7_2007_10_02#16",
+     "incident": "15_9_F_5_2008_07_27#2",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are a pipe handler control error corrected by the technician"
+    },
+    {
+     "n": 35,
+     "query": "15_9_F_7_2007_10_03#15",
+     "incident": "15_9_F_7_2007_09_27#2",
+     "relevant": true,
+     "teacher": true,
+     "reason": "both are mud pump repairs"
+    },
+    {
+     "n": 36,
+     "query": "15_9_F_7_2007_10_06#18",
+     "incident": "15_9_F_15_C_2009_02_05#14",
+     "relevant": false,
+     "teacher": false,
+     "reason": "pipe handler software against a closed manual IBOP"
+    },
+    {
+     "n": 37,
+     "query": "15_9_F_7_2007_10_09#5",
+     "incident": "15_9_F_4_2008_02_25#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "threads caught in the pipe handler against wireline fishing"
+    },
+    {
+     "n": 38,
+     "query": "15_9_F_7_2015_02_07#20",
+     "incident": "15_9_F_9_A_2015_02_02#14",
+     "relevant": true,
+     "teacher": true,
+     "reason": "entry names no trouble; incident had obstructions running the same plug on wireline"
+    },
+    {
+     "n": 39,
+     "query": "15_9_F_7_2015_02_07#24",
+     "incident": "15_9_19_S_1992_12_13#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a stuck pipe back-off"
+    },
+    {
+     "n": 40,
+     "query": "15_9_F_9_2007_12_16#6",
+     "incident": "15_9_19_S_1992_09_24#7",
+     "relevant": false,
+     "teacher": false,
+     "reason": "pipe handler alignment against a guide wire caught on casing"
+    },
+    {
+     "n": 41,
+     "query": "15_9_F_9_2008_09_02#10",
+     "incident": "15_9_F_12_2007_08_16#5",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a washpipe leak"
+    },
+    {
+     "n": 42,
+     "query": "15_9_F_9_2008_09_02#16",
+     "incident": "15_9_F_15_2007_12_30#8",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is an elevator fault and stuck casing"
+    },
+    {
+     "n": 43,
+     "query": "15_9_F_9_2008_09_02#16",
+     "incident": "15_9_F_5_2008_08_14#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a latch profile and casing pull"
+    },
+    {
+     "n": 44,
+     "query": "15_9_F_9_2009_07_02#6",
+     "incident": "15_9_F_1_2013_08_23#24",
+     "relevant": false,
+     "teacher": false,
+     "reason": "retrieving a fish against a stuck string jarred free"
+    },
+    {
+     "n": 45,
+     "query": "15_9_F_9_A_2009_07_12#16",
+     "incident": "15_9_F_5_2008_08_15#20",
+     "relevant": false,
+     "teacher": false,
+     "reason": "damaged elevator insert against a running tool adjustment"
+    },
+    {
+     "n": 46,
+     "query": "15_9_F_9_A_2015_01_28#23",
+     "incident": "15_9_F_1_B_2014_02_15#10",
+     "relevant": false,
+     "teacher": false,
+     "reason": "drill floor control fault against a dropped stand"
+    },
+    {
+     "n": 47,
+     "query": "15_9_F_9_A_2015_01_31#12",
+     "incident": "15_9_19_ST2_1993_04_03#3",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is failed test string pressure tests"
+    },
+    {
+     "n": 48,
+     "query": "15_9_F_9_A_2015_02_01#14",
+     "incident": "15_9_F_12_2007_09_03#6",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a seal leak, not the same tool"
+    },
+    {
+     "n": 49,
+     "query": "15_9_F_9_A_2015_02_01#20",
+     "incident": "15_9_19_ST2_1993_04_12#1",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a blowout preventer seal change"
+    },
+    {
+     "n": 50,
+     "query": "15_9_F_9_A_2015_02_01#9",
+     "incident": "15_9_F_9_A_2015_01_28#23",
+     "relevant": false,
+     "teacher": false,
+     "reason": "entry names no trouble; incident is a drill floor control fault"
+    }
+   ]
+  },
+  "selection": {
+   "commit": "a54cecd",
+   "queries": 191,
+   "left_out": 9,
+   "min_precision": 0.7,
+   "min_shown": 20,
+   "index_top_incident": {
+    "relevant": 66,
+    "found": 191,
+    "precision": 0.346,
+    "precision_wilson": [
+     0.282,
+     0.415
+    ]
+   },
+   "students": {
+    "Qwen3-0.6B": {
+     "model_sha256": "ece6aaf8668bb18ba3d70e2e726949725fbec943353db27f661b12b249207650",
+     "gate": {
+      "threshold": 0.14,
+      "shown": 155,
+      "relevant": 109,
+      "queries": 191,
+      "coverage": 0.812,
+      "precision": 0.703,
+      "precision_wilson": [
+       0.627,
+       0.77
+      ]
+     },
+     "rows": [
+      {
+       "threshold": 0.05,
+       "shown": 176,
+       "relevant": 112,
+       "queries": 191,
+       "coverage": 0.921,
+       "precision": 0.636,
+       "precision_wilson": [
+        0.563,
+        0.704
+       ]
+      },
+      {
+       "threshold": 0.1,
+       "shown": 164,
+       "relevant": 110,
+       "queries": 191,
+       "coverage": 0.859,
+       "precision": 0.671,
+       "precision_wilson": [
+        0.596,
+        0.738
+       ]
+      },
+      {
+       "threshold": 0.15,
+       "shown": 155,
+       "relevant": 109,
+       "queries": 191,
+       "coverage": 0.812,
+       "precision": 0.703,
+       "precision_wilson": [
+        0.627,
+        0.77
+       ]
+      },
+      {
+       "threshold": 0.2,
+       "shown": 150,
+       "relevant": 109,
+       "queries": 191,
+       "coverage": 0.785,
+       "precision": 0.727,
+       "precision_wilson": [
+        0.65,
+        0.792
+       ]
+      },
+      {
+       "threshold": 0.25,
+       "shown": 144,
+       "relevant": 109,
+       "queries": 191,
+       "coverage": 0.754,
+       "precision": 0.757,
+       "precision_wilson": [
+        0.681,
+        0.82
+       ]
+      },
+      {
+       "threshold": 0.3,
+       "shown": 139,
+       "relevant": 107,
+       "queries": 191,
+       "coverage": 0.728,
+       "precision": 0.77,
+       "precision_wilson": [
+        0.693,
+        0.832
+       ]
+      },
+      {
+       "threshold": 0.35,
+       "shown": 136,
+       "relevant": 105,
+       "queries": 191,
+       "coverage": 0.712,
+       "precision": 0.772,
+       "precision_wilson": [
+        0.695,
+        0.835
+       ]
+      },
+      {
+       "threshold": 0.4,
+       "shown": 135,
+       "relevant": 105,
+       "queries": 191,
+       "coverage": 0.707,
+       "precision": 0.778,
+       "precision_wilson": [
+        0.701,
+        0.84
+       ]
+      },
+      {
+       "threshold": 0.45,
+       "shown": 132,
+       "relevant": 104,
+       "queries": 191,
+       "coverage": 0.691,
+       "precision": 0.788,
+       "precision_wilson": [
+        0.711,
+        0.849
+       ]
+      },
+      {
+       "threshold": 0.5,
+       "shown": 131,
+       "relevant": 103,
+       "queries": 191,
+       "coverage": 0.686,
+       "precision": 0.786,
+       "precision_wilson": [
+        0.708,
+        0.848
+       ]
+      },
+      {
+       "threshold": 0.55,
+       "shown": 127,
+       "relevant": 101,
+       "queries": 191,
+       "coverage": 0.665,
+       "precision": 0.795,
+       "precision_wilson": [
+        0.717,
+        0.856
+       ]
+      },
+      {
+       "threshold": 0.6,
+       "shown": 125,
+       "relevant": 101,
+       "queries": 191,
+       "coverage": 0.654,
+       "precision": 0.808,
+       "precision_wilson": [
+        0.73,
+        0.867
+       ]
+      },
+      {
+       "threshold": 0.65,
+       "shown": 122,
+       "relevant": 101,
+       "queries": 191,
+       "coverage": 0.639,
+       "precision": 0.828,
+       "precision_wilson": [
+        0.751,
+        0.885
+       ]
+      },
+      {
+       "threshold": 0.7,
+       "shown": 120,
+       "relevant": 101,
+       "queries": 191,
+       "coverage": 0.628,
+       "precision": 0.842,
+       "precision_wilson": [
+        0.766,
+        0.896
+       ]
+      },
+      {
+       "threshold": 0.75,
+       "shown": 113,
+       "relevant": 98,
+       "queries": 191,
+       "coverage": 0.592,
+       "precision": 0.867,
+       "precision_wilson": [
+        0.792,
+        0.918
+       ]
+      },
+      {
+       "threshold": 0.8,
+       "shown": 113,
+       "relevant": 98,
+       "queries": 191,
+       "coverage": 0.592,
+       "precision": 0.867,
+       "precision_wilson": [
+        0.792,
+        0.918
+       ]
+      },
+      {
+       "threshold": 0.85,
+       "shown": 101,
+       "relevant": 88,
+       "queries": 191,
+       "coverage": 0.529,
+       "precision": 0.871,
+       "precision_wilson": [
+        0.792,
+        0.923
+       ]
+      },
+      {
+       "threshold": 0.9,
+       "shown": 90,
+       "relevant": 81,
+       "queries": 191,
+       "coverage": 0.471,
+       "precision": 0.9,
+       "precision_wilson": [
+        0.821,
+        0.946
+       ]
+      },
+      {
+       "threshold": 0.95,
+       "shown": 74,
+       "relevant": 72,
+       "queries": 191,
+       "coverage": 0.387,
+       "precision": 0.973,
+       "precision_wilson": [
+        0.907,
+        0.993
+       ]
+      }
+     ]
+    },
+    "Qwen3-1.7B": {
+     "model_sha256": "736a8aab06541c1b190a8a7873e5fb2663a568a7c77e1337e15316f514773068",
+     "gate": {
+      "threshold": 0.15,
+      "shown": 157,
+      "relevant": 110,
+      "queries": 191,
+      "coverage": 0.822,
+      "precision": 0.701,
+      "precision_wilson": [
+       0.625,
+       0.767
+      ]
+     },
+     "rows": [
+      {
+       "threshold": 0.05,
+       "shown": 179,
+       "relevant": 112,
+       "queries": 191,
+       "coverage": 0.937,
+       "precision": 0.626,
+       "precision_wilson": [
+        0.553,
+        0.693
+       ]
+      },
+      {
+       "threshold": 0.1,
+       "shown": 168,
+       "relevant": 111,
+       "queries": 191,
+       "coverage": 0.88,
+       "precision": 0.661,
+       "precision_wilson": [
+        0.586,
+        0.728
+       ]
+      },
+      {
+       "threshold": 0.15,
+       "shown": 157,
+       "relevant": 110,
+       "queries": 191,
+       "coverage": 0.822,
+       "precision": 0.701,
+       "precision_wilson": [
+        0.625,
+        0.767
+       ]
+      },
+      {
+       "threshold": 0.2,
+       "shown": 153,
+       "relevant": 109,
+       "queries": 191,
+       "coverage": 0.801,
+       "precision": 0.712,
+       "precision_wilson": [
+        0.636,
+        0.778
+       ]
+      },
+      {
+       "threshold": 0.25,
+       "shown": 147,
+       "relevant": 108,
+       "queries": 191,
+       "coverage": 0.77,
+       "precision": 0.735,
+       "precision_wilson": [
+        0.658,
+        0.799
+       ]
+      },
+      {
+       "threshold": 0.3,
+       "shown": 142,
+       "relevant": 106,
+       "queries": 191,
+       "coverage": 0.743,
+       "precision": 0.746,
+       "precision_wilson": [
+        0.669,
+        0.811
+       ]
+      },
+      {
+       "threshold": 0.35,
+       "shown": 135,
+       "relevant": 105,
+       "queries": 191,
+       "coverage": 0.707,
+       "precision": 0.778,
+       "precision_wilson": [
+        0.701,
+        0.84
+       ]
+      },
+      {
+       "threshold": 0.4,
+       "shown": 132,
+       "relevant": 105,
+       "queries": 191,
+       "coverage": 0.691,
+       "precision": 0.795,
+       "precision_wilson": [
+        0.719,
+        0.855
+       ]
+      },
+      {
+       "threshold": 0.45,
+       "shown": 127,
+       "relevant": 103,
+       "queries": 191,
+       "coverage": 0.665,
+       "precision": 0.811,
+       "precision_wilson": [
+        0.734,
+        0.87
+       ]
+      },
+      {
+       "threshold": 0.5,
+       "shown": 126,
+       "relevant": 103,
+       "queries": 191,
+       "coverage": 0.66,
+       "precision": 0.817,
+       "precision_wilson": [
+        0.741,
+        0.875
+       ]
+      },
+      {
+       "threshold": 0.55,
+       "shown": 120,
+       "relevant": 101,
+       "queries": 191,
+       "coverage": 0.628,
+       "precision": 0.842,
+       "precision_wilson": [
+        0.766,
+        0.896
+       ]
+      },
+      {
+       "threshold": 0.6,
+       "shown": 118,
+       "relevant": 100,
+       "queries": 191,
+       "coverage": 0.618,
+       "precision": 0.847,
+       "precision_wilson": [
+        0.772,
+        0.901
+       ]
+      },
+      {
+       "threshold": 0.65,
+       "shown": 111,
+       "relevant": 95,
+       "queries": 191,
+       "coverage": 0.581,
+       "precision": 0.856,
+       "precision_wilson": [
+        0.779,
+        0.909
+       ]
+      },
+      {
+       "threshold": 0.7,
+       "shown": 104,
+       "relevant": 91,
+       "queries": 191,
+       "coverage": 0.545,
+       "precision": 0.875,
+       "precision_wilson": [
+        0.798,
+        0.925
+       ]
+      },
+      {
+       "threshold": 0.75,
+       "shown": 100,
+       "relevant": 89,
+       "queries": 191,
+       "coverage": 0.524,
+       "precision": 0.89,
+       "precision_wilson": [
+        0.814,
+        0.937
+       ]
+      },
+      {
+       "threshold": 0.8,
+       "shown": 92,
+       "relevant": 84,
+       "queries": 191,
+       "coverage": 0.482,
+       "precision": 0.913,
+       "precision_wilson": [
+        0.838,
+        0.955
+       ]
+      },
+      {
+       "threshold": 0.85,
+       "shown": 91,
+       "relevant": 83,
+       "queries": 191,
+       "coverage": 0.476,
+       "precision": 0.912,
+       "precision_wilson": [
+        0.836,
+        0.955
+       ]
+      },
+      {
+       "threshold": 0.9,
+       "shown": 82,
+       "relevant": 77,
+       "queries": 191,
+       "coverage": 0.429,
+       "precision": 0.939,
+       "precision_wilson": [
+        0.865,
+        0.974
+       ]
+      },
+      {
+       "threshold": 0.95,
+       "shown": 66,
+       "relevant": 64,
+       "queries": 191,
+       "coverage": 0.346,
+       "precision": 0.97,
+       "precision_wilson": [
+        0.896,
+        0.992
+       ]
+      }
+     ]
+    }
+   },
+   "chosen": {
+    "student": "Qwen3-1.7B",
+    "cleared": true,
+    "threshold": 0.15,
+    "shown": 157,
+    "relevant": 110,
+    "queries": 191,
+    "coverage": 0.822,
+    "precision": 0.701,
+    "precision_wilson": [
+     0.625,
+     0.767
+    ]
+   }
+  },
+  "test_wells": {
+   "commit": "made on a local branch whose changes are in the commit that adds the relevance key (d1a70e3 there)",
+   "student": "Qwen3-1.7B",
+   "threshold": 0.15,
+   "queries": 389,
+   "shown": 314,
+   "coverage": 0.807,
+   "coverage_wilson": [
+    0.765,
+    0.843
+   ],
+   "judged": 40,
+   "relevant": 27,
+   "precision": 0.675,
+   "precision_wilson": [
+    0.52,
+    0.799
+   ],
+   "adoption_precision": 0.7,
+   "adopted": false,
+   "earlier_gate": {
+    "shown": 61,
+    "queries": 389,
+    "relevant": 17,
+    "judged": 40,
+    "precision": 0.425,
+    "precision_wilson": [
+     0.285,
+     0.578
+    ]
+   },
+   "earlier_check": {
+    "relevant": 8,
+    "judged": 20
+   },
+   "entries": [
+    {
+     "id": "15_9_F_10_2009_04_22#9",
+     "top_incident": "15_9_F_15_2008_11_30",
+     "relevant": true,
+     "reason": "both are the same slips failing and repaired"
+    },
+    {
+     "id": "15_9_F_10_2009_05_02#10",
+     "top_incident": "15_9_F_15_C_2009_02_17",
+     "relevant": true,
+     "reason": "both are a pipe handler fault repaired on its upper arm"
+    },
+    {
+     "id": "15_9_F_10_2009_05_08#12",
+     "top_incident": "15_9_F_5_2008_07_28",
+     "relevant": true,
+     "reason": "entry names no trouble; incident had a poor steering tool response on the same tool"
+    },
+    {
+     "id": "15_9_F_10_2009_05_08#18",
+     "top_incident": "15_9_19_A_1997_08_10",
+     "relevant": true,
+     "reason": "entry names no trouble; incident changed out the same MWD tools"
+    },
+    {
+     "id": "15_9_F_10_2009_05_08#9",
+     "top_incident": "15_9_19_BT2_1997_12_15",
+     "relevant": true,
+     "reason": "both are a drawworks fault"
+    },
+    {
+     "id": "15_9_F_10_2009_05_18#14",
+     "top_incident": "15_9_F_15_C_2013_11_08",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is a seal assembly hanging up"
+    },
+    {
+     "id": "15_9_F_10_2009_05_18#7",
+     "top_incident": "15_9_F_12_2007_09_04",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is a well leak found in a packer test, not a fault on the packer"
+    },
+    {
+     "id": "15_9_F_10_2009_06_04#8",
+     "top_incident": "15_9_F_9_A_2015_02_03",
+     "relevant": true,
+     "reason": "both are a pipe handler fault troubleshot"
+    },
+    {
+     "id": "15_9_F_10_2009_06_05#15",
+     "top_incident": "15_9_19_A_1997_11_05",
+     "relevant": true,
+     "reason": "both are a spoiled cement spacer rebuilt"
+    },
+    {
+     "id": "15_9_F_10_2009_06_05#3",
+     "top_incident": "15_9_F_12_2007_08_22",
+     "relevant": true,
+     "reason": "same fix: slips changed out for the other slip type"
+    },
+    {
+     "id": "15_9_F_10_2009_06_11#20",
+     "top_incident": "15_9_F_4_2007_10_17",
+     "relevant": true,
+     "reason": "both are repairs on the casing tong"
+    },
+    {
+     "id": "15_9_F_11_2013_03_11#1",
+     "top_incident": "15_9_F_15_2008_09_21",
+     "relevant": true,
+     "reason": "both are a string parted and left as a fish in the hole"
+    },
+    {
+     "id": "15_9_F_11_2013_03_17#17",
+     "top_incident": "15_9_19_BT2_1997_12_11",
+     "relevant": false,
+     "reason": "entry names no trouble; incident logs no problem on the steerable BHA"
+    },
+    {
+     "id": "15_9_F_11_2013_03_18#9",
+     "top_incident": "15_9_19_BT2_1997_12_10",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is a packed off liner"
+    },
+    {
+     "id": "15_9_F_11_2013_03_19#10",
+     "top_incident": "15_9_19_ST2_1993_01_06",
+     "relevant": false,
+     "reason": "well path trouble against pump and MWD signal problems"
+    },
+    {
+     "id": "15_9_F_11_2013_03_20#17",
+     "top_incident": "15_9_F_4_2007_10_14",
+     "relevant": false,
+     "reason": "well path trouble against waiting on a gyro unit"
+    },
+    {
+     "id": "15_9_F_11_2013_03_20#2",
+     "top_incident": "15_9_19_B_1997_11_11",
+     "relevant": true,
+     "reason": "entry names no trouble; incident found damage on the same travelling block"
+    },
+    {
+     "id": "15_9_F_11_2013_03_20#8",
+     "top_incident": "15_9_F_14_2007_12_06",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is junk in the bit"
+    },
+    {
+     "id": "15_9_F_11_2013_03_21#9",
+     "top_incident": "15_9_19_ST2_1993_01_26",
+     "relevant": false,
+     "reason": "top drive repair against a racking arm gear"
+    },
+    {
+     "id": "15_9_F_11_2013_03_22#1",
+     "top_incident": "15_9_F_12_2008_01_23",
+     "relevant": false,
+     "reason": "blocked cement line against routine gun and line tests"
+    },
+    {
+     "id": "15_9_F_11_2013_03_22#11",
+     "top_incident": "15_9_F_1_2013_07_24",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is a top drive fitting leak"
+    },
+    {
+     "id": "15_9_F_11_2013_03_23#1",
+     "top_incident": "15_9_F_1_C_2014_03_06",
+     "relevant": true,
+     "reason": "entry names no trouble; incident had a gyro communication fault"
+    },
+    {
+     "id": "15_9_F_11_2013_03_23#13",
+     "top_incident": "15_9_19_A_1997_08_02",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is a pack off and stuck string"
+    },
+    {
+     "id": "15_9_F_11_A_2013_05_21#3",
+     "top_incident": "15_9_F_12_2007_09_15",
+     "relevant": true,
+     "reason": "both are a top drive control fault"
+    },
+    {
+     "id": "15_9_F_11_B_2013_06_03#5",
+     "top_incident": "15_9_F_14_2008_06_20",
+     "relevant": true,
+     "reason": "both are a pipe handler fault troubleshot"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_12#16",
+     "top_incident": "15_9_F_1_C_2014_04_15",
+     "relevant": true,
+     "reason": "entry names no trouble; incident is a mis-run of the same gun assembly"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_16#13",
+     "top_incident": "15_9_F_1_C_2014_04_16",
+     "relevant": true,
+     "reason": "entry names no trouble; incident is a perforation string that stopped and was re-run"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_16#7",
+     "top_incident": "15_9_F_15_2008_11_14",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is an elevator fault, other equipment"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_17#11",
+     "top_incident": "15_9_F_14_2008_07_07",
+     "relevant": true,
+     "reason": "entry names no trouble; incident is a gun switch fault on the same perforation run"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_17#4",
+     "top_incident": "15_9_F_1_B_2013_09_11",
+     "relevant": true,
+     "reason": "both are a restriction the string could not pass"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_17#8",
+     "top_incident": "15_9_F_1_B_2013_10_01",
+     "relevant": true,
+     "reason": "entry names no trouble; incident is wire stuck in the same lubricator"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_18#7",
+     "top_incident": "15_9_F_15_D_2014_01_11",
+     "relevant": true,
+     "reason": "entry names no trouble; incident lost communication with the same perforation tools"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_18#8",
+     "top_incident": "15_9_F_1_C_2014_04_14",
+     "relevant": true,
+     "reason": "entry names no trouble; incident is a failure of the same wireline tractor"
+    },
+    {
+     "id": "15_9_F_11_B_2013_07_18#9",
+     "top_incident": "15_9_F_1_C_2014_04_15",
+     "relevant": true,
+     "reason": "entry names no trouble; incident is a mis-run of the same gun assembly"
+    },
+    {
+     "id": "15_9_F_11_T2_2013_03_25#5",
+     "top_incident": "15_9_19_S_1992_12_04",
+     "relevant": false,
+     "reason": "entry names no trouble; incident is a top drive motor fault"
+    },
+    {
+     "id": "15_9_F_11_T2_2013_03_26#4",
+     "top_incident": "15_9_F_14_2007_12_06",
+     "relevant": true,
+     "reason": "entry names no trouble; incident had junk and a loose sleeve on the same BHA"
+    },
+    {
+     "id": "15_9_F_11_T2_2013_03_28#3",
+     "top_incident": "15_9_F_15_D_2013_12_05",
+     "relevant": true,
+     "reason": "entry names no trouble; incident found loose rollers on the same fast line guide"
+    },
+    {
+     "id": "15_9_F_11_T2_2013_04_05#4",
+     "top_incident": "15_9_F_15_D_2013_12_04",
+     "relevant": true,
+     "reason": "both are a joint with damaged threads laid down"
+    },
+    {
+     "id": "15_9_F_11_T2_2013_04_08#6",
+     "top_incident": "15_9_F_9_2008_09_05",
+     "relevant": true,
+     "reason": "both are a missing riser connection o-ring"
+    },
+    {
+     "id": "15_9_F_11_T2_2013_04_28#4",
+     "top_incident": "15_9_F_1_2013_08_17",
+     "relevant": true,
+     "reason": "both are lost communication with a downhole tool"
+    }
+   ]
+  }
  }
 }

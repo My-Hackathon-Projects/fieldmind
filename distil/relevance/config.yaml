@@ -1,0 +1,49 @@
+base:
+  task: question-answering
+  student_model_name: Qwen3-0.6B
+  teacher_model_name: zai.glm-5.3-flash-low-thinking
+  llm_num_parallel_requests: 32
+tuning:
+  num_train_epochs: 3
+  per_device_train_batch_size: 16
+  gradient_accumulation_steps: 1
+  learning_rate: 2e-4
+evaluation:
+  llm_as_a_judge_model_name: zai.glm-5.3-flash-low-thinking
+trace_processing:
+  teacher_model_name: zai.glm-5.3-flash-low-thinking
+synthgen:
+  train_generation_target: 1000
+  validation_instructions: >-
+    Decide the label yourself from the task description before reading the answer: is the past
+    incident the same kind of trouble the new entry names, or the same fix, or, when the new entry
+    names no trouble, a problem on the same equipment? Reject the example if your label differs,
+    if the answer is anything other than exactly 'relevant' or 'not_relevant', if the user message
+    does not follow the format of the task (new entry, earlier entries, what happened, what its
+    report logged next), if the past incident repeats the new entry word for word, or if any entry
+    states the label or how the two relate.
+  mutators:
+    - name: case
+      description: how the past incident relates to the new entry, which decides the label
+      values:
+        - "pairs where the past incident is the same kind of trouble the new entry names, told in other words, so the answer is relevant"
+        - "pairs where the new entry and the past incident name the same fix (the same part changed, the same pill pumped, the same repair), so the answer is relevant"
+        - "pairs where the new entry names only equipment and no trouble, and the past incident had a fault on that same equipment, so the answer is relevant"
+        - "pairs where the past incident shares equipment or operation words with the new entry but is a different kind of trouble, so the answer is not_relevant"
+        - "pairs where the past incident shares depth, hole size or tool words with the new entry but is routine work or a planned test, so the answer is not_relevant"
+        - "pairs where the new entry names no trouble and the past incident is a problem on other equipment, so the answer is not_relevant"
+        - "pairs where both are problems of a broad class but of a different kind (a top drive fault against a mud pump fault, losses against a kick), so the answer is not_relevant"
+      target_distribution: [2, 1, 1, 3, 3, 2, 3]
+    - name: trouble
+      description: the kind of trouble or equipment the new entry is about
+      values:
+        - "about a top drive, drawworks, iron roughneck or pipe handling fault in the new entry"
+        - "about a mud pump, shaker or mud system fault in the new entry"
+        - "about stuck pipe, tight hole, overpull or pack-off in the new entry"
+        - "about losses, lost returns or a loss pill in the new entry"
+        - "about a kick, an influx, a flow check or well control equipment in the new entry"
+        - "about a failed pressure test, a leak or a BOP problem in the new entry"
+        - "about fishing, junk in hole or a lost tool in the new entry"
+        - "about an MWD, LWD, wireline or logging tool failure in the new entry"
+        - "about a failed cement job or a casing or liner running problem in the new entry"
+        - "about waiting on weather, a crane or a supply problem in the new entry"

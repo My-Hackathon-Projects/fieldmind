@@ -45,6 +45,7 @@ ignore = [
 # not used for security
 "pipeline/evaluation/mix_sweep.py" = ["T201", "S311"]
 "pipeline/evaluation/problem_alerts.py" = ["T201"]  # the validation threshold table
+"pipeline/evaluation/relevance.py" = ["T201"]  # pair counts, the pairs to judge, the gate table
 "pipeline/evaluation/report.py" = ["T201"]  # make evaluate: the result tables
 "pipeline/inference/merge_lora.py" = ["T201"]  # make gguf: where the merged model went
 "pipeline/inference/unpack.py" = ["T201"]  # make gguf: the archive digest

@@ -252,6 +252,20 @@ The gate did not hold: 17 of 40 is far below 5 of 6 and overlaps the 22 of 60 ra
 (the test wells were not judged without one). So FieldMind claims no match (user decision, 29
 November 2026) and lists the incidents found as the nearest reports.
 
+**A relevance reranker, measured and not adopted** (results/incidents-eval.json, key relevance). A Qwen3-1.7B classifier, trained on
+distil labs on 6,046 teacher-labelled and 1,081 generated training-well pairs, scores the 10
+incidents found, the best one is shown when its P(relevant) is at least 0.15, and student and
+threshold were chosen on four validation wells against teacher labels (the teacher agrees with the
+blind judge on 47 of 50 pairs). Scored once on the test wells, it shows far more and is right more
+often than the similarity gate, but 27 of 40 misses the bar of 0.70 set in advance, so the app is
+unchanged:
+
+| Set | Shown | Relevant among shown |
+| --- | --- | --- |
+| Validation wells, teacher labels, index order | 191 of 191 | 66 of 191, 0.346 [0.282, 0.415] |
+| Validation wells, teacher labels, reranked and gated | 157 of 191, 0.822 | 110 of 157, 0.701 [0.625, 0.767] |
+| **Test wells, reranked and gated** | **314 of 389**, 0.807 [0.765, 0.843] | **27 of 40 judged**, 0.675 [0.520, 0.799] |
+
 ## From the platform to the laptop
 
 **Conversion.** distil labs delivers a LoRA adapter (rank 64, attention query and value
