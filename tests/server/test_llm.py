@@ -196,6 +196,11 @@ def test_an_unreadable_reply_raises() -> None:
         call(lambda request: httpx.Response(200, text="not json"), "classify_activity", "RIH", [])
 
 
+def test_a_reply_without_a_message_raises() -> None:
+    with pytest.raises(ModelError, match="answer model server sent an unreadable reply"):
+        call(lambda request: httpx.Response(200, json={"choices": []}), "answer", "q", [])
+
+
 def test_requests_use_the_timeouts_from_settings() -> None:
     timeouts: list[float | None] = []
 

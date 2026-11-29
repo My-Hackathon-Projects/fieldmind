@@ -1,5 +1,5 @@
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +11,7 @@ from pipeline.data.load_chdb import load
 from pipeline.digest import sha256_file
 from server.api import Services
 from server.app import create_app
-from server.flags import FLAGS_NAME, flags_source, write_flags
+from server.flags import FLAGS_NAME, SOURCE_ATTR, flags_source, write_flags
 from server.hidden import FOLLOWING_SHOWN, MAX_PAGE_GROUPS
 from server.prompts import Source
 from server.question import Question
@@ -254,6 +254,28 @@ def test_an_unreadable_flags_file_names_make_flags(hidden: Hidden) -> None:
 def test_a_flags_file_without_its_source_record_names_make_flags(hidden: Hidden) -> None:
     flags_frame().to_parquet(hidden.flags)
     assert "cannot be read" in _not_ready(hidden)
+
+
+def _write_raw(hidden: Hidden, frame: pd.DataFrame, source: dict[str, Any]) -> None:
+    frame.attrs = {SOURCE_ATTR: source}
+    frame.to_parquet(hidden.flags)
+
+
+def test_a_flags_file_with_an_unknown_source_record_names_make_flags(hidden: Hidden) -> None:
+    _write_raw(hidden, flags_frame(), {"built_by": "another tool"})
+    assert "cannot be read" in _not_ready(hidden)
+
+
+def test_a_flags_file_without_a_column_names_make_flags(hidden: Hidden) -> None:
+    source = flags_source(sha256_file(hidden.model), hidden.reports_sha256, load_rules())
+    _write_raw(hidden, flags_frame().drop(columns="terms"), asdict(source))
+    assert "cannot be read" in _not_ready(hidden)
+
+
+def test_a_missing_problem_model_names_make_flags(hidden: Hidden) -> None:
+    assert hidden.get()["ready"] is True
+    hidden.model.unlink()
+    assert "problem model file is missing" in _not_ready(hidden)
 
 
 def test_flags_that_name_entries_the_store_does_not_hold_are_refused(hidden: Hidden) -> None:

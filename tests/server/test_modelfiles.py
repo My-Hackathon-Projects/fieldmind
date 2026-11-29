@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -194,6 +195,21 @@ def test_a_file_missing_at_start_is_refused_even_once_it_appears(
     resp = api.get(URL)
 
     assert_refused(resp.status_code, resp.json(), caplog, "missing at start-up")
+
+
+def test_a_folder_in_place_of_the_file_at_start_up_is_refused(models: Path) -> None:
+    (models / "task.gguf").mkdir()
+    with pytest.raises(ValueError, match=re.escape(
+            "task.gguf in the models folder is not a regular file")):
+        ModelFiles(models, {NAME: models / "task.gguf"})
+
+
+def test_a_file_that_cannot_be_opened_at_start_up_is_refused(models: Path) -> None:
+    model = models / "fm-problem.gguf"
+    model.chmod(0)
+    with pytest.raises(PermissionError, match=re.escape(
+            "fm-problem.gguf in the models folder could not be opened at start-up")):
+        ModelFiles(models, {NAME: model})
 
 
 def test_a_missing_models_folder_serves_nothing(tmp_path: Path,

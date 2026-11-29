@@ -84,6 +84,18 @@ def test_a_term_file_with_a_missing_key_names_the_file(tmp_path: Path) -> None:
         load_terms(path)
 
 
+@pytest.mark.parametrize(("content", "reason"), [
+    (None, "cannot read"), ("{not json", "cannot read"), ("[]", "must hold a JSON object")])
+def test_a_term_file_that_is_missing_unreadable_or_not_an_object_names_the_file(
+        tmp_path: Path, content: str | None, reason: str) -> None:
+    path = tmp_path / "terms.json"
+    if content is not None:
+        path.write_text(content)
+    with pytest.raises(ValueError, match=reason) as info:
+        load_terms(path)
+    assert str(path) in str(info.value)
+
+
 @pytest.mark.parametrize("threshold", [0, 1.5, "0.3", None])
 def test_a_threshold_outside_zero_to_one_is_rejected(tmp_path: Path, threshold: Any) -> None:
     path = tmp_path / "threshold.json"
