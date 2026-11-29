@@ -64,6 +64,8 @@ BROWSER_OFFSET = 4
 DATA_FILES = ("labels.json", "activities.parquet", "flags.parquet")
 SCREENSHOTS_ENV = "FM_E2E_SCREENSHOTS"
 LAPTOP_VIEWPORT = ViewportSize(width=1440, height=900)
+# Below this width the sections sit in a drawer behind the menu button (web/style.css).
+NARROW_SCREEN = "matchMedia('(max-width: 899px)').matches"
 PHONE_VIEWPORT = ViewportSize(width=393, height=852)
 PHONE_SCALE = 3
 WEB_SCHEMES = ("http", "https", "ws", "wss")
@@ -187,10 +189,11 @@ def open_paired(page: Page, stack: Stack) -> None:
 
 def tab(page: Page, name: str) -> Locator:
     """The section's tab; on a phone the menu drawer is opened first, as a person would."""
+    toggle = page.locator("#nav-toggle")
+    if page.evaluate(NARROW_SCREEN) and toggle.get_attribute("aria-expanded") != "true":
+        toggle.click()
     section = page.get_by_role("tab", name=name, exact=True)
-    if not section.is_visible():
-        page.locator("#nav-toggle").click()
-        expect(section).to_be_visible()
+    expect(section).to_be_visible()
     return section
 
 
