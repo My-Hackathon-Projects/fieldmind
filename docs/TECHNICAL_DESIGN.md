@@ -132,11 +132,10 @@ terms, threshold, glossary) lives in config/.
 | Node, ESLint, Playwright | Linting the phone app; browser tests in Chromium and WebKit (make e2e) | Development |
 | ruff, mypy, pytest, pytest-cov, pip-tools, pip-audit, bandit, gitleaks, PyYAML | Lint, type checks, tests and coverage, locked installs, dependency and secret scans, YAML (plain-text configuration) files in tests | Development and continuous integration |
 
-**Pinned downloads.** The dataset is pinned to a revision (DATASET_REVISION in the Makefile), the
-Qwen3-0.6B base the merge loads to a commit (pipeline/inference/merge_lora.py), the llama.cpp
-converter to the commit in distil/provenance.json, and the README names a revision for
-gradium/phonon-31m-en. The answer model, faster-whisper small.en and gradium/phonon-voices are
-downloaded at their latest revision, not pinned.
+**Pinned downloads.** Pinned: the dataset (DATASET_REVISION in the Makefile), the Qwen3-0.6B merge
+base (pipeline/inference/merge_lora.py), the llama.cpp converter (distil/provenance.json) and
+gradium/phonon-31m-en (a revision in the README). Not pinned: the answer model, faster-whisper
+small.en and gradium/phonon-voices.
 
 ## Trade-offs
 

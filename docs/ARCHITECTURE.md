@@ -1,12 +1,11 @@
 # Architecture
 
-FieldMind is a laptop server and a phone web app on a local Wi-Fi network with no internet. The
-laptop runs every model, the report store and an application programming interface (API) served
-over HTTPS, the encrypted web protocol. The phone runs a progressive web app (a web page installed
-on the home screen) that can also run both classifiers itself, so it keeps labelling entries when
-the laptop is out of reach. The phone's classifiers run in wllama, which is llama.cpp compiled to
-WebAssembly, a portable binary format browsers run at near-native speed. How each part is built:
-[Technical design](TECHNICAL_DESIGN.md).
+A laptop server and a phone web app on a local Wi-Fi network with no internet. The laptop runs every
+model, the report store and an application programming interface (API) over HTTPS, the encrypted
+web protocol. The phone runs a progressive web app (a web page installed on the home screen) whose
+classifiers run in wllama, llama.cpp compiled to WebAssembly (a portable binary format browsers run
+at near-native speed), so it keeps labelling entries when the laptop is out of reach. How each part
+is built: [Technical design](TECHNICAL_DESIGN.md).
 
 ## System
 
@@ -101,4 +100,4 @@ flowchart LR
     EV --> REQ["Requirements check<br/>docs/REQUIREMENTS.md"]
 ```
 
-The models and their scores: [Dataset and models](DATASET_AND_MODELS.md).
+Models and scores: [Dataset and models](DATASET_AND_MODELS.md).

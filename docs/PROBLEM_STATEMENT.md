@@ -22,12 +22,11 @@ That knowledge is hard to use when it matters:
 
 ## Who has this problem
 
-- **Drillers and assistant drillers** on the rig floor, who log the work and meet the trouble first.
-- **Toolpushers and rig managers**, who review the reports and hand the well over between shifts.
-- **Drilling engineers and superintendents** onshore, who plan the next well from the last ones.
-- **Operators and drilling contractors**, who own years of reports and pay for repeated trouble.
-- **Geothermal drillers**, who drill hard, hot, fractured rock where lost circulation is the most
-  expensive routine problem.[^saleh]
+Drillers and assistant drillers, who log the work and meet the trouble first; toolpushers and rig
+managers, who review reports and hand over between shifts; drilling engineers, who plan the next
+well from the last ones; operators and contractors, who own years of reports and pay for repeated
+trouble; and geothermal drillers, for whom lost circulation is the most expensive routine
+problem.[^saleh]
 
 ## Why current tools fall short
 
@@ -78,7 +77,7 @@ nearest past incidents, and answer questions from past reports with citations
 It does not replace well control procedures, rig instrumentation or the judgement of the people on
 the rig, and it does not prevent incidents on its own.
 
-Report wording quoted on this page comes from the Volve reports: Volve data © Equinor and the Volve
+Report wording quoted here comes from the Volve reports: Volve data © Equinor and the Volve
 licence partners, Equinor Open Data Licence.
 
 [^volve]: Equinor, "Disclosing all Volve data", 14 June 2018. https://www.equinor.com/news/archive/14jun2018-disclosing-volve-data

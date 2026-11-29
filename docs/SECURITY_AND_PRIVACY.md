@@ -1,11 +1,10 @@
 # Security and privacy
 
-FieldMind runs on a laptop and a phone on a local Wi-Fi network with no internet. The phone reaches
-only the laptop's application programming interface (API), over HTTPS (the encrypted web protocol)
-and only with the pairing token; the model servers and the report store are not reachable from the
-network. Each control below names its threat and the tests that prove it. Every test (named as
-file::test) runs in make test and in continuous integration (GitHub Actions) on every push to main
-and every pull request, unless it says otherwise.
+The phone reaches only the laptop's application programming interface (API), over HTTPS (the
+encrypted web protocol) on the local Wi-Fi and only with the pairing token; the model servers and
+the report store are not reachable from the network. Each control below names its threat and the
+tests (file::test) that prove it; they run in make test and in continuous integration (GitHub
+Actions) on every push to main and pull request, unless marked otherwise.
 
 ## Privacy
 

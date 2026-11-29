@@ -129,12 +129,11 @@ the written definitions, which training on the crews' labels avoids.
 
 ## Evaluation method
 
-Scores are against the crews' own labels, with percentile bootstrap intervals (1,000 resamples,
-seed 20261128) and exact McNemar tests on per-row correctness [bootstrap]. The base model is the same
-Qwen3-0.6B before training, on the laptop with the same prompt and a grammar that allows only the
-labels. The large models ran zero-shot with the same prompt; an answer that is not a label counts as
-wrong. For problems the headline metric is MCC, because accuracy rewards answering OK everywhere
-(0.86 on the 400 rows) and F1 rewards answering problem everywhere.
+Scores are against the crews' labels, with percentile bootstrap intervals (1,000 resamples, seed
+20261128) [bootstrap]. The base model is Qwen3-0.6B before training, on the laptop with the same
+prompt and label grammar; the large models ran zero-shot with the same prompt, and a non-label answer
+counts as wrong. For problems the headline metric is MCC, because accuracy rewards answering OK
+everywhere (0.86 on the 400 rows) and F1 rewards answering problem everywhere.
 
 ## Results
 
@@ -293,7 +292,6 @@ about 4.10 US dollars and the cloud models about 8.12; the student runs free on 
 
 ## Limits and reproduction
 
-Every known limit of these figures is in the [roadmap](ROADMAP.md#known-limitations). To reproduce,
-run make raw-data, make data and make evaluate: it prints every table and rewrites
-results/metrics.json with the sha256 of every input, and names any missing git-ignored prediction
-file on the build laptop. The leakage test runs with make test.
+Known limits are in the [roadmap](ROADMAP.md#known-limitations). To reproduce, run make raw-data,
+make data and make evaluate, which rewrites results/metrics.json with the sha256 of every input and
+names any missing git-ignored prediction file.
