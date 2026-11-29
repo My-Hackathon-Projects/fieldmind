@@ -112,16 +112,14 @@ class Retriever:
         top = hits[np.argsort(-scores[hits], kind="stable")[:k]]
         return [(self._entries[i], float(scores[i])) for i in top]
 
-    def similar(self, text: str, k: int, wellbore: str | None = None,
-                problems_only: bool = False) -> list[tuple[Entry, float]]:
+    def similar(self, text: str, k: int,
+                wellbore: str | None = None) -> list[tuple[Entry, float]]:
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}")
         with self._lock:
             scores = self._char_scores(text)
             if wellbore is not None:
                 scores[self._wellbores != wellbore] = 0.0
-            if problems_only:
-                scores[~self._problems] = 0.0
             return self._top(scores, k)
 
     def _filters(self, question: Question) -> dict[str, np.ndarray]:

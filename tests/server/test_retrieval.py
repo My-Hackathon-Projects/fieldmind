@@ -1,4 +1,6 @@
 import logging
+from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -9,7 +11,7 @@ from server.store import Entry
 OTHER_WELLBORE = "NO 2/2-B"
 
 
-def entry(n: int, text: str, wellbore: str = "NO 1/1-A", problem: bool = False,
+def entry(n: int, text: str, *, wellbore: str = "NO 1/1-A", problem: bool = False,
           problem_type: str = "") -> Entry:
     return Entry(id=f"R#{n}", wellbore=wellbore, date="2001-01-02", hours=1.0, text=text,
                  activity="drilling_trip", problem=problem, problem_type=problem_type)
@@ -45,12 +47,6 @@ def test_the_wellbore_filter_applies_before_ranking(retriever: Retriever) -> Non
     assert ids(retriever.similar(query, 2, wellbore=OTHER_WELLBORE)) == ["R#2", "R#5"]
 
 
-def test_the_problem_filter_keeps_problem_entries_only(retriever: Retriever) -> None:
-    results = retriever.similar("tripped out of hole", len(ENTRIES), problems_only=True)
-    assert results
-    assert all(found.problem for found, _ in results)
-
-
 @pytest.mark.parametrize("text", ["qqq", ""])
 def test_zero_score_entries_are_dropped(retriever: Retriever, text: str) -> None:
     assert retriever.similar(text, len(ENTRIES)) == []
@@ -64,7 +60,6 @@ def test_added_entries_are_found(retriever: Retriever) -> None:
     added = entry(6, "Lost circulation at 2000 m, pumped LCM pill", problem=True)
     retriever.add(added)
     assert retriever.similar("lost circulation, pumped LCM", 1)[0][0] == added
-    assert ids(retriever.similar("lost circulation", 1, problems_only=True)) == ["R#6"]
 
 
 def test_the_problem_type_is_matched_when_the_comment_does_not_name_it() -> None:
@@ -91,33 +86,35 @@ F1, F14 = "NO 15/9-F-1", "NO 15/9-F-14"
 ASK_WELLBORES = [F1, F14]
 
 
-def logged(entry_id: str, wellbore: str, day: str, text: str, md_m: float | None = None,
-           activity: str = "drilling_drill", problem_type: str = "") -> Entry:
+def logged(entry_id: str, wellbore: str, day: str, text: str,
+           md_m: float | None = None) -> Entry:
     return Entry(id=entry_id, wellbore=wellbore, date=day, hours=1.0, text=text,
-                 activity=activity, problem=bool(problem_type), problem_type=problem_type,
-                 md_m=md_m)
+                 activity="drilling_drill", problem=False, problem_type="", md_m=md_m)
 
 
-LOGGED = [
-    logged("L_2008_05_28#1", F14, "2008-05-28", "Attempted to pressure up to 35 bar to set the "
-           "lock down sub without success", 140.0, problem_type="operation failed"),
+def with_problem(logged_entry: Entry, problem_type: str) -> Entry:
+    return replace(logged_entry, problem=True, problem_type=problem_type)
+
+
+LOGGED = (
+    with_problem(logged("L_2008_05_28#1", F14, "2008-05-28", "Attempted to pressure up to 35 bar "
+                        "to set the lock down sub without success", 140.0), "operation failed"),
     logged("M_2013_08_04#1", F1, "2013-08-04", "Pressure tested lock down sub to 35 bar, ok",
            200.0),
     logged("N_2013_08_07#1", F1, "2013-08-07", 'Drilled 17 1/2" hole from 2000 m to 2054 m',
            2054.0),
-    logged("N_2013_08_07#2", F1, "2013-08-07", "Observed shut down of mud pump, drilled ahead "
-           "with reduced flow rate", 2054.0, problem_type="equipment failure"),
-    logged("P_2014_02_01#1", F1, "2014-02-01", "Mud pump shut down due to washout in valve "
-           "seat, changed valve", 3000.0, problem_type="equipment failure"),
-    logged("W_2007_11_21#1", F14, "2007-11-21", "WAITING ON WEATHER",
-           activity="interruption_waiting_on_weather"),
+    with_problem(logged("N_2013_08_07#2", F1, "2013-08-07", "Observed shut down of mud pump, "
+                        "drilled ahead with reduced flow rate", 2054.0), "equipment failure"),
+    with_problem(logged("P_2014_02_01#1", F1, "2014-02-01", "Mud pump shut down due to washout "
+                        "in valve seat, changed valve", 3000.0), "equipment failure"),
+    logged("W_2007_11_21#1", F14, "2007-11-21", "WAITING ON WEATHER"),
     logged("W_2007_11_21#2", F14, "2007-11-21", "Waited on weather, wind 25 m/s and heave 4 m, "
-           "cranes stopped, crew prepared the riser", activity="interruption_waiting_on_weather"),
-]
+           "cranes stopped, crew prepared the riser"),
+)
 
 
 def ask(question: str, k: int = 5, wellbore: str | None = None,
-        entries: list[Entry] = LOGGED) -> list[str]:
+        entries: Sequence[Entry] = LOGGED) -> list[str]:
     return ids(Retriever(entries).ask(parse_question(question, ASK_WELLBORES), k, wellbore))
 
 
@@ -157,8 +154,8 @@ def test_dates_depths_and_sections_narrow_the_sources(question: str, expected: s
 
 def test_entries_of_the_asked_problem_type_rank_above_routine_text() -> None:
     entries = [logged("C#1", F1, "2001-01-01", "Circulated bottoms up, full circulation"),
-               logged("C#2", F1, "2001-01-01", "Pumped at 400 lpm, mixed LCM pill",
-                      problem_type="circulation loss")]
+               with_problem(logged("C#2", F1, "2001-01-01", "Pumped at 400 lpm, mixed LCM pill"),
+                            "circulation loss")]
     assert ask("When did we lose circulation?", entries=entries)[0] == "C#2"
 
 
@@ -180,9 +177,9 @@ def test_the_callers_wellbore_is_never_dropped() -> None:
 
 
 def test_added_entries_are_found_by_questions() -> None:
-    retriever = Retriever(LOGGED)
-    retriever.add(logged("field-1#1", F14, "2024-03-04", "Iron roughneck hydraulic leak"))
-    found = retriever.ask(parse_question("Leak on the iron roughneck on F-14?", ASK_WELLBORES), 5)
+    index = Retriever(LOGGED)
+    index.add(logged("field-1#1", F14, "2024-03-04", "Iron roughneck hydraulic leak"))
+    found = index.ask(parse_question("Leak on the iron roughneck on F-14?", ASK_WELLBORES), 5)
     assert ids(found) == ["field-1#1"]
 
 
