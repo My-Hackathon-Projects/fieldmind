@@ -208,6 +208,12 @@ internet; `make serve` runs offline.
 | Aikido | Scans the code, secrets and dependencies and runs a penetration test from its dashboard | [docs/security.md](docs/security.md), `make scan` | Build time |
 | Tavily | Searches public definitions for the drilling glossary | `pipeline/data/glossary.py`, `server/glossary.json` | Build time |
 
+Aikido after the last scan on 29 November 2026: 0 open issues for the repository. All 15
+penetration test findings were fixed in code and closed with their commits
+([docs/security.md](docs/security.md)).
+
+![Aikido repository page for fieldmind showing 0 issues](docs/figures/aikido-repository.png)
+
 ## Tools and libraries
 
 | Name | Used for | When |

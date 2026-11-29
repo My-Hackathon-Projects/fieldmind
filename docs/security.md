@@ -200,6 +200,15 @@ Most Secure Build challenge ([requirements.md](requirements.md), PARTNER-5 and R
 hand). `make scan` runs the local part before each push: pip-audit, bandit, gitleaks and npm
 audit.
 
+The fieldmind repository in Aikido after the last scan on 29 November 2026: 0 issues.
+
+![Aikido repository page for fieldmind showing 0 issues](figures/aikido-repository.png)
+
+The Aikido dashboard for the organisation on the same day: 0 grouped issues, 0 outside the
+service-level agreement (SLA), 8 fixed within it.
+
+![Aikido dashboard showing 0 open issues](figures/aikido-dashboard.png)
+
 ## Residual risks
 
 - **A model file rewritten in place with the same size and time.** The served-file check compares
