@@ -8,7 +8,6 @@ local copy must match the digests in LOCAL_BASE_FILES.
 """
 
 import argparse
-import hashlib
 import json
 import shutil
 import tempfile
@@ -18,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.config import ROOT
+from pipeline.digest import sha256_file
 from pipeline.paths import inside, owner_only
 
 MODELS_DIR = ROOT / "models"
@@ -90,11 +90,6 @@ def base_model_name(adapter_dir: Path) -> str:
     return str(config["base_model_name_or_path"])
 
 
-def sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def check_local_copy(name: str, folder: Path,
                      local_files: Mapping[str, Mapping[str, str]]) -> None:
     """Refuse a local copy unless every pinned file of the base has its pinned digest and it
@@ -110,7 +105,7 @@ def check_local_copy(name: str, folder: Path,
         raise ValueError(f"{folder} holds files that are not pinned for {name}: "
                          f"{', '.join(unpinned)}; remove them")
     for file_name, expected in pinned.items():
-        actual = sha256(folder / file_name)
+        actual = sha256_file(folder / file_name)
         if actual != expected:
             raise ValueError(f"{folder / file_name} has sha256 {actual}, not the pinned {expected} "
                              f"of {name} at commit {PINNED_BASES[name]}")

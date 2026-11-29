@@ -1,6 +1,5 @@
 """The data shapes every check shares: a requirement, the result of its check, and the context."""
 
-import hashlib
 import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -10,7 +9,6 @@ from pathlib import Path
 from pipeline.config import ROOT
 
 COMMAND_TIMEOUT_S = 60.0
-HASH_CHUNK_BYTES = 1 << 20
 COMMAND_NOT_FOUND = 127
 METRICS_FILE = Path("results") / "metrics.json"
 E2E_RESULT_FILE = Path("logs") / "e2e-offline.json"
@@ -86,14 +84,6 @@ def run_command(command: Sequence[str]) -> CommandResult:
 def default_context(root: Path = ROOT, e2e_result: Path | None = None) -> Context:
     return Context(root=root, run=run_command, metrics=root / METRICS_FILE,
                    e2e_result=e2e_result or root / E2E_RESULT_FILE)
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(HASH_CHUNK_BYTES), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def skip_missing(missing: Sequence[str]) -> Result:

@@ -10,7 +10,8 @@ import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from pipeline.inference.merge_lora import MODELS_DIR, sha256
+from pipeline.digest import sha256_file
+from pipeline.inference.merge_lora import MODELS_DIR
 from pipeline.paths import inside, owner_only
 
 ADAPTER_CONFIG = PurePosixPath("model-adapter") / "adapter_config.json"
@@ -34,7 +35,7 @@ def unpack(archive_path: Path, dest: Path, models_dir: Path = MODELS_DIR) -> str
     the archive digest; a refused archive leaves dest as it was."""
     folder = owner_only(inside(dest, models_dir))
     archive_path = owner_only(inside(archive_path, models_dir))
-    digest = sha256(archive_path)
+    digest = sha256_file(archive_path)
     staging = Path(tempfile.mkdtemp(prefix=".unpack-", dir=folder.parent))
     try:
         extracted = staging / "new"

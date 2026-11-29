@@ -22,9 +22,10 @@ from pathlib import Path
 from typing import Any
 
 from pipeline.config import ROOT
+from pipeline.digest import sha256_file
 from pipeline.requirements.gguf import GgufDiff, compare
 from pipeline.requirements.markdown import table_rows
-from pipeline.requirements.model import CommandResult, Runner, run_command, sha256_file
+from pipeline.requirements.model import CommandResult, Runner, run_command
 
 MANIFEST = Path("distil") / "provenance.json"
 IDS_FILE = Path("distil") / "runs" / "ids.sh"

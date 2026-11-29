@@ -23,6 +23,7 @@ from pipeline.config import ROOT, TASKS, PrepareConfig
 from pipeline.data.distil_export import read_rows
 from pipeline.data.labels import OK, PROBLEM
 from pipeline.data.split import TRAIN
+from pipeline.digest import sha256_file
 from pipeline.evaluation import report_tables
 from pipeline.evaluation.ablation import ablation_rows
 from pipeline.evaluation.baselines import keyword_problem, majority, tfidf_predict
@@ -80,7 +81,6 @@ from pipeline.evaluation.sources import (
     read_predictions,
     relative,
     require,
-    sha256,
 )
 from server.safety import SAFETY_TERMS_FILE, THRESHOLD_FILE, load_terms, load_threshold
 
@@ -308,7 +308,7 @@ def evaluate(local: Path) -> dict[str, Any]:
     result["ablation"] = ablation_rows(sets, speed)
     result["hidden_problems"] = hidden_summary(json.loads(HIDDEN_PROBLEMS.read_text()),
                                                hidden_sample(flagged_ok(frame, threshold)))
-    result["inputs"] = {relative(path, local): sha256(path) for path in inputs(local)}
+    result["inputs"] = {relative(path, local): sha256_file(path) for path in inputs(local)}
     return {key: rounded(value, key) for key, value in result.items()}
 
 

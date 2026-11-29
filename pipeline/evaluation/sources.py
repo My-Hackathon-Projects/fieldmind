@@ -4,7 +4,6 @@ All of them are git-ignored: the prepared data (make data), distil labs download
 the verification's base-model runs, and our own laptop runs (pipeline.evaluation.local_runs).
 """
 
-import hashlib
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -17,7 +16,6 @@ RUNS = ROOT / "distil" / "runs"
 VERIFICATION = ROOT / "logs" / "verification" / "work" / "metrics"
 ACTIVITIES = DATA_DIR / "activities.parquet"
 LABELS_FILE = DATA_DIR / "labels.json"
-HASH_CHUNK_BYTES = 1 << 20
 TEACHER = "teacher-evaluation"
 TRAINING = "model-training"
 SWEEP = RUNS / "sweep-predictions"
@@ -166,14 +164,6 @@ def require(paths: Iterable[Path], hint: str) -> None:
     missing = sorted({path for path in paths if not path.is_file()})
     if missing:
         raise MissingInputs(missing, hint)
-
-
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(HASH_CHUNK_BYTES):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def relative(path: Path, local: Path | None = None) -> str:

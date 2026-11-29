@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pipeline.digest import sha256_file
 from pipeline.requirements import metrics
 from pipeline.requirements.gguf import compare
 from pipeline.requirements.model import (
@@ -12,7 +13,6 @@ from pipeline.requirements.model import (
     Context,
     Result,
     Status,
-    sha256_file,
     shown,
     skip_missing,
 )
