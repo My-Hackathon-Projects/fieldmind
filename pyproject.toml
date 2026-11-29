@@ -13,6 +13,9 @@ ignore = [
     # Build-only packages must be imported inside the function that needs them, because CI does
     # not install them (tests/test_import_boundaries.py).
     "PLC0415",
+    # Flags every subprocess call whose arguments are not literals. No call uses a shell, and the
+    # shell rules (S602, S604, S605) stay on.
+    "S603",
 ]
 
 [tool.ruff.lint.per-file-ignores]
