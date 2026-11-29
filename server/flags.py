@@ -64,7 +64,7 @@ def reason_of(reasons: list[str]) -> Reason | None:
     return Reason.TERM if term else None
 
 
-def _missing_columns(frame: pd.DataFrame, path: Path) -> None:
+def _require_columns(frame: pd.DataFrame, path: Path) -> None:
     missing = [column for column in COLUMNS if column not in frame.columns]
     if missing:
         raise FlagsFileError(f"{path} has no column {', '.join(missing)}")
@@ -72,7 +72,7 @@ def _missing_columns(frame: pd.DataFrame, path: Path) -> None:
 
 def write_flags(frame: pd.DataFrame, source: FlagsSource, path: Path) -> None:
     """Write the file in one step, so a reader never sees half of it."""
-    _missing_columns(frame, path)
+    _require_columns(frame, path)
     table = frame.loc[:, list(COLUMNS)].reset_index(drop=True)
     table.attrs = {SOURCE_ATTR: asdict(source)}
     replace_atomically(path, lambda partial: table.to_parquet(partial, index=False))
@@ -80,7 +80,7 @@ def write_flags(frame: pd.DataFrame, source: FlagsSource, path: Path) -> None:
 
 def read_flags(path: Path) -> tuple[FlagsSource, pd.DataFrame]:
     frame = pd.read_parquet(path)
-    _missing_columns(frame, path)
+    _require_columns(frame, path)
     recorded = frame.attrs.get(SOURCE_ATTR)
     unrecorded = FlagsFileError(f"{path} does not record what its flags were built from")
     if not isinstance(recorded, dict):

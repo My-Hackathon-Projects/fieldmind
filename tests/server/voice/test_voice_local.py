@@ -241,7 +241,7 @@ def test_phonon_speaks_shorthand_as_words(monkeypatch: pytest.MonkeyPatch) -> No
 
 @pytest.mark.models
 @pytest.mark.skipif(os.environ.get("HF_HUB_OFFLINE") != "1" or not VOICE_CATALOG.exists(),
-                    reason="needs the voice models and HF_HUB_OFFLINE=1 (source tools/offline.sh)")
+                    reason="needs the voice models and HF_HUB_OFFLINE=1 in the environment")
 def test_phonon_speaks_and_whisper_hears_a_drilling_sentence() -> None:
     settings = load_settings({})
     stt = WhisperSTT.from_settings(settings.whisper_model, settings.whisper_compute,

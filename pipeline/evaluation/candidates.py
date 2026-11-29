@@ -111,10 +111,10 @@ class Selection:
 def run_scores(recipe: str, run: int, frame: pd.DataFrame) -> RunScores:
     """Scores of an ordered frame (problem_alerts.scored_frame) of the validation slots."""
     gold, reports = list(frame["gold"]), list(frame["doc"])
-    flagged = list(frame["p_problem"] >= SHIPPED_THRESHOLD)
+    flagged = (frame["p_problem"] >= SHIPPED_THRESHOLD).to_numpy()
     entry = problem_metrics(np.where(frame["gold"], PROBLEM, OK),
-                            np.where(frame["p_problem"] >= SHIPPED_THRESHOLD, PROBLEM, OK))
-    alerts = alert_scores(gold, flagged, reports)
+                            np.where(flagged, PROBLEM, OK))
+    alerts = alert_scores(gold, list(flagged), reports)
     return RunScores(recipe=recipe, run=run, mcc=entry["mcc"], f1=entry["f1"],
                      precision=entry["precision"], recall=entry["recall"], caught=alerts.caught,
                      events=alerts.events, event_recall=alerts.event_recall,
