@@ -37,8 +37,9 @@ flowchart LR
     PHONE <-- "HTTPS on the local Wi-Fi<br/>pairing token" --> API
 ```
 
-`make serve` (`server/serve.py`) starts the three llama-servers on 127.0.0.1, waits until each is
-healthy, then serves the API and the app over HTTPS. Ctrl+C stops all of them.
+Each classifier is one GGUF file (llama.cpp's model format) with its weights stored at 8 bits
+(Q8_0), 610 MiB. `make serve` (`server/serve.py`) starts the three llama-servers on 127.0.0.1,
+waits until each is healthy, then serves the API and the app over HTTPS. Ctrl+C stops all of them.
 
 ## Components
 
@@ -99,9 +100,10 @@ too many requests) is retried later with a growing wait, up to a minute; one it 
 **Ask.** `/api/ask` reads the wellbore, section, depth, dates and problem words a question names,
 ranks past entries (TF-IDF word-weight similarity over character pieces, BM25 keyword ranking over
 drilling word tokens, a boost for problem entries when the question asks what went wrong) and
-takes the top five, each with the two entries that followed it in its report. The answer model
-must answer only from those numbered sources and cite them as [n], or say the entries do not cover
-the question; the API drops any citation to a source it did not send.
+takes the top five. Each problem entry among them comes with the two entries that followed it in
+its report, where what was done about the problem is logged. The answer model must answer only
+from those numbered sources and cite them as [n], or say the entries do not cover the question;
+the API drops any citation to a source it did not send.
 
 **Speech.** `/api/stt` takes one recording of up to 5 MiB (the phone stops at 60 seconds) and
 returns the faster-whisper transcript, which the user can edit. `/api/tts` rewrites drilling
