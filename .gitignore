@@ -46,3 +46,4 @@ docs/vendor/
 
 # Video source material and renders; kept on this machine only
 /video/
+/CLAUDE.md
