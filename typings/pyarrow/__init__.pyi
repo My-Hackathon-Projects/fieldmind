@@ -16,10 +16,14 @@ class StructType(DataType):
 class Scalar:
     def as_py(self) -> Any: ...
 
+class StructScalar(Scalar):
+    def __getitem__(self, key: str) -> Scalar: ...
+
 class Array:
     type: Any
     dictionary: Array
     indices: Array
+    def sum(self) -> Scalar: ...
 
 class ChunkedArray:
     type: Any

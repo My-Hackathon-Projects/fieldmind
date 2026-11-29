@@ -154,8 +154,8 @@ def text_fields(name: str, values: pa.ChunkedArray) -> Iterator[TextField]:
         for chunk in values.chunks:
             lengths = (pc.take(pc.utf8_length(chunk.dictionary), chunk.indices)
                        if pa.types.is_dictionary(kind) else pc.utf8_length(chunk))
-            longest = max(longest, pc.max(lengths).as_py() or 0)
-            chars += pc.sum(lengths).as_py() or 0
+            longest = max(longest, pc.min_max(lengths)["max"].as_py() or 0)
+            chars += lengths.sum().as_py() or 0
         yield TextField(name, longest, chars)
     else:
         raise ValueError(f"{name} is of type {kind}, not text")
@@ -227,11 +227,11 @@ def explode_activities(reports: pd.DataFrame,
                        max_activities: int = MAX_ACTIVITIES_PER_REPORT) -> pd.DataFrame:
     """One row per activity entry, with the report's identifiers on every row."""
     rows: list[dict[str, Any]] = []
-    for doc, well, wellbore, activities in zip(
+    for doc, well, wellbore, listed in zip(
         reports["docName"], reports["nameWell"], reports["nameWellbore"], reports["activity"],
         strict=True,
     ):
-        activities = activities if activities is not None else []
+        activities = [] if listed is None else listed
         if len(activities) > max_activities:
             raise ValueError(f"report {doc} has {len(activities)} activities, over the limit "
                              f"of {max_activities} activities")
