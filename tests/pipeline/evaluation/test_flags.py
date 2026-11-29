@@ -1,3 +1,4 @@
+import asyncio
 import json
 import math
 from pathlib import Path
@@ -64,8 +65,14 @@ class FakeModel:
 
     def __init__(self) -> None:
         self.asked: list[str] = []
+        self.in_flight = 0
+        self.most_in_flight = 0
 
-    def handler(self, request: httpx.Request) -> httpx.Response:
+    async def handler(self, request: httpx.Request) -> httpx.Response:
+        self.in_flight += 1
+        self.most_in_flight = max(self.most_in_flight, self.in_flight)
+        await asyncio.sleep(0)
+        self.in_flight -= 1
         user = json.loads(request.content)["messages"][1]["content"]
         comment = user.rsplit("\n", 1)[-1]
         self.asked.append(comment)
@@ -99,6 +106,7 @@ def test_every_entry_is_asked_in_file_order_with_its_earlier_entries() -> None:
 
     assert found == pytest.approx([MODEL_SAYS[row[2]] for row in ROWS])
     assert sorted(model.asked) == sorted(MODEL_SAYS)
+    assert model.most_in_flight == 1
 
 
 def test_reused_test_well_probabilities_are_not_asked_again() -> None:

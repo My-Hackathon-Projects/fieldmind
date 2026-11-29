@@ -177,10 +177,11 @@ def scored_400(test: pd.DataFrame) -> list[int]:
                                                    random_state=config.seed).index)
 
 
-async def probabilities(inputs: Sequence[str], endpoint: Endpoint,
-                        system: str) -> list[tuple[float, str]]:
-    """P(problem) and the answered label of each input, in input order."""
-    limit = asyncio.Semaphore(CONCURRENCY)
+async def probabilities(inputs: Sequence[str], endpoint: Endpoint, system: str,
+                        concurrency: int = CONCURRENCY) -> list[tuple[float, str]]:
+    """P(problem) and the answered label of each input, in input order, with at most concurrency
+    requests in flight."""
+    limit = asyncio.Semaphore(concurrency)
     async with client(endpoint) as http:
         async def one(text: str) -> tuple[float, str]:
             async with limit:

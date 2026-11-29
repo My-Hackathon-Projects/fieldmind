@@ -42,6 +42,9 @@ from server.store import ID_SEPARATOR
 
 TEST_PROBABILITIES = "test-probabilities.jsonl"
 SERVER_LOG = "flags-llama-server.log"
+# One request at a time: parallel requests on the Metal path move P(problem) by up to about 0.006
+# between runs, enough to flip an entry that sits at the 0.25 threshold.
+SEQUENTIAL = 1
 
 
 @dataclass(frozen=True)
@@ -76,7 +79,7 @@ def reusable_test_probabilities(folder: Path, model_sha256: str, test_rows: int)
 
 
 async def score(inputs: Sequence[str], endpoint: Endpoint, system: str) -> list[float]:
-    return [p for p, _ in await probabilities(inputs, endpoint, system)]
+    return [p for p, _ in await probabilities(inputs, endpoint, system, SEQUENTIAL)]
 
 
 def entry_probabilities(entries: pd.DataFrame, endpoint: Endpoint, system: str,
