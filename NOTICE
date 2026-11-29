@@ -25,7 +25,7 @@ Qwen3-4B-Instruct-2507 (Qwen team, Alibaba Cloud)  Apache License 2.0
   Answer model, run as a GGUF file converted by unsloth.
 Gradium Phonon 31m English (gradium/phonon-31m-en)    Apache License 2.0
   Text to speech. The multilingual 40m model (CC BY-NC) is not used.
-Whisper small.en and base.en (OpenAI), CTranslate2 conversions by Systran    MIT License
+Whisper small.en (OpenAI), CTranslate2 conversion by Systran    MIT License
   Speech to text through faster-whisper.
 
 SOFTWARE VENDORED IN THIS REPOSITORY (web/vendor/wllama, run in the browser)
