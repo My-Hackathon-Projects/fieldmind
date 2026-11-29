@@ -1,6 +1,7 @@
 """Proof that the shipped GGUFs are the distil labs trainings, and differ from the base model."""
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,9 @@ from pipeline.requirements.provenance import (
 )
 
 README = Path("README.md")
+BILLING_COMMAND = "distil billing manage"
+COST_SOURCE = ("the distil labs CLI does not report per-training cost; read it on the billing "
+               f"page ({BILLING_COMMAND})")
 # Hugging Face module name of a LoRA target: the GGUF tensor kind it becomes.
 GGUF_KINDS = {"q_proj": "attn_q.weight", "k_proj": "attn_k.weight", "v_proj": "attn_v.weight",
               "o_proj": "attn_output.weight"}
@@ -116,21 +120,32 @@ def ids_recorded(ctx: Context) -> Result:
                                f"the manifest {cross}", evidence)
 
 
-def training_facts(task: str, record: dict[str, Any], run_log: Path) -> tuple[str, list[str]]:
-    """The cost and Dataset of a training, and what is missing or contradicts the platform."""
+@dataclass(frozen=True)
+class TrainingFacts:
+    """A training's cost and Dataset; problems fail the row, to_check needs a person."""
+
+    summary: str
+    problems: tuple[str, ...]
+    to_check: tuple[str, ...]
+
+
+def training_facts(task: str, record: dict[str, Any], run_log: Path) -> TrainingFacts:
     found = record.get("lineage", {})
     platform = record.get("platform") or {}
     cost, logged = found.get("cost_usd"), found.get("parent_id")
     dataset = logged if logged not in (None, NOT_RECORDED) else platform.get("dataset_id")
-    problems = []
-    if cost in (None, NOT_RECORDED):
-        problems.append(f"{task} training cost is not recorded; fill it in {run_log}")
+    problems, to_check = [], []
+    if cost is None:
+        problems.append(f"{task} training has no cost entry; run {BUILD_COMMAND}")
+    elif cost == NOT_RECORDED:
+        to_check.append(f"{task} training cost is not recorded in {run_log}: {COST_SOURCE}")
     if dataset in (None, NOT_RECORDED):
         problems.append(f"{task} training Dataset id is not recorded; fill it in {run_log}")
     elif platform.get("dataset_id") not in (None, dataset):
         problems.append(f"{run_log} names Dataset {dataset} for the {task} training, distil "
                         f"labs names {platform['dataset_id']}")
-    return f"{task} training {record.get('slm_id')} cost {cost}, Dataset {dataset}", problems
+    return TrainingFacts(f"{task} training {record.get('slm_id')} cost {cost}, Dataset "
+                         f"{dataset}", tuple(problems), tuple(to_check))
 
 
 def configs_recorded(ctx: Context) -> Result:
@@ -140,7 +155,7 @@ def configs_recorded(ctx: Context) -> Result:
         return Result(Status.FAIL, str(err), (str(MANIFEST),))
     files = [c for r in records.values() for c in r.get("configs", [])]
     facts = [training_facts(m.task, records[m.task], m.run_log) for m in SHIPPED]
-    problems = [problem for _, found in facts for problem in found]
+    problems = [problem for fact in facts for problem in fact.problems]
     changed, missing = rehash(ctx.root, files)
     evidence = (str(MANIFEST), *(str(m.run_log) for m in SHIPPED), *(f["path"] for f in files))
     if changed:
@@ -149,9 +164,13 @@ def configs_recorded(ctx: Context) -> Result:
         return Result(Status.FAIL, "; ".join(problems), evidence)
     if missing:
         return skip_missing(missing)
-    summary = "; ".join(text for text, _ in facts)
-    return Result(Status.PASS, f"{len(files)} job descriptions and configs re-hashed and match; "
-                               f"{summary}", evidence)
+    how = (f"{len(files)} job descriptions and configs re-hashed and match; "
+           + "; ".join(fact.summary for fact in facts))
+    to_check = [note for fact in facts for note in fact.to_check]
+    if to_check:
+        return Result(Status.MANUAL, how + "; " + "; ".join(to_check),
+                      (*evidence, BILLING_COMMAND))
+    return Result(Status.PASS, how, evidence)
 
 
 def adapter_traced(ctx: Context) -> Result:

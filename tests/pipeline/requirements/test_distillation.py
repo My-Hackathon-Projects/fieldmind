@@ -85,15 +85,28 @@ def _lineage(root: Path, task: str, **values: Any) -> None:
     save(root, data)
 
 
-def test_configs_fail_when_the_cost_is_not_recorded(shipped_root: Path,
-                                                   make_ctx: MakeContext) -> None:
+def test_an_unrecorded_cost_is_left_for_a_person(shipped_root: Path,
+                                                make_ctx: MakeContext) -> None:
     _lineage(shipped_root, "activity", cost_usd="not recorded")
 
     result = distillation.configs_recorded(make_ctx(shipped_root))
 
+    assert result.status is Status.MANUAL
+    assert ("activity training cost is not recorded in distil/runs/activity/log.md: the distil "
+            "labs CLI does not report per-training cost; read it on the billing page (distil "
+            "billing manage)") in result.how
+    assert "distil billing manage" in result.evidence
+
+
+def test_a_missing_cost_entry_fails(shipped_root: Path, make_ctx: MakeContext) -> None:
+    data = manifest(shipped_root)
+    del data["models"][1]["lineage"]["cost_usd"]
+    save(shipped_root, data)
+
+    result = distillation.configs_recorded(make_ctx(shipped_root))
+
     assert result.status is Status.FAIL
-    assert "activity training cost is not recorded; fill it in distil/runs/activity/log.md" in (
-        result.how)
+    assert "problem training has no cost entry" in result.how
 
 
 def test_configs_take_the_dataset_from_distil_when_the_log_lacks_it(
