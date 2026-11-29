@@ -21,7 +21,7 @@ export function isLaptopReachable() {
   return laptopReachable;
 }
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message, status) {
     super(message);
     this.name = "ApiError";

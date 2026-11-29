@@ -20,7 +20,7 @@ const SAFETY_REASON = "safety term";
 const TOKEN = /([0-9]+(?:[.,][0-9]+)?)|([a-z]+)|([.;!?,\n])/g;
 const BLANK = "";
 
-export function grammar(labels) {
+function grammar(labels) {
   return `root ::= ${labels.map((label) => `"${label}"`).join(" | ")}`;
 }
 
@@ -30,7 +30,7 @@ export function modelInput(comment, earlier) {
   return `Earlier entries in this report:\n${history}\n\nEntry to classify:\n${comment}`;
 }
 
-export function requestBody(system, user, labels) {
+function requestBody(system, user, labels) {
   return {
     messages: [{ role: "system", content: system }, { role: "user", content: user }],
     temperature: 0,
@@ -52,7 +52,7 @@ export function labelProbability(logprobs, label) {
   return Math.exp(logprobs[label]) / total;
 }
 
-export function clauses(text) {
+function clauses(text) {
   const result = [[]];
   for (const [, number, word, mark] of text.toLowerCase().matchAll(TOKEN)) {
     if (mark !== undefined) {

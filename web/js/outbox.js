@@ -7,8 +7,8 @@ const TWO_DIGITS = 2;
 const MS_PER_MINUTE = 60000;
 const MINUTES_PER_HOUR = 60;
 const ISO_SECONDS = 19;
-export const RETRY_FIRST_MS = 2000;
-export const RETRY_MAX_MS = 60000;
+const RETRY_FIRST_MS = 2000;
+const RETRY_MAX_MS = 60000;
 // The laptop will never take these as they are; anything else (laptop away, a model server
 // starting, too many requests, pairing renewed) can succeed later.
 const REFUSED = new Set([413, 422]);
@@ -32,7 +32,7 @@ export function localTimestamp(date) {
     + `${pad(minutes % MINUTES_PER_HOUR)}`;
 }
 
-export function request({ id, wellbore, text, earlier, logged_at: loggedAt }) {
+function entryBody({ id, wellbore, text, earlier, logged_at: loggedAt }) {
   return { id, wellbore, text, earlier, logged_at: loggedAt };
 }
 
@@ -69,7 +69,7 @@ export function createOutbox({ storage, send, schedule = setTimeout, cancel = cl
       item = read().find((it) => !it.refused)) {
       const { id } = item;
       try {
-        const answer = await send(request(item));
+        const answer = await send(entryBody(item));
         write(read().filter((it) => it.id !== id));
         delay = RETRY_FIRST_MS;
         onSent(item, answer);
