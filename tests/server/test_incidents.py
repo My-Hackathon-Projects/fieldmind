@@ -125,6 +125,15 @@ def test_k_must_be_positive(index: IncidentIndex) -> None:
         index.search("stuck", 0)
 
 
+def test_similarity_is_a_cosine_to_the_incidents_entry_most_like_the_text(
+        index: IncidentIndex) -> None:
+    stuck = incidents(REPORTS)[0]
+
+    assert index.similarity("Jarred on stuck pipe", stuck) == pytest.approx(1.0)
+    assert 0.0 < index.similarity("Stuck pipe", stuck) < 1.0
+    assert index.similarity("qqq zzz", stuck) == 0.0
+
+
 def test_an_index_needs_at_least_one_incident() -> None:
     with pytest.raises(ValueError, match="no crew-flagged"):
         IncidentIndex([entry("A", 1, "Drilled ahead")])
@@ -138,3 +147,10 @@ def test_the_store_gives_training_well_entries_only(store: Store) -> None:
 
     assert {e.id for e in trained} == {"A_2001_01_02#1", "A_2001_01_02#2", "B_2002_05_06#1",
                                        "B_2002_05_06#2"}
+
+
+def test_the_store_gives_test_well_entries_apart_for_scoring(store: Store) -> None:
+    store.insert(Entry("field-1#1", "NO 1/1-A", "2024-03-04", 1.0, "Stuck pipe in the field",
+                       "drilling_trip", problem=True, problem_type=""))
+
+    assert [e.id for e in store.test_entries()] == ["A_2001_01_02#3"]

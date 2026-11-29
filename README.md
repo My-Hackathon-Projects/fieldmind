@@ -24,8 +24,8 @@ the phone itself; nothing leaves those two devices.
   and a Problem or OK decision that names why: the trained model, a safety term such as stuck pipe
   or an overpull of 20 tonnes or more, or both.
 - **What fixed it last time.** For a problem entry, the three most similar past crew-flagged
-  incidents, each with what its report logged next, cited, with a summary quoted from the report and
-  read aloud.
+  incidents, each with what its report logged next, cited, offered as the nearest reports for
+  reference; FieldMind says no close past incident was found rather than claim a match.
 - **Ask Travis, with citations and declines.** Ask the past reports by voice or text and get a cited
   answer, read aloud; it answers only from retrieved past entries, and when the reports do not cover
   a question, it says so.
@@ -99,6 +99,10 @@ never trained on (5,128 entries, 334 report-days):
 The largest gap between two runs of the same recipe is 0.012 MCC, so no top-up beats crew rows alone
 beyond the noise. The model learns the crews' convention, and the safety terms flag what that
 convention leaves out; the aimed top-up was not shipped.
+
+**5. What fixed it last time.** A gate for close past incidents reached 5 of 6 relevant on training
+wells but 17 of 40 (43% [29%, 58%]) on the test wells, against 8 of 20 with no gate, so FieldMind
+claims no match and shows the nearest reports for reference.
 
 On the laptop each classifier labels an entry in a median of 43 milliseconds (activity) and 29
 milliseconds (problem), and agrees with distil labs' own predictions on 90.0% and 98.75% of the 400

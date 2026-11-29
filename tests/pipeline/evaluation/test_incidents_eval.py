@@ -4,17 +4,34 @@ from typing import Any
 import pytest
 
 from pipeline.evaluation.incidents import (
+    EQUIPMENT_WORD,
+    NOTHING_NEXT,
+    PLAIN,
+    SAME_PROBLEM_TYPE,
+    SCORED_GATE,
+    GateRow,
+    Measured,
     choose,
+    choose_gate,
+    chosen_row,
+    held_out_judged,
     judged_sample,
     kind,
     mean_over_kinds,
+    measured,
+    quoted,
+    quoted_summary,
     quotes_its_entries,
+    relevance,
     same_event,
     same_kind,
     scored,
+    scored_gate,
+    shares_equipment,
+    sweep_rows,
     tuning_queries,
 )
-from server.incident_summary import cite, summary
+from server.incident_summary import NOTHING_FOUND, cite
 from server.incidents import Incident, IncidentIndex
 from server.store import Entry
 
@@ -98,12 +115,12 @@ def test_the_best_mean_at_three_decimals_wins_and_a_tie_goes_to_the_smaller_bonu
 
 def test_a_built_summary_quotes_its_entries_and_an_altered_one_does_not() -> None:
     cited = cite([Incident("A", (ENTRIES[0],), (ENTRIES[1],))])
-    said = summary(cited)
+    said = quoted_summary(cited)
 
     assert quotes_its_entries(said, cited[0])
     assert not quotes_its_entries(said.replace("Worked pipe free", "Freed with a jar"), cited[0])
     assert not quotes_its_entries(f"{said} Then they replaced the jar [9].", cited[0])
-    assert quotes_its_entries(summary([]), None)
+    assert quotes_its_entries(quoted_summary([]), None)
 
 
 def verdicts(ids: list[str]) -> dict[str, Any]:
@@ -123,3 +140,126 @@ def test_scored_gives_the_two_shares_and_checks_the_file_holds_the_sample() -> N
     unjudged["entries"][0] = {**unjudged["entries"][0], "relevant": "maybe"}
     with pytest.raises(ValueError, match="true or false"):
         scored(unjudged, ids)
+
+
+def test_more_draws_extend_the_sample_and_keep_its_first_entries() -> None:
+    first = judged_sample(ENTRIES, 2, seed=1)
+    extended = judged_sample(ENTRIES, 2, seed=1, more=3)
+
+    assert set(first) < set(extended)
+    assert len(extended) == 5
+    assert judged_sample(ENTRIES, 2, seed=1, more=0) == first
+    with pytest.raises(ValueError, match="only 6"):
+        judged_sample(ENTRIES, 2, more=5)
+
+
+def test_the_measured_top_incident_carries_its_similarity_and_both_conditions() -> None:
+    index = IncidentIndex(ENTRIES, problem_type_bonus=0.0)
+
+    found = measured(index, entry("Q", 1, "Top drive failed again", "equipment failure"))
+    other = measured(index, entry("Q", 2, "Pipe stuck at 2100 m", "stuck equipment"))
+    nothing = measured(index, entry("Q", 3, "qqq zzz", "stuck equipment"))
+
+    assert found.top_incident == "D"
+    assert 0.0 < found.similarity < 1.0
+    assert (found.same_problem_type, found.equipment_word) == (True, True)
+    assert (other.same_problem_type, other.equipment_word) == (True, False)
+    assert nothing == Measured("Q#3", None, 0.0, same_problem_type=False, equipment_word=False)
+    assert not nothing.passes(0.0, PLAIN)
+
+
+def case(n: int, similarity: float, *, same_type: bool = False,
+         equipment: bool = False) -> Measured:
+    return Measured(f"E#{n}", "R", similarity, same_problem_type=same_type,
+                    equipment_word=equipment)
+
+
+def test_a_case_passes_at_or_above_the_threshold_and_only_with_its_condition() -> None:
+    assert case(1, 0.4).passes(0.4, PLAIN)
+    assert not case(1, 0.39).passes(0.4, PLAIN)
+    assert not case(1, 0.9).passes(0.4, SAME_PROBLEM_TYPE)
+    assert case(1, 0.9, same_type=True).passes(0.4, SAME_PROBLEM_TYPE)
+    assert case(1, 0.9, equipment=True).passes(0.4, EQUIPMENT_WORD)
+
+
+def rows(similarities: list[float], relevant: list[bool], **flags: bool) -> list[GateRow]:
+    cases = [case(n, s, **flags) for n, s in enumerate(similarities)]
+    return sweep_rows(cases, {c.id: r for c, r in zip(cases, relevant, strict=True)})
+
+
+def test_the_smallest_threshold_reaching_80_percent_precision_is_chosen() -> None:
+    swept = rows([0.2, 0.3, 0.5, 0.6, 0.7, 0.8], [False, False, True, True, True, True])
+
+    plain = chosen_row(swept, PLAIN)
+
+    assert plain is not None
+    assert (plain.threshold, plain.shown, plain.relevant, plain.sample) == (0.21, 5, 4, 6)
+    assert choose_gate(swept) == plain
+
+
+def test_no_gate_is_chosen_when_no_threshold_reaches_80_percent() -> None:
+    swept = rows([0.2, 0.5, 0.6, 0.7], [True, False, True, False], same_type=True)
+
+    assert chosen_row(swept, PLAIN) is None
+    assert choose_gate(swept) is None
+
+
+def test_a_second_condition_is_adopted_only_with_higher_precision_at_no_lower_coverage() -> None:
+    plain = GateRow(0.3, PLAIN, 10, 8, 20)
+    narrower = GateRow(0.2, EQUIPMENT_WORD, 9, 9, 20)
+    wider = GateRow(0.2, SAME_PROBLEM_TYPE, 10, 9, 20)
+
+    assert choose_gate([plain, narrower]) == plain
+    assert choose_gate([plain, narrower, wider]) == wider
+
+
+def test_relevance_needs_every_case_judged_on_the_top_incident_it_has_now() -> None:
+    cases = [case(1, 0.5), case(2, 0.5)]
+    judged = [{"id": "E#1", "top_incident": "R", "relevant": True},
+              {"id": "E#2", "top_incident": "R", "relevant": False}]
+
+    assert relevance(judged, cases) == {"E#1": True, "E#2": False}
+    with pytest.raises(ValueError, match="seeded sample"):
+        relevance(judged[:1], cases)
+    with pytest.raises(ValueError, match="true or false"):
+        relevance([judged[0], {**judged[1], "relevant": None}], cases)
+    with pytest.raises(ValueError, match="another top incident"):
+        relevance([judged[0], {**judged[1], "top_incident": "S"}], cases)
+
+
+def test_the_held_out_sample_holds_only_entries_past_the_scored_gate() -> None:
+    queries = [e for e in ENTRIES if e.problem]
+    past = case(0, SCORED_GATE, equipment=True)
+    cases = [replace(past, id=queries[0].id), replace(past, id=queries[1].id),
+             replace(past, id=queries[2].id, equipment_word=False),
+             replace(past, id=queries[3].id, similarity=SCORED_GATE / 2)]
+
+    assert [scored_gate(c) for c in cases] == [True, True, False, False]
+    assert held_out_judged(queries, cases) == queries[:2]
+
+
+def told_entry(row: int, text: str, report: str = "T") -> Entry:
+    return replace(entry(report, row, text), wellbore="NO 15/9-19 A", date="1997-07-26")
+
+
+STUCK = Incident("T", (told_entry(2, "Pipe stuck at 3558.5 m. "), told_entry(3, "Jarred.")),
+                 (told_entry(4, "Worked string free with 50 MT overpull"),))
+UNRESOLVED = Incident("U", (told_entry(5, "Top drive failed.", "U"),), ())
+
+
+def test_the_quoted_summary_tells_the_first_entry_and_the_first_entry_logged_after_it() -> None:
+    assert quoted_summary(cite([STUCK, UNRESOLVED])) == (
+        "On 26 July 1997 on NO 15/9-19 A: Pipe stuck at 3558.5 m [1]. "
+        "Next, the report logged: Worked string free with 50 MT overpull [3].")
+    assert quoted_summary(cite([UNRESOLVED])) == (
+        f"On 26 July 1997 on NO 15/9-19 A: Top drive failed [1]. {NOTHING_NEXT}")
+    assert quoted_summary([]) == NOTHING_FOUND
+    assert quoted(cite([STUCK])[0].happened[0]) == "Pipe stuck at 3558.5 m [1]."
+
+
+@pytest.mark.parametrize(("text", "shared"), [
+    ("Top drive failed", True), ("TDS failed", True), ("Pipe stuck at 2000 m", False)])
+def test_equipment_words_fold_the_crews_shorthand(text: str, *, shared: bool) -> None:
+    top_drive = Incident("D", (ENTRIES[6],), ())
+
+    assert shares_equipment(text, top_drive) is shared

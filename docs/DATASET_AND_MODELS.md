@@ -373,6 +373,76 @@ in-sample. On the test wells the error is 0.087: entries above 0.75 are crew pro
 time (91 of 128), and 211 crew problems sit below 0.05. The 0.25 threshold was picked by a
 tie-break: event recall on the validation wells ties at 181 of 181 from 0.25 down.
 
+### 4. What fixed it last time, and why it claims no match
+
+For a problem entry the laptop finds the most similar past crew-flagged incidents from the
+training-well reports. Each check below leaves out the entry's own report and every incident on the
+same wellbore within three days of it, since that is the same ongoing event. Every verdict, with its
+reason in the judge's words and no report text, is in
+[results/incidents-eval.json](../results/incidents-eval.json).
+
+**Before any gate.** On a seeded sample of 20 crew-flagged training-well entries, the top incident
+was relevant for 8 of 20 (0.40 [0.22, 0.61], Wilson interval). Relevant means the same kind of
+trouble the entry names, or the same fix; where the entry names no trouble, the same equipment with
+a problem on it.
+
+**Measuring how close a match is.** The sample was extended to 60 entries with the same seed and
+the same population: the first 20 draws stay as they were judged, and 40 more come from the rest.
+The 40 new top incidents were judged blind, each verdict written before any similarity was computed.
+Without a gate, 22 of 60 top incidents are relevant (0.367 [0.256, 0.493]). The similarity is the
+TF-IDF cosine over character n-grams between the entry and the incident's entry most like it. It
+runs from 0 to 1 and means the same for every entry. The ranking score was not used because it is
+scaled to the best incident found, so the top incident always scores the same. A raw keyword score
+was not used either, because it has no upper bound.
+
+**A gate chosen on training wells.** The rule was fixed before the sweep: the smallest threshold
+whose precision on the 60 judged entries is at least 0.80, ties to higher coverage. A second
+condition would be adopted only if it raised precision at equal or better coverage than the gate
+without one. Precision is the share of shown top incidents judged relevant; coverage is the share
+of the 60 entries whose top incident is shown. Two second conditions were tried: the incident's
+crew problem type is one the entry's words point to, and the entry and the incident share an
+equipment word from a fixed list written before the sweep.
+
+| Threshold | Similarity alone: shown, precision | With the same problem type | With a shared equipment word |
+| --- | --- | --- | --- |
+| None (every top incident) | 60, 0.367 [0.256, 0.493] | 27, 0.481 [0.307, 0.660] | 23, 0.478 [0.292, 0.670] |
+| 0.25 | 41, 0.488 [0.343, 0.635] | 18, 0.611 [0.386, 0.797] | 18, 0.611 [0.386, 0.797] |
+| 0.30 | 29, 0.552 [0.375, 0.716] | 13, 0.615 [0.355, 0.823] | 14, 0.643 [0.388, 0.837] |
+| 0.35 | 19, 0.632 [0.410, 0.809] | 8, 0.750 [0.409, 0.929] | 9, 0.778 [0.453, 0.937] |
+| **0.38** | 14, 0.643 [0.388, 0.837] | 7, 0.714 [0.359, 0.918] | **6, 0.833 [0.436, 0.970]** |
+| 0.43 | 8, 0.625 [0.306, 0.863] | 3, 1.000 [0.439, 1.000] | 4, 1.000 [0.510, 1.000] |
+| 0.52 | 4, 0.750 [0.301, 0.954] | 3, 1.000 [0.439, 1.000] | 2, 1.000 [0.342, 1.000] |
+
+Similarity alone never reached 0.80; its best was 3 of 4 at 0.52. So the clause comparing a second
+condition with the gate without one could not apply, and the rule chose no gate. The user then chose
+a gate from the table: a similarity of at least 0.38 and a shared equipment word, the smallest
+threshold at which that condition reaches 0.80. On training wells it showed an incident for 6 of 60
+alerts (10%), and 5 of those 6 were relevant (0.833 [0.436, 0.970]).
+
+**Scored once on the test wells.** The gate was then scored once on the test wells. Every
+crew-flagged test-well entry was a query, and incidents still came from the training wells only.
+The 40 judged were a seeded sample of the 61 shown, judged blind.
+
+| | Shown | Relevant among shown |
+| --- | --- | --- |
+| Training wells, no gate (the first 20) | 20 of 20 | 8 of 20, 0.40 [0.22, 0.61] |
+| Training wells, no gate (all 60) | 60 of 60 | 22 of 60, 0.367 [0.256, 0.493] |
+| Training wells, with the gate | 6 of 60, 0.10 | 5 of 6, 0.833 [0.436, 0.970] |
+| **Test wells, with the gate** | **61 of 389, 0.157 [0.124, 0.196]** | **17 of 40 judged, 0.425 [0.285, 0.578]** |
+
+**Conclusion.** The gate chosen on training wells did not hold on the test wells: 17 of 40 is far
+below 5 of 6, and its interval overlaps the rate with no gate at all. So FieldMind claims no match.
+For every alert the panel shows and speaks "No close past incident found. Here are the nearest
+reports for reference." It lists the incidents found, collapsed, each marked as a partial match. The
+gate was not adopted (user decision, 29 November 2026); the measurements stay as evidence.
+
+**Limits.** A language model judged relevance, not a drilling engineer, so every figure here is
+indicative. The 80% on training wells rested on 6 shown cases, and the share of relevant top
+incidents on the test wells without a gate was not judged. The demo overpull entry ("Pipe stuck at
+2,750 m. Worked pipe with 40 tonnes overpull, no success.") would have fallen below the gate: its
+top incident, on NO 15/9-19 BT2 on 22 January 1998, has a similarity of 0.27 and shares no
+equipment word.
+
 ## Quantisation and laptop-platform parity
 
 **From the platform to the laptop.** distil labs delivers a LoRA adapter of rank 64 on the attention
@@ -443,6 +513,8 @@ dollars on average; the trained student costs nothing to run on a laptop the cre
   macro-F1 is 0.581 [contestants].
 - **In-sample threshold.** The threshold was chosen on training wells the model had seen.
 - **Judged checks.** The hidden-problem and incident checks were judged by a language model.
+- **No incident match is claimed.** A match gate reached 5 of 6 relevant on training wells but 17
+  of 40 on the test wells, so the app shows past incidents only as the nearest reports.
 
 Each limit, with its fix and cost, is on the [roadmap](ROADMAP.md).
 

@@ -1,19 +1,23 @@
 """Uncertainty and paired tests for scores on a fixed set of rows.
 
 Percentile bootstrap with 1,000 resamples and seed 20261128, drawn one resample at a time, so the
-intervals equal those of the verification run of 28 November 2026.
+intervals equal those of the verification run of 28 November 2026. A share of judged cases gets
+the Wilson score interval instead, which stays inside 0 to 1 and needs no resampling.
 """
 
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
+from statistics import NormalDist
 
 import numpy as np
 
 RESAMPLES = 1000
 SEED = 20261128
 CI_PERCENTILES = (2.5, 97.5)
+CONFIDENCE = 0.95
+Z = NormalDist().inv_cdf(1 - (1 - CONFIDENCE) / 2)
 
 Interval = tuple[float, float]
 Statistic = Callable[[np.ndarray], float]
@@ -51,6 +55,17 @@ def bootstrap_intervals(statistics: Callable[[np.ndarray], Mapping[str, float]],
 
 def interval(statistic: Statistic, size: int) -> Interval:
     return bootstrap_intervals(lambda rows: {"value": statistic(rows)}, size)["value"]
+
+
+def wilson(successes: int, trials: int) -> Interval:
+    """The 95% Wilson score interval of successes out of trials."""
+    if not 0 <= successes <= trials or trials < 1:
+        raise ValueError(f"need 0 <= successes <= trials and trials >= 1, got {successes}/{trials}")
+    share = successes / trials
+    spread = Z * math.sqrt(share * (1 - share) / trials + Z ** 2 / (4 * trials ** 2))
+    centre = share + Z ** 2 / (2 * trials)
+    scale = 1 + Z ** 2 / trials
+    return max(0.0, (centre - spread) / scale), min(1.0, (centre + spread) / scale)
 
 
 def mcnemar(a_correct: Sequence[bool], b_correct: Sequence[bool]) -> McNemar:

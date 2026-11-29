@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from pipeline.data.load_chdb import load
 from server.api import Services
 from server.app import create_app
-from server.incident_summary import NOTHING_FOUND, NOTHING_NEXT
+from server.incident_summary import NO_CLOSE_MATCH, NOTHING_FOUND
 from server.incidents import Incident, IncidentIndex
 from server.prompts import Source
 from server.retrieval import Retriever
@@ -179,19 +179,22 @@ def test_an_incident_from_the_entrys_own_report_is_never_returned(store: Store) 
     assert "TRAIN_D" not in [incident["report"] for incident in body["incidents"]]
 
 
-def test_the_summary_quotes_the_top_incident_and_what_the_report_logged_next(
-        store: Store) -> None:
-    body = Api(store).post({"text": "Overpull 40 t, stuck"}).json()
+@pytest.mark.parametrize("text", ["Overpull 40 t, stuck", "The top drive failed again",
+                                  "Overpull 25 t at 2840 m while pulling out"])
+def test_found_incidents_are_never_claimed_as_a_match_only_offered_for_reference(
+        store: Store, text: str) -> None:
+    body = Api(store).post({"text": text}).json()
 
-    assert body["summary"] == ("On 2 January 2001 on NO TRAIN_A: Overpull 40 t, pipe stuck [1]. "
-                               "Next, the report logged: Jarred pipe free [2].")
+    assert body["incidents"]
+    assert body["summary"] == NO_CLOSE_MATCH
 
 
-def test_a_top_incident_with_nothing_logged_after_it_says_so(store: Store) -> None:
+def test_the_response_names_no_match_and_carries_no_score(store: Store) -> None:
     body = Api(store).post({"text": "The top drive failed again"}).json()
 
-    assert body["summary"] == (
-        f"On 2 January 2001 on NO TRAIN_C: Top drive failed [1]. {NOTHING_NEXT}")
+    assert set(body) == {"incidents", "summary", "ms"}
+    assert {key for incident in body["incidents"] for key in incident} == {
+        "report", "date", "wellbore", "md_m", "happened", "resolved"}
 
 
 def test_no_similar_incident_says_none_was_found(store: Store) -> None:

@@ -135,3 +135,11 @@ class IncidentIndex:
         hits = np.flatnonzero(scores > 0)
         top = hits[np.argsort(-scores[hits], kind="stable")[:k]]
         return [self._incidents[i] for i in top]
+
+    def similarity(self, text: str, incident: Incident) -> float:
+        """The TF-IDF cosine between the text and the incident's entry most like it, from 0 to 1.
+        Unlike the ranking score, which is scaled to the best incident found, it means the same
+        for every text; pipeline.evaluation.incidents measures match gates with it."""
+        query = self._vectorizer.transform([text]).T
+        happened = self._vectorizer.transform([e.text for e in incident.happened])
+        return min(1.0, float((happened @ query).toarray().max()))

@@ -107,7 +107,8 @@ export function initLog() {
     byId("log-ondevice-progress"));
   const incidents = createIncidents({ panel: byId("log-incidents"),
     message: byId("log-incidents-message"), summary: byId("log-incidents-summary"),
-    audio: byId("log-incidents-audio"), list: byId("log-incidents-list") });
+    audio: byId("log-incidents-audio"), list: byId("log-incidents-list"),
+    nearest: byId("log-incidents-nearest") });
   let earlier = [];
   let shown = null;
 

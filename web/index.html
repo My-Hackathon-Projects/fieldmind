@@ -113,7 +113,10 @@
               <p id="log-incidents-message" class="message" aria-live="polite"></p>
               <p id="log-incidents-summary" class="answer"></p>
               <audio id="log-incidents-audio" controls hidden></audio>
-              <ol id="log-incidents-list" class="entries"></ol>
+              <details id="log-incidents-nearest" class="incident-nearest" hidden>
+                <summary>Nearest reports (partial match)</summary>
+                <ol id="log-incidents-list" class="entries"></ol>
+              </details>
             </div>
             <h2 id="log-similar-title">Similar past entries</h2>
             <ul id="log-similar" class="entries"></ul>

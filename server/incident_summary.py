@@ -1,20 +1,18 @@
-"""The spoken summary of the most similar past incident, quoted from its own entries: the first
-entry of the event and the first entry the report logged after it, each with its citation. No
-model writes it, so it never says more than the reports.
+"""The past incidents found for an entry, numbered for citation, and the sentence said with them.
+
+The app claims no match. A match gate chosen on training wells did not hold on the test wells,
+where 17 of 40 incidents it let through were relevant (results/incidents-eval.json), so the
+incidents found are offered as the nearest reports, for reference only.
 """
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from server.incidents import Incident
-from server.prompts import written_date
 from server.store import Entry
 
-NOTHING_NEXT = "Next, the report logged nothing before the next problem."
-NEXT_LOGGED = "Next, the report logged:"
 NOTHING_FOUND = "No similar past incident with a crew problem type was found."
-# Trailing periods and spaces of an entry, so its citation closes the sentence.
-SENTENCE_END = ". "
+NO_CLOSE_MATCH = "No close past incident found. Here are the nearest reports for reference."
 
 
 @dataclass(frozen=True)
@@ -43,24 +41,5 @@ def cite(incidents: Sequence[Incident]) -> list[CitedIncident]:
     return cited
 
 
-def sentence(entry: Entry) -> str:
-    """The entry's text as written, without the marks that would end its sentence twice."""
-    return entry.text.strip().rstrip(SENTENCE_END)
-
-
-def quoted(cited: Cited) -> str:
-    """The entry's text as written, closed by its citation."""
-    return f"{sentence(cited.entry)} [{cited.n}]."
-
-
-def spoken_summary(cited: CitedIncident) -> str:
-    incident = cited.incident
-    opening = (f"On {written_date(incident.date)} on {incident.wellbore}: "
-               f"{quoted(cited.happened[0])}")
-    following = (f"{NEXT_LOGGED} {quoted(cited.resolved[0])}" if cited.resolved
-                 else NOTHING_NEXT)
-    return f"{opening} {following}"
-
-
 def summary(cited: Sequence[CitedIncident]) -> str:
-    return spoken_summary(cited[0]) if cited else NOTHING_FOUND
+    return NO_CLOSE_MATCH if cited else NOTHING_FOUND

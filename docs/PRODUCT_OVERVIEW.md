@@ -22,9 +22,9 @@ directions, and nothing leaves the laptop and the phone.
 
 1. **Log an entry and get a second look.** The crew speaks or types an entry; FieldMind labels the
    activity, decides whether it is a problem, and says why.
-2. **See what fixed it last time.** For an entry flagged as a problem, FieldMind shows the three
-   most similar past crew-flagged incidents from the training-well reports, with what each report
-   logged next, and reads a summary of the closest one aloud.
+2. **See what fixed it last time.** For an entry flagged as a problem, FieldMind says no close past
+   incident was found and offers the three most similar past crew-flagged incidents from the
+   training-well reports as the nearest reports, with what each report logged next.
 3. **Ask Travis.** "When did we lose circulation before, and what fixed it?" FieldMind answers
    only from the past entries it retrieved, cites each one, and says "The entries do not cover
    this." when they do not.
@@ -40,7 +40,7 @@ directions, and nothing leaves the laptop and the phone.
 | Activity label (16 labels) | Laptop, or the phone with "Run models on this phone" switched on | The activity code for the entry and the time it took |
 | Problem alert | Laptop and phone, same rules | A red Problem or green OK badge and the reason: the crew-convention model, a named safety term (for example stuck pipe or overpull), or both, with the model's problem probability |
 | Similar past entries | Laptop | The three past report entries most like the new one |
-| What fixed it last time | Laptop | For a problem entry: up to three past incidents, each with "What happened" and "What the report logged next", numbered citations, and a spoken summary quoted from the top incident's own entries (no model writes it) |
+| What fixed it last time | Laptop | For a problem entry: "No close past incident found. Here are the nearest reports for reference.", shown and spoken, and up to three past incidents, collapsed and marked as partial matches, each with "What happened" and "What the report logged next" and numbered citations |
 | Ask Travis | Laptop, by voice (tap Travis, speak, tap again) or by typing | Travis greets on the first tap; then the question shown as "You asked", a short answer that cites numbered past entries, a Sources list, and the answer read aloud in Travis's voice |
 | Hidden problems | Laptop | Past entries logged as OK by the crew that FieldMind flags, grouped by wellbore and day, filterable by wellbore and by reason (model, safety term or both), with the next entries of the same report |
 | Dashboard | Laptop | Problem hours by wellbore and activity |
@@ -57,7 +57,7 @@ rig floor), no internet. Each step is what the app does today.
 flowchart TD
     A["Speak or type the entry"] --> B["Classify: activity and problem decision"]
     B -->|"Problem"| C["Badge, reason and named safety terms"]
-    C --> D["What fixed it last time: three past incidents, summary read aloud"]
+    C --> D["What fixed it last time: no match claimed, nearest reports for reference"]
     B -->|"OK"| E["Entry stored with its labels"]
     D --> E
     E --> F["Next morning: toolpusher checks Hidden problems; engineer uses Ask Travis"]
@@ -75,15 +75,16 @@ flowchart TD
    returns "stuck pipe" and "overpull" (an overpull counts at 20 tonnes or more). The model alone
    learned the Volve crews' habit of flagging mostly equipment trouble, which is why the safety
    terms are there.
-4. **What fixed it last time.** Below the alert, the panel lists the three most similar past
-   incidents with a crew problem type from the training-well reports. Each shows its date,
-   wellbore and depth, what happened and what the report logged next, every line cited. The
-   summary of the closest one is read aloud.
-5. **What the driller should not assume.** These are past reports, quoted, not advice. On 20
-   sampled crew-flagged training-well entries, the top incident was the same kind of trouble 8
-   times out of 20, judged by a language model, not a drilling engineer; every summary was quoted
-   from the cited entries (results/incidents-eval.json). The crew's procedures and the toolpusher
-   decide what to do.
+4. **What fixed it last time.** Below the alert, the panel shows and speaks "No close past
+   incident found. Here are the nearest reports for reference." The three most similar past
+   incidents with a crew problem type from the training-well reports sit collapsed, each marked as
+   a partial match, with its date, wellbore, depth and source report, what happened and what the
+   report logged next, every line cited.
+5. **What the driller should not assume.** These are past reports, quoted, not advice. The top
+   incident was relevant for 8 of 20 sampled training-well entries. A gate meant to pick out close
+   matches reached 5 of 6 on training wells but 17 of 40 on the test wells, so FieldMind claims no
+   match (judged by a language model, not a drilling engineer; results/incidents-eval.json). The
+   crew's procedures and the toolpusher decide what to do.
 6. **The entry is kept.** Because a wellbore is chosen, the entry is stored on the laptop with its
    labels. If the laptop were out of reach, the phone would still label it and keep it in the
    outbox ("1 entry waiting for the laptop"); What fixed it last time, Ask Travis and voice wait for the
@@ -149,7 +150,7 @@ Every figure, with its interval and source: [Dataset and models](DATASET_AND_MOD
 - **Small and trained on the crews' own labels.** A 0.6 billion parameter model that labels drilling
   activity more accurately than the large cloud models we compared, and fits on a phone.
 - **Cites, does not invent.** Ask Travis answers only from retrieved entries and cites them; the incident
-  summary is quoted word for word from the reports.
+  entries are quoted word for word from the reports, and no past incident is claimed as a match.
 - **Honest alerts.** Each alert says why it fired, and the false-alarm rate and the incident-match
   rate are published with the product.
 - **Turns old reports into a second pair of eyes.** Hidden problems surfaces entries that past crews

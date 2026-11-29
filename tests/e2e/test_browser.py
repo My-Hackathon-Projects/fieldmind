@@ -44,6 +44,7 @@ from playwright.sync_api import (
 )
 
 from server.api import FIELD_DOC_PREFIX, FIELD_ROW
+from server.incident_summary import NO_CLOSE_MATCH
 from server.prompts import NOT_COVERED
 from server.settings import load_settings
 from server.store import ID_SEPARATOR, Store
@@ -112,7 +113,6 @@ UNCOVERED_QUESTION = "What is the weather forecast for the Volve field next week
 SPOKEN = "Pulled out of hole and circulated bottoms up."
 HEARD_WORD = "hole"
 INCIDENTS = 3
-CITATION = re.compile(r"\[\d+\]")
 WAV_MAGIC = b"RIFF"
 WAV_TYPE = "audio/wav"
 OUTBOX_KEY = "fieldmind.outbox"
@@ -362,16 +362,33 @@ def test_laptop_classifies_entry_with_reason_beside_badge(laptop: Page, stack: S
     expect(laptop.locator("#log-ms")).not_to_contain_text("on this phone")
 
 
-def test_what_fixed_it_last_time_cites_three_incidents(laptop: Page, stack: Stack) -> None:
+def speaks_no_close_match(response: Response) -> bool:
+    return (urlsplit(response.url).path == "/api/tts"
+            and response.request.post_data_json == {"text": NO_CLOSE_MATCH})
+
+
+def test_what_fixed_it_last_time_claims_no_match_and_folds_the_nearest_reports(
+        laptop: Page, stack: Stack) -> None:
     open_paired(laptop, stack)
-    classify(laptop, STUCK_ENTRY)
-    expect(laptop.locator("#log-problem")).to_have_text("Problem", timeout=CLASSIFY_TIMEOUT_MS)
+    with laptop.expect_response(speaks_no_close_match, timeout=CLASSIFY_TIMEOUT_MS) as spoken:
+        classify(laptop, STUCK_ENTRY)
+    assert spoken.value.status == httpx.codes.OK, spoken.value.status
+    expect(laptop.locator("#log-problem")).to_have_text("Problem")
     panel = laptop.locator("#log-incidents")
-    summary = laptop.locator("#log-incidents-summary")
     expect(panel).to_be_visible()
-    expect(summary).to_have_text(CITATION, timeout=CLASSIFY_TIMEOUT_MS)
-    expect_links_resolve(laptop, summary)
-    expect(laptop.locator("#log-incidents-list > li")).to_have_count(INCIDENTS)
+    expect(laptop.locator("#log-incidents-summary")).to_have_text(NO_CLOSE_MATCH)
+    nearest = laptop.locator("#log-incidents-nearest")
+    expect(nearest).to_be_visible()
+    expect(nearest).not_to_have_attribute("open", "")
+    folded = laptop.locator("#log-incidents-list > li")
+    expect(folded).to_have_count(INCIDENTS)
+    expect(folded.first).to_be_hidden()
+    nearest.get_by_text("Nearest reports (partial match)").click()
+    expect(folded.first).to_be_visible()
+    meta = folded.first.locator(".entry-meta").first
+    for shown in ("NO 15/9-", "report ", "Partial match"):
+        expect(meta).to_contain_text(shown)
+    expect(panel).not_to_contain_text("Strong match")
 
 
 def test_ask_answers_with_citations(laptop: Page, stack: Stack) -> None:

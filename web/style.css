@@ -765,6 +765,10 @@ audio {
   background: var(--surface-raised);
 }
 
+.incident-nearest {
+  margin-top: var(--space-3);
+}
+
 .incident h3 {
   margin: var(--space-3) 0 var(--space-1);
   color: var(--muted);

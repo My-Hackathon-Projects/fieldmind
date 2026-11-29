@@ -59,8 +59,8 @@ phone" switched on, the phone labels the entry itself with the same files, promp
 terms, and puts an entry logged with a wellbore in its outbox.
 
 **What fixed it last time.** For a problem entry the laptop returns up to three past crew-flagged
-incidents from the training-well reports, each with the entries its report logged next, and a
-spoken summary quoted from the top incident.
+incidents from the training-well reports, each with the entries its report logged next, offered as
+the nearest reports for reference: the app claims no match.
 
 **Ask Travis.** The laptop reads what the question names (wellbore, section, depth, dates, kinds of
 trouble), ranks past entries and sends the top five, each problem entry with the two entries that

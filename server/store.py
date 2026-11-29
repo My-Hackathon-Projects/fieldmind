@@ -16,7 +16,7 @@ from typing import Any
 
 from chdb.session import Session
 
-from pipeline.data.split import TRAIN
+from pipeline.data.split import TEST, TRAIN
 
 DATABASE = "fm"
 ACTIVITY_TABLE = "activity"
@@ -175,11 +175,18 @@ class Store:
             rows = self._rows(ENTRIES)
         return [_entry(row) for row in rows]
 
+    def _split_entries(self, split: str) -> list[Entry]:
+        with self._lock:
+            rows = self._rows(SPLIT_ENTRIES, {"split": split})
+        return [_entry(row) for row in rows]
+
     def training_entries(self) -> list[Entry]:
         """The training-well report entries: never a test-well or a field entry."""
-        with self._lock:
-            rows = self._rows(SPLIT_ENTRIES, {"split": TRAIN})
-        return [_entry(row) for row in rows]
+        return self._split_entries(TRAIN)
+
+    def test_entries(self) -> list[Entry]:
+        """The test-well report entries, for scoring only: never a field entry."""
+        return self._split_entries(TEST)
 
     def following(self, entry_id: str, count: int) -> list[Entry]:
         """Up to count entries logged after this one in the same report, in time order."""

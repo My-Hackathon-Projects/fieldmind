@@ -33,7 +33,7 @@ all 3,038 test-well entries, at 0.488 false-alarm events per report-day.
 | False alarms | 0.488 false-alarm events per report-day, about one every two days, against 0.193 for the model alone at a probability of 0.5 | The crew sees an alert roughly every other day that the crew of the time did not flag; 28 of 50 sampled ones read like real trouble |
 | Missed problems | 38 of 131 crew events not caught; 211 crew problems on the test wells sit below a model probability of 0.05 | No alert does not mean no problem |
 | Confidence is not a percentage | On the test wells, entries above a probability of 0.75 are crew problems 71% of the time | Read the probability as a ranking, not a guarantee |
-| Incident matches are often off | The top past incident was the same kind of trouble in 8 of 20 sampled entries | Treat What fixed it last time as a starting point for reading, not advice |
+| Incident matches are often off | The top past incident was relevant in 8 of 20 sampled entries; a gate for close matches reached 5 of 6 on training wells but 17 of 40 on the test wells | FieldMind claims no match and shows the nearest reports for reference only |
 | Judgements by a language model | The hidden-problem and incident checks were judged by a language model, not a drilling engineer | Those two figures are indicative |
 | Noisy reference labels | A one-reader review in the verification run of 28 November 2026 found the crew's activity code plainly wrong on about 4% of 50 random test entries (not recomputed by the make evaluate command) | Scores against crew labels can be a few points off real accuracy either way |
 | The 400 scored rows guided choices | distil labs scored every teacher prompt round, the synthetic top-up and the student sizes on them | Figures on those rows are optimistic; the 2,638-entry figures are the clean ones |
@@ -74,8 +74,9 @@ The numbers are the item numbers the team tracks; they run across both tables.
 - **An engineer-reviewed check set.** Have drilling engineers review the Hidden problems list and a
   set of kick, stuck pipe and loss entries; use the result to score the problem model (item 12) and
   to replace the language-model judge in the hidden-problem and incident checks.
-- **Better incident matching.** Raise the 8 of 20 match rate, for example by matching on depth,
-  hole section and the type of trouble, measured with the same seeded check.
+- **Better incident matching.** Find matches good enough to claim (17 of 40 relevant on the test
+  wells under the best training-well gate), for example by matching on depth, hole section and the
+  type of trouble, measured with the same seeded, blind check before any match is shown as one.
 - **Shift handover summary.** A cited summary of the shift's flagged entries for the next crew,
   quoted from the entries as the incident summary is today.
 - **Geothermal and other fields.** Train and test on geothermal drilling reports, where lost

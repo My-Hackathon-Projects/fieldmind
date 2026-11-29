@@ -6,6 +6,7 @@ from pipeline.evaluation.significance import (
     interval,
     mcnemar,
     resample_indices,
+    wilson,
 )
 
 
@@ -58,3 +59,11 @@ def test_mcnemar_handles_thousands_of_discordant_rows() -> None:
     assert balanced.p_value == 1.0
     lopsided = mcnemar([True] * 2000 + [False] * 100, [False] * 2000 + [True] * 100)
     assert 0.0 <= lopsided.p_value < 1e-300
+
+
+def test_the_wilson_interval_of_8_in_20_and_its_edges() -> None:
+    assert wilson(8, 20) == pytest.approx((0.2188, 0.6134), abs=1e-3)
+    assert wilson(0, 5)[0] == 0.0
+    assert wilson(5, 5)[1] == 1.0
+    with pytest.raises(ValueError, match="trials"):
+        wilson(1, 0)

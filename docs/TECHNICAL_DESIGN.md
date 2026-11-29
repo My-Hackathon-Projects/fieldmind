@@ -84,8 +84,9 @@ The top five go to the answer model, each problem entry with the two entries tha
 the three entries the report logged after it, where the crew wrote what they did. Only incidents
 from training-well reports with a named problem type that share a word with the new entry are
 returned, ranked by the same mix as Ask Travis plus a bonus when the incident's problem type is one the
-entry's words point to. The spoken summary quotes the top incident's first entry and the first entry
-logged after it, with citations; no model writes it.
+entry's words point to. The app claims no match: a match gate chosen on training wells did not
+hold on the test wells (Dataset and models), so for every alert the panel shows and speaks
+"No close past incident found. Here are the nearest reports for reference." and lists the incidents found, collapsed, each marked as a partial match.
 
 **Offline sync.** An entry logged on the phone with a wellbore gets a random 16-byte identifier and
 the phone's local time, and goes into the outbox in the browser's storage. The outbox sends entries
@@ -134,8 +135,9 @@ flags (the safety terms, the problem threshold and the glossary) live in config/
   on a phone and label activity more accurately than the large cloud models we compared, but learned
   the crews' convention for problems. The safety terms fill the gap at the price of about one
   false-alarm event every two report-days; each alert says why it fired.
-- **Quoted summaries, not written ones.** The incident summary quotes the reports instead of letting
-  the answer model write it, so it never says more than the reports, at the cost of plainer wording.
+- **No match claimed, not a weak one.** Past incidents are offered as the nearest reports, quoted
+  from the reports, with no claim that one fits; a gate that would claim a match held on training
+  wells but not on the test wells.
 - **8-bit files, not 4-bit.** The shipped 8-bit files keep the full-precision label on 97% of
   activity rows; 4-bit files are 38% smaller and score the same, but change more labels, so the
   smaller option is left for the phone as a decision ([roadmap](ROADMAP.md), item 8).
