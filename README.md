@@ -35,8 +35,9 @@ sidetracks), against the crews' own labels, with 95% bootstrap intervals in brac
   all 3,038 test-well entries (131 crew problem events over 244 report-days), the shipped detector
   (model probability at least 0.25, or a safety term such as a kick, stuck pipe or overpull)
   catches **93 of 131 events** (71% [63%, 79%]) at **0.488 false-alarm events per report-day**
-  [0.389, 0.586], about one every two days. On the 400 scored entries it has F1 0.364 and
-  precision 0.419 (after the safety-term change of 29 November 2026).
+  [0.389, 0.586], about one every two days. On the 400 scored entries it has F1 (the balance of
+  precision and recall) 0.364 and precision 0.419, after the safety-term change of 29 November
+  2026.
 - The laptop files agree with distil labs' own predictions on 90.0% (activity) and 98.75%
   (problem) of the 400 entries. On the laptop each classifier labels an entry in a median 43 ms
   (activity) and 29 ms (problem).
@@ -64,7 +65,7 @@ Every number comes from `make evaluate`, which recomputes it from the raw predic
 | --- | --- | --- |
 | Activity and problem classifiers (distil-trained Qwen3-0.6B, 8-bit Q8_0, 610 MiB each) | Laptop (llama-server on 127.0.0.1) and the phone (in the browser, with "On this phone") | None |
 | Problem alert (threshold and safety terms) | Laptop and phone, same rules | None |
-| Entries logged while the laptop is away | Phone, queued and sent when the laptop is back | Local Wi-Fi to the laptop, when it is reachable |
+| Entries logged with a wellbore while the laptop is away | Phone, queued and sent when the laptop is back | Local Wi-Fi to the laptop, when it is reachable |
 | Answer model (Qwen3-4B-Instruct-2507, 4-bit Q4_K_M) | Laptop (llama-server on 127.0.0.1) | None |
 | Speech to text (faster-whisper small.en) | Laptop | None |
 | Text to speech (Gradium Phonon 31m-en) | Laptop | None (Gradium's cloud voice only with `FM_VOICE_BACKEND=gradium` and a key) |
@@ -72,8 +73,9 @@ Every number comes from `make evaluate`, which recomputes it from the raw predic
 | Phone app (progressive web app in Safari) | Phone | Local Wi-Fi to the laptop only |
 | distil labs training, Tavily glossary, Aikido scans, model downloads | Build time | Build time only |
 
-With the laptop out of reach, the phone still labels every entry with both classifiers and keeps
-it; Ask and voice wait for the laptop. `make e2e` runs every feature under macOS `sandbox-exec`
+With the laptop out of reach, the phone still labels every entry with both classifiers, and keeps
+the entries logged with a wellbore until the laptop can store them; Ask and voice wait for the
+laptop. `make e2e` runs every feature under macOS `sandbox-exec`
 with outbound network denied except loopback ([docs/requirements.md](docs/requirements.md),
 OFFLINE-1).
 
@@ -108,7 +110,7 @@ internet; `make serve` runs offline.
    ```bash
    brew install llama.cpp mkcert
 
-   # Answer model, 2.50 GB
+   # Answer model, 2,497,281,120 bytes (2.50 GB) on the test laptop
    .venv/bin/hf download unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/
 
    # Speech models, into the project cache that make serve reads
@@ -119,8 +121,9 @@ internet; `make serve` runs offline.
    ```
 
 4. Build the trained classifiers. They are not public: the two GGUF files (llama.cpp's model
-   format) are built from models in the team's distil labs account, with the distil CLI installed and logged in, the llama.cpp
-   convert script in `tools/llama.cpp-src` and its Python environment in `tools/.venv-convert`.
+   format) are built from models in the team's distil labs account, with the distil command-line
+   tool (CLI) installed and logged in, the llama.cpp convert script in `tools/llama.cpp-src` and
+   its Python environment in `tools/.venv-convert`.
    Without them, `make serve` stops and names each missing file.
 
    ```bash
@@ -172,6 +175,7 @@ internet; `make serve` runs offline.
    make check-requirements  # PASS, FAIL or MANUAL per requirement, writes docs/requirements.md
    make e2e                 # every feature with outbound network denied (macOS, models needed)
    make lint-web            # ESLint over the phone app (needs Node: brew install node)
+   make coverage            # test coverage of server/ and pipeline/
    ```
 
    `make evaluate` reads the distil labs predictions and laptop runs in the git-ignored
@@ -210,7 +214,7 @@ internet; `make serve` runs offline.
 | mkcert | The local HTTPS certificate | Setup |
 | Homebrew | Installing llama.cpp, mkcert and Node | Setup |
 | Node and ESLint | `make lint-web` over the phone app | Development |
-| ruff, mypy, pytest, pip-tools, pip-audit, bandit, gitleaks | Lint, type checks, tests, locked installs, dependency and secret scans | Development and CI |
+| ruff, mypy, pytest, pytest-cov, pip-tools, pip-audit, bandit, gitleaks | Lint, type checks, tests and coverage, locked installs, dependency and secret scans | Development and continuous integration (CI) |
 
 ## Licence and data
 
