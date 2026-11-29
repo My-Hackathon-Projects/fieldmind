@@ -74,7 +74,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from pipeline.config import MODELS_DIR, RESULTS_DIR
 from pipeline.data.split import well_slot
 from pipeline.evaluation.significance import mcnemar
-from pipeline.inference.llama_server import new_api_key, running_server
+from pipeline.inference.llama_server import new_api_key, open_log, running_server
 from server.api import ASK_SOURCES, EntryStore, ask_sources
 from server.llm import CITED, LlmClient, ModelError
 from server.prompts import Source, answer_input, load_prompts
@@ -313,7 +313,8 @@ def run(store_path: Path, out: Path, port: int, variants: Sequence[str]) -> None
         with running_server(ANSWER_MODEL, port, api_key, out / "answer-server.log") as url:
             for variant in variants:
                 rows = asyncio.run(_answers(variant, built[variant](), url, api_key, wellbores))
-                (out / f"{variant}.json").write_text(json.dumps(rows, indent=1) + "\n")
+                with open_log(out / f"{variant}.json") as handle:
+                    handle.write(json.dumps(rows, indent=1) + "\n")
     finally:
         store.close()
 
@@ -363,16 +364,20 @@ def _shown_source(source: dict[str, Any]) -> dict[str, Any]:
 def blind(runs: Sequence[Path], sheet: Path, key: Path) -> None:
     asked = {q["id"]: q for q in questions()}
     items = blinded(_read_runs(runs))
-    sheet.write_text(json.dumps([
+    sheet_text = json.dumps([
         {"code": item.code, "question_id": item.rows[0]["id"],
          "question": asked[item.rows[0]["id"]]["question"],
          "expected": asked[item.rows[0]["id"]]["expected"],
          "reference": asked[item.rows[0]["id"]]["reference"],
          "answer": item.rows[0]["answer"], "error": item.rows[0].get("error"),
          "cited": [_shown_source(s) for s in cited(item.rows[0])]} for item in items],
-        indent=1) + "\n")
-    key.write_text(json.dumps({item.code: [[r["variant"], r["id"]] for r in item.rows]
-                               for item in items}, indent=1) + "\n")
+        indent=1) + "\n"
+    with open_log(sheet) as handle:
+        handle.write(sheet_text)
+    key_text = json.dumps({item.code: [[r["variant"], r["id"]] for r in item.rows]
+                           for item in items}, indent=1) + "\n"
+    with open_log(key) as handle:
+        handle.write(key_text)
     print(f"{len(items)} items to judge in {sheet}")
 
 
