@@ -4,7 +4,7 @@ FieldMind runs on a laptop and a phone on a local network with no internet. The 
 the laptop's HTTPS API, and only with the pairing token; the model servers and the database are
 not reachable from the network. This page lists the threats, the control for each, and the test
 that proves it. Every test named here runs in `make test` and in continuous integration (CI,
-GitHub Actions) on every push, unless it says otherwise. Tests are named as `file::test`.
+GitHub Actions) on every push to main and every pull request, unless it says otherwise. Tests are named as `file::test`.
 
 ## Threat model
 
@@ -25,9 +25,9 @@ GitHub Actions) on every push, unless it says otherwise. Tests are named as `fil
 ## Controls and their tests
 
 **Secrets never committed.** `.env` (the pairing token and keys), `certs/` and every `*.pem` file
-are git-ignored, and CI runs gitleaks over the full history on every push (`secrets` job, checkout
-with `fetch-depth: 0`). `make scan` runs the same scan locally. The test keys in the voice tests are
-obviously fake and listed in `.gitleaksignore`.
+are git-ignored, and CI runs gitleaks over the full history on every push to main and every pull
+request (`secrets` job, checkout with `fetch-depth: 0`). `make scan` runs the same scan locally.
+The test keys in the voice tests are obviously fake and listed in `.gitleaksignore`.
 
 - `tests/security/test_secret_files.py::test_a_secret_file_is_ignored_by_git`
 - `tests/security/test_secret_files.py::test_no_secret_file_is_tracked`
@@ -36,12 +36,15 @@ obviously fake and listed in `.gitleaksignore`.
 **Dependencies pinned with hashes and audited.** `requirements.txt`, `requirements-dev.txt` and
 `requirements-build.txt` are compiled by pip-tools with a sha256 hash for every package, and
 `make install` and `make install-build` refuse anything whose hash is not locked. `make scan` runs
-pip-audit over all three files and bandit (a Python security linter) over `server/`. The phone app
-lint tool, ESLint, is a development dependency pinned with integrity hashes in `package-lock.json`
-and installed with `npm ci`; it is not served to the phone.
+pip-audit over all three files, bandit (a Python security linter) over `server/`, and npm audit
+over the phone app's development dependencies. Those are ESLint and its packages, pinned with
+integrity hashes in `package-lock.json` and installed with `npm ci`; none of them is served to the
+phone. CI runs npm audit in its `lint-web` job.
 
 - `tests/security/test_supply_chain.py::test_every_dependency_is_pinned_with_its_hashes`
 - `tests/security/test_supply_chain.py::test_installs_refuse_a_package_whose_hash_is_not_locked`
+- `tests/security/test_supply_chain.py::test_make_scan_audits_the_python_and_the_phone_app_dependencies`
+- `tests/security/test_supply_chain.py::test_ci_audits_the_phone_app_dependencies`
 
 **Pairing token checked before the body is read.** The request limits check the token on every
 `/api` request except `GET /api/health` before any of the body is read, and every protected route
@@ -94,7 +97,7 @@ their labels.
 - `tests/server/test_api.py::test_invalid_input_is_rejected_before_any_model_runs`
 - `tests/server/test_api.py::test_an_invalid_phone_entry_is_rejected_before_anything_runs`
 - `tests/server/test_api.py::test_stt_rejects_a_missing_empty_or_unsupported_upload`
-- `tests/server/test_store.py::test_an_unknown_wellbore_filter_is_rejected`
+- `tests/server/test_store.py::test_an_entry_for_an_unknown_wellbore_is_rejected`
 - `tests/server/voice/test_voice_local.py::test_audio_that_cannot_be_decoded_is_rejected_before_the_model_loads`
 
 **No input echoed in errors.** A validation error names the field and the rule, never the value;
@@ -131,10 +134,12 @@ weights only, no report text.
 that allows scripts, styles and connections only from the app's own origin, workers from that
 origin and from `blob:` addresses, and WebAssembly for the on-device models; it forbids framing.
 It is sent with `nosniff`, `no-referrer` and a permissions policy that gives the microphone to the
-app and denies the camera and location. The page has no inline script, style or
-event handler, and writes every text as text, never as markup. The interactive API documentation
+app and denies the camera and location. The page has no inline script, style or event handler,
+and writes every text as text, never as markup. The interactive API documentation
 is switched off. The service worker answers only requests to its own origin.
 
+- `tests/security/test_response_headers.py::test_every_response_carries_the_whole_content_security_policy`
+- `tests/security/test_response_headers.py::test_every_response_carries_the_whole_permissions_policy`
 - `tests/server/test_app.py::test_responses_carry_security_headers_even_when_refused`
 - `tests/server/test_app.py::test_api_docs_are_disabled`
 - `tests/server/test_web.py::test_index_has_no_inline_script_style_or_handlers`
@@ -192,7 +197,8 @@ infrastructure as code and licences, plus an automated penetration test of the a
 penetration test findings were fixed and closed with commits, and on 29 November 2026 the
 repository feed showed 0 open issues. The dashboard screenshot is the evidence for the hackathon's
 Most Secure Build challenge ([requirements.md](requirements.md), PARTNER-5 and RULE-6, checked by
-hand). `make scan` runs the local part before each push: pip-audit, bandit and gitleaks.
+hand). `make scan` runs the local part before each push: pip-audit, bandit, gitleaks and npm
+audit.
 
 ## Residual risks
 
@@ -205,8 +211,6 @@ hand). `make scan` runs the local part before each push: pip-audit, bandit and g
   the dataset at a pinned revision.
 - **GitHub IP allow list.** Restricting the organisation to known addresses needs GitHub
   Enterprise Cloud, which the team does not have.
-- **npm audit.** ESLint's dependencies are pinned but not audited by `make scan` or CI. They never
-  reach the phone or the server.
 - **Labels can be steered by the text.** An instruction written into an entry changed the label in
   2 of 10 crafted entries for each classifier in the verification run of 28 November 2026; the
   grammar keeps every answer inside the label set.
