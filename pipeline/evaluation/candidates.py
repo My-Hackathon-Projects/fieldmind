@@ -38,7 +38,7 @@ from pipeline.evaluation.problem_alerts import (
 from pipeline.inference.llama_server import new_api_key, running_server
 from server.safety import load_terms
 
-# The lines typed or spoken in docs/demo.md, each on its own as the phone sends a first entry.
+# The lines typed or spoken in the demo, each on its own as the phone sends a first entry.
 DEMO_LINES = {
     "overpull": "Pulled out of hole, overpull 25 tonnes at 2,840 metres, worked pipe free, "
                 "circulated bottoms up.",

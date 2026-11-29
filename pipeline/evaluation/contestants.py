@@ -19,7 +19,7 @@ class Spend:
     source: str
 
 
-# Spend recorded from the platform at 16:40 on 28 November 2026 (docs/model.md, section 11).
+# Spend recorded from the platform at 16:40 on 28 November 2026 (docs/DATASET_AND_MODELS.md, Cost).
 SPEND = {
     "teacher": Spend(6.56, 4, "teacher round 2: 4 GLM-5.3 runs of 400 rows (both tasks, two runs "
                      "each), $6.56; round 1 cost the same"),
