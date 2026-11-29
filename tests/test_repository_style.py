@@ -1,4 +1,5 @@
 import re
+import shutil
 import subprocess
 import warnings
 from pathlib import Path
@@ -11,11 +12,14 @@ VENDORED = ("web/vendor/",)
 BINARY_SUFFIXES = (".png", ".gguf", ".wasm")
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u200D]")
 DASHES = re.compile("[\u2013\u2014]")
+GIT = shutil.which("git")
 
 
 def tracked_text_files() -> list[Path]:
     """Tracked files plus new ones not yet added, so a check sees what the next commit holds."""
-    names = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+    if GIT is None:
+        pytest.fail("git is not on PATH; the style checks list files with git ls-files")
+    names = subprocess.run([GIT, "ls-files", "--cached", "--others", "--exclude-standard"],
                            capture_output=True, text=True, cwd=ROOT, check=True).stdout.split()
     return [ROOT / name for name in names
             if not name.startswith(VENDORED) and not name.endswith(BINARY_SUFFIXES)]
