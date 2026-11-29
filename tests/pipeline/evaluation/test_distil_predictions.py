@@ -18,4 +18,5 @@ def test_score_file_reports_problem_precision_and_recall(tmp_path: Path) -> None
     path = write(tmp_path, pairs)
     result = score_file(path, positive="problem")
     assert result["accuracy"] == 0.5
-    assert result["precision"] == 0.5 and result["recall"] == 0.5
+    assert result["precision"] == 0.5
+    assert result["recall"] == 0.5

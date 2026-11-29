@@ -44,7 +44,8 @@ def test_per_class_precision_recall_f1_and_support() -> None:
     assert result["a"].precision == pytest.approx(2 / 3)
     assert result["a"].recall == pytest.approx(2 / 4)
     assert result["a"].f1 == pytest.approx(2 * 2 / 3 * 2 / 4 / (2 / 3 + 2 / 4))
-    assert result["c"].precision == 0.0 and result["c"].support == 1
+    assert result["c"].precision == 0.0
+    assert result["c"].support == 1
 
 
 def test_problem_scores_with_an_invalid_answer_unflagged_and_wrong() -> None:

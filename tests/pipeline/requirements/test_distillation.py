@@ -25,7 +25,8 @@ def test_ids_pass_when_readme_manifest_and_ids_agree(shipped_root: Path,
     result = distillation.ids_recorded(make_ctx(shipped_root))
 
     assert result.status is Status.PASS
-    assert SHIPPED[0].slm_id in result.how and "ids.sh" in result.how
+    assert SHIPPED[0].slm_id in result.how
+    assert "ids.sh" in result.how
 
 
 def test_ids_fail_when_the_readme_lacks_an_id(shipped_root: Path, make_ctx: MakeContext) -> None:
@@ -186,7 +187,7 @@ def test_ggufs_pass_fail_and_skip(shipped_root: Path, make_ctx: MakeContext) -> 
     assert "models/fm-activity-q8_0.gguf" in skipped.how
 
 
-def _with_rebuild(root: Path, outcome: str, stale: bool = False) -> None:
+def _with_rebuild(root: Path, outcome: str, *, stale: bool = False) -> None:
     data = manifest(root)
     data["rebuild"] = {"date": "2026-11-29", "results": [
         {"task": m["task"], "outcome": outcome,
@@ -247,7 +248,8 @@ def test_weights_fail_with_the_reason_on_a_broken_file(shipped_root: Path,
     result = distillation.weights_differ(make_ctx(shipped_root))
 
     assert result.status is Status.FAIL
-    assert "could not read the GGUF files" in result.how and "version 0" in result.how
+    assert "could not read the GGUF files" in result.how
+    assert "version 0" in result.how
 
 
 def test_weights_skip_without_the_base_model(shipped_root: Path, make_ctx: MakeContext) -> None:

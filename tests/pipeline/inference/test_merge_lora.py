@@ -53,14 +53,14 @@ def test_a_local_copy_others_can_write_is_refused(tmp_path: Path) -> None:
 
 def test_a_local_copy_that_differs_from_its_pinned_digest_is_refused(tmp_path: Path) -> None:
     local_copy(tmp_path, b'{"architectures": ["SomethingElse"]}')
-    with pytest.raises(ValueError, match="config.json has sha256 .* not the pinned"):
+    with pytest.raises(ValueError, match=r"config\.json has sha256 .* not the pinned"):
         resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
 
 
 def test_a_local_copy_missing_a_pinned_file_is_refused(tmp_path: Path) -> None:
     local_copy(tmp_path)
     pinned = {"Qwen/Qwen3-0.6B": {**LOCAL_FILES["Qwen/Qwen3-0.6B"], "model.safetensors": "0" * 64}}
-    with pytest.raises(FileNotFoundError, match="model.safetensors"):
+    with pytest.raises(FileNotFoundError, match=r"model\.safetensors"):
         resolve_base("Qwen/Qwen3-0.6B", tmp_path, pinned)
 
 
@@ -75,7 +75,7 @@ def test_a_local_copy_with_an_unpinned_file_is_refused(tmp_path: Path, extra: st
 
 def test_a_local_copy_with_an_unpinned_folder_is_refused(tmp_path: Path) -> None:
     (local_copy(tmp_path) / "original").mkdir()
-    with pytest.raises(ValueError, match="not pinned for Qwen/Qwen3-0.6B: original"):
+    with pytest.raises(ValueError, match=r"not pinned for Qwen/Qwen3-0\.6B: original"):
         resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
 
 
@@ -89,7 +89,7 @@ def test_a_local_copy_may_hold_its_licence_readme_and_download_records(tmp_path:
 
 def test_a_file_named_like_the_download_records_folder_is_refused(tmp_path: Path) -> None:
     (local_copy(tmp_path) / ".cache").write_text("{}")
-    with pytest.raises(ValueError, match="not pinned for Qwen/Qwen3-0.6B: .cache"):
+    with pytest.raises(ValueError, match=r"not pinned for Qwen/Qwen3-0\.6B: \.cache"):
         resolve_base("Qwen/Qwen3-0.6B", tmp_path, LOCAL_FILES)
 
 
@@ -103,11 +103,12 @@ def test_every_pinned_local_copy_names_a_pinned_base_and_full_sha256_digests() -
     local_base_files = load_local_base_files()
     assert set(local_base_files) <= set(PINNED_BASES)
     digests = [sha for files in local_base_files.values() for sha in files.values()]
-    assert digests and all(len(sha) == 64 and int(sha, 16) >= 0 for sha in digests)
+    assert digests
+    assert all(len(sha) == 64 and int(sha, 16) >= 0 for sha in digests)
 
 
 def test_a_base_outside_the_allow_list_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(ValueError, match="Qwen/Qwen3-0.6B") as raised:
+    with pytest.raises(ValueError, match=r"Qwen/Qwen3-0\.6B") as raised:
         resolve_base("someone/Qwen3-0.6B-modified", tmp_path)
     assert "someone/Qwen3-0.6B-modified" in str(raised.value)
 
@@ -181,7 +182,7 @@ def test_a_hub_base_is_loaded_at_its_pinned_revision(tmp_path: Path,
     ("Qwen3_5ForConditionalGeneration", True),
     ("Qwen3ForCausalLM", False),
 ])
-def test_vision_language_models_are_detected(architecture: str, expected: bool) -> None:
+def test_vision_language_models_are_detected(architecture: str, *, expected: bool) -> None:
     assert is_vision_language(architecture) is expected
 
 
@@ -268,5 +269,5 @@ def test_a_merge_output_swapped_for_a_link_after_the_check_is_not_written_throug
 def test_local_digests_pinned_at_another_commit_are_refused(tmp_path: Path) -> None:
     record = tmp_path / "local_bases.json"
     record.write_text(json.dumps({"Qwen/Qwen3-0.6B": {"commit": "0" * 40, "files": []}}))
-    with pytest.raises(ValueError, match="pins Qwen/Qwen3-0.6B at commit 0+, but PINNED_BASES"):
+    with pytest.raises(ValueError, match=r"pins Qwen/Qwen3-0\.6B at commit 0+, but PINNED_BASES"):
         load_local_base_files(record)

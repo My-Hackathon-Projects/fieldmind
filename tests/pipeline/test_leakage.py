@@ -75,9 +75,8 @@ def assert_pinned(kind: str, found: dict[str, str]) -> None:
     """found maps each fingerprint to the text behind it, shown only in a local failure."""
     new = {k: v for k, v in found.items() if k not in known(kind)}
     gone = known(kind) - set(found)
-    assert not new and not gone, (
-        f"{kind} changed. New (fix the data or, if harmless, pin them): {new}. "
-        f"No longer found (remove from {KNOWN.name}): {sorted(gone)}")
+    assert not new, f"{kind} has new overlap (fix the data or, if harmless, pin it): {new}"
+    assert not gone, f"{kind} overlap no longer found (remove from {KNOWN.name}): {sorted(gone)}"
 
 
 def test_the_upload_files_exist() -> None:

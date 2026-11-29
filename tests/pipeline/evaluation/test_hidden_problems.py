@@ -14,7 +14,8 @@ def test_flagged_ok_are_crew_ok_entries_flagged_by_the_model_or_a_term() -> None
 
 def test_the_sample_is_seeded_sorted_and_never_larger_than_the_population() -> None:
     first, second = sample(list(range(100)), 5, seed=1), sample(list(range(100)), 5, seed=1)
-    assert first == second == sorted(first) and len(set(first)) == 5
+    assert first == second == sorted(first)
+    assert len(set(first)) == 5
     with pytest.raises(ValueError, match="only 3"):
         sample([1, 2, 3], 5)
 

@@ -113,7 +113,7 @@ def test_a_long_activity_comment_is_refused(tmp_path: Path, reports: pd.DataFram
     activities = list(reports["activity"])
     activities[0] = [{**activities[0][0], "comments": "c" * (BUDGET.string_chars + 1)}]
     reports.assign(activity=activities).to_parquet(tmp_path / "all.parquet", index=False)
-    with pytest.raises(ValueError, match="activity.comments .* limit of 1000 characters"):
+    with pytest.raises(ValueError, match=r"activity\.comments .* limit of 1000 characters"):
         read_reports(tmp_path, BUDGET)
 
 

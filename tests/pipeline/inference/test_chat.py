@@ -38,7 +38,8 @@ def test_request_turns_thinking_off_and_caps_tokens() -> None:
 def test_a_free_text_body_has_no_grammar() -> None:
     body = chat_body("system", "question", temperature=0.2, max_tokens=64)
     assert "grammar" not in body
-    assert body["max_tokens"] == 64 and body["temperature"] == 0.2
+    assert body["max_tokens"] == 64
+    assert body["temperature"] == 0.2
     assert body["chat_template_kwargs"] == {"enable_thinking": False}
 
 

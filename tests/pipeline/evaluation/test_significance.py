@@ -21,7 +21,8 @@ def test_interval_holds_the_mean_of_a_sample() -> None:
     values = np.array([0.0] * 30 + [1.0] * 70)
     low, high = interval(lambda i: float(values[i].mean()), len(values))
     assert low < 0.7 < high
-    assert 0.55 < low and high < 0.85
+    assert low > 0.55
+    assert high < 0.85
 
 
 def test_bootstrap_intervals_score_several_statistics_on_the_same_resamples() -> None:

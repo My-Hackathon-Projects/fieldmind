@@ -9,7 +9,9 @@ def test_scores_match_hand_computed_values() -> None:
     y_pred = ["problem", "ok", "problem", "ok"]
     result = scores(y_true, y_pred, positive="problem")
     assert result["accuracy"] == 0.5
-    assert result["precision"] == 0.5 and result["recall"] == 0.5 and result["f1"] == 0.5
+    assert result["precision"] == 0.5
+    assert result["recall"] == 0.5
+    assert result["f1"] == 0.5
     assert result["macro_f1"] == 0.5
     assert "f1" not in scores(y_true, y_pred)
 

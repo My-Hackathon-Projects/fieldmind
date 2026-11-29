@@ -28,7 +28,7 @@ def test_both_prediction_formats_are_read_in_file_order(tmp_path: Path) -> None:
 def test_a_row_without_a_prediction_names_the_file_and_line(tmp_path: Path) -> None:
     path = tmp_path / "broken.jsonl"
     path.write_text(json.dumps({"gold": "ok"}) + "\n")
-    with pytest.raises(ValueError, match="broken.jsonl:1 has no 'prediction'"):
+    with pytest.raises(ValueError, match=r"broken\.jsonl:1 has no 'prediction'"):
         read_predictions(path)
 
 
@@ -38,7 +38,9 @@ def test_every_missing_input_is_named(tmp_path: Path) -> None:
     with pytest.raises(MissingInputsError) as error:
         require([present, tmp_path / "a.jsonl", tmp_path / "b.jsonl"], "run the laptop runs")
     message = str(error.value)
-    assert "a.jsonl" in message and "b.jsonl" in message and "present" not in message
+    assert "a.jsonl" in message
+    assert "b.jsonl" in message
+    assert "present" not in message
     assert "run the laptop runs" in message
 
 

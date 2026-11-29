@@ -16,7 +16,7 @@ NOT_GLOSSARY_TERMS = {"m/hr", "m/hrs", "m/min", "l/min", "l/min/", "hr", "hrs", 
     ("POOH", True), ("M/U", True), ("w/", True), ("csg", True), ("cmt", True),
     ("A", False), ("casing", False), ("Drilled", False), ("pipe", False),
 ])
-def test_is_abbreviation(token: str, expected: bool) -> None:
+def test_is_abbreviation(token: str, *, expected: bool) -> None:
     assert is_abbreviation(token) is expected
 
 

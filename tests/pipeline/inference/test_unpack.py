@@ -83,7 +83,7 @@ def test_members_that_are_not_files_or_folders_are_refused(
     assert_untouched(models)
 
 
-@pytest.mark.parametrize("name", ["../escaped.json", "/tmp/absolute.json",
+@pytest.mark.parametrize("name", ["../escaped.json", "/absolute.json",
                                   "model-adapter/../../escaped.json"])
 def test_names_that_leave_the_folder_are_refused(models: Path, name: str) -> None:
     path = archive_path(models)
@@ -100,7 +100,7 @@ def test_an_archive_without_the_adapter_config_is_refused(models: Path) -> None:
     path = archive_path(models)
     with tarfile.open(path, "w") as archive:
         add_file(archive, "model-adapter/adapter_model.safetensors")
-    with pytest.raises(ValueError, match="adapter_config.json"):
+    with pytest.raises(ValueError, match=r"adapter_config\.json"):
         unpack(path, models / "activity", models)
     assert_untouched(models)
 

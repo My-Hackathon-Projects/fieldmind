@@ -5,12 +5,10 @@ import pandas as pd
 import pytest
 
 
-def activity(comment: str, code: str = "drilling -- drill", state: str = "ok",
-             detail: str = "success", md: str = "1000", start: str = "2010-01-01T06:00:00+00:00",
-             end: str = "2010-01-01T08:00:00+00:00") -> dict[str, Any]:
+def activity(comment: str, code: str, state: str, detail: str) -> dict[str, Any]:
     return {"comments": comment, "proprietaryCode": code, "state": state,
-            "stateDetailActivity": detail, "md": md, "phase": "drilling",
-            "dTimStart": start, "dTimEnd": end}
+            "stateDetailActivity": detail, "md": "1000", "phase": "drilling",
+            "dTimStart": "2010-01-01T06:00:00+00:00", "dTimEnd": "2010-01-01T08:00:00+00:00"}
 
 
 def report(well: str, wellbore: str, date: str, activities: list[dict[str, Any]]) -> dict[str, Any]:
@@ -27,7 +25,7 @@ def synthetic_reports() -> pd.DataFrame:
             ("NO 1/1-C", "NO 1/1-C", "2014"), ("NO 1/1-C A", "NO 1/1-C T2", "2015")]
     for w, (well, wellbore, year) in enumerate(plan):
         for day in range(1, 6):
-            acts = [activity(f"{well} day {day} step {i} {code}", code=code,
+            acts = [activity(f"{well} day {day} step {i} {code}", code,
                              state="fail" if i == 0 and day == 1 else "ok",
                              detail="stuck equipment" if i == 1 and day == 2 else "success")
                     for i, code in enumerate(CODES)]

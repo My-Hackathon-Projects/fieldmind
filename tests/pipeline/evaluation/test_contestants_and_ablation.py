@@ -28,8 +28,10 @@ def test_contestants_get_scores_speed_cost_and_offline_flags() -> None:
     assert laptop["laptop"] == {"activity": LOCAL["activity-q8_0"],
                                 "problem": LOCAL["problem-q8_0"]}
     assert laptop["cost_per_1000_entries"] is None
-    assert rows["keyword"]["activity"] is None and rows["keyword"]["problem"] is not None
-    assert rows["gpt"]["offline"] is False and rows["gpt"]["laptop"] is None
+    assert rows["keyword"]["activity"] is None
+    assert rows["keyword"]["problem"] is not None
+    assert rows["gpt"]["offline"] is False
+    assert rows["gpt"]["laptop"] is None
     assert rows["claude"]["problem"] is None
 
 

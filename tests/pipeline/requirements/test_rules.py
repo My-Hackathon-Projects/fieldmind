@@ -83,7 +83,9 @@ def test_missing_tools_are_listed(tmp_path: Path, make_ctx: MakeContext) -> None
     result = rules.every_tool_documented(make_ctx(tmp_path))
 
     assert result.status is Status.FAIL
-    assert "datasets" in result.how and "python-dotenv" in result.how and "mkcert" in result.how
+    assert "datasets" in result.how
+    assert "python-dotenv" in result.how
+    assert "mkcert" in result.how
     assert "fastapi" not in result.how
 
 

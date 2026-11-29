@@ -23,7 +23,7 @@ def test_a_path_that_climbs_out_is_refused(tmp_path: Path, escape: str) -> None:
 def test_a_symlink_that_points_out_is_refused(tmp_path: Path) -> None:
     (tmp_path / "models").mkdir()
     (tmp_path / "secret.txt").write_text("x")
-    os.symlink(tmp_path / "secret.txt", tmp_path / "models" / "link.gguf")
+    (tmp_path / "models" / "link.gguf").symlink_to(tmp_path / "secret.txt")
     with pytest.raises(ValueError, match="outside"):
         inside(tmp_path / "models" / "link.gguf", tmp_path / "models")
 

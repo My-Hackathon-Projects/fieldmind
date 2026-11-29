@@ -45,7 +45,8 @@ def test_training_text_collects_inputs_entries_and_earlier_lines(tmp_path: Path)
     path.write_text(json.dumps(
         message_row(model_input("POOH.", ["Circulated."]), "drilling_trip")) + "\n")
     text = training_text([path])
-    assert text.entries == {"POOH."} and text.earlier == {"Circulated."}
+    assert text.entries == {"POOH."}
+    assert text.earlier == {"Circulated."}
     assert len(text.inputs) == 1
 
 
@@ -68,7 +69,8 @@ def test_overlap_and_its_counts_cover_entries_and_earlier_lines() -> None:
                         earlier={"Cleaned rig floor."})
     test = ["Performed choke drill.", "Cleaned rig floor", "Drilled to 2180 m."]
     found = overlap(test, text)
-    assert len(found["normalised_duplicates"]) == 1 and len(found["context_lines"]) == 1
+    assert len(found["normalised_duplicates"]) == 1
+    assert len(found["context_lines"]) == 1
     training = [model_input("RIH.", ["Cleaned rig floor."]), model_input("POOH.", [])]
     counts = overlap_counts(found, test, scored=[0, 2], training_inputs=training)
     assert counts["normalised_duplicates"] == {"distinct_texts": 1, "test_entries": 1,

@@ -22,7 +22,8 @@ def test_durations_outside_a_day_are_missing() -> None:
                      "2010-01-03T06:00:00+00:00"])
     hours = durations_h(start, end, max_hours=24.0)
     assert hours.iloc[0] == 1.5
-    assert math.isnan(hours.iloc[1]) and math.isnan(hours.iloc[2])
+    assert math.isnan(hours.iloc[1])
+    assert math.isnan(hours.iloc[2])
 
 
 def test_report_date_comes_from_the_document_name() -> None:

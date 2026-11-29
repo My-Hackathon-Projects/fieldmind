@@ -1,3 +1,4 @@
+import errno
 import os
 import shutil
 import subprocess
@@ -24,14 +25,16 @@ from pipeline.inference.llama_server import (
 def test_server_binds_to_localhost_with_jinja_and_a_key_file() -> None:
     cmd = server_command(Path("m.gguf"), 8082, Path("key.txt"))
     assert cmd[cmd.index("--host") + 1] == "127.0.0.1"
-    assert "--jinja" in cmd and cmd[cmd.index("--api-key-file") + 1] == "key.txt"
+    assert "--jinja" in cmd
+    assert cmd[cmd.index("--api-key-file") + 1] == "key.txt"
     assert "--api-key" not in cmd
 
 
 def test_a_missing_llama_cpp_tool_is_refused_with_how_to_install_it(
         monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(shutil, "which", lambda name: None)
-    with pytest.raises(FileNotFoundError, match="llama-quantize is not on PATH; install llama.cpp"):
+    with pytest.raises(FileNotFoundError,
+                       match=r"llama-quantize is not on PATH; install llama\.cpp"):
         tool_path(QUANTIZE)
 
 
@@ -108,9 +111,9 @@ def test_a_server_that_ignores_terminate_is_killed(tmp_path: Path,
     process = StubbornProcess()
     monkeypatch.setattr(subprocess, "Popen", lambda *_a, **_k: process)
     monkeypatch.setattr(llama_server, "wait_healthy", lambda *_a, **_k: None)
-    with pytest.raises(ValueError, match="evaluation failed"):
-        with running_server(Path("model.gguf"), 8099, "key", tmp_path / "server.log"):
-            raise ValueError("evaluation failed")
+    with (pytest.raises(ValueError, match="evaluation failed"),
+          running_server(Path("model.gguf"), 8099, "key", tmp_path / "server.log")):
+        raise ValueError("evaluation failed")
     assert process.killed
 
 
@@ -145,8 +148,8 @@ def test_a_link_at_the_log_path_is_refused_and_its_target_kept(
     target = tmp_path / "precious.txt"
     target.write_text("keep me")
     log = tmp_path / "server.log"
-    os.symlink(target, log)
-    with pytest.raises(OSError):
+    log.symlink_to(target)
+    with pytest.raises(OSError, match=os.strerror(errno.ELOOP)):
         start_server(ServerSpec(Path("model.gguf"), 8099, log), Path("key.txt"))
     assert target.read_text() == "keep me"
 
@@ -183,7 +186,7 @@ def test_a_folder_at_the_log_path_is_refused(tmp_path: Path,
     folder = tmp_path / "logs"
     (folder / "server.log").mkdir(parents=True)
     folder.chmod(0o700)
-    with pytest.raises(OSError):
+    with pytest.raises(IsADirectoryError):
         start_server(ServerSpec(Path("model.gguf"), 8099, folder / "server.log"),
                      Path("key.txt"))
 
@@ -194,7 +197,7 @@ def test_a_fifo_at_the_log_path_is_refused_without_waiting_for_a_reader(
     folder = tmp_path / "logs"
     folder.mkdir(mode=0o700)
     os.mkfifo(folder / "server.log")
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match=os.strerror(errno.ENXIO)):
         start_server(ServerSpec(Path("model.gguf"), 8099, folder / "server.log"),
                      Path("key.txt"))
 

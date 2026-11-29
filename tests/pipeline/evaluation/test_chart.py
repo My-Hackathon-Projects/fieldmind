@@ -19,7 +19,8 @@ RESULT: dict[str, Any] = {
 def test_bars_skip_contestants_without_a_score_and_mark_fieldmind_with_its_latency() -> None:
     activity = bars(RESULT, "activity")
     assert [b.name for b in activity] == ["FieldMind, 39 ms per entry"]
-    assert activity[0].highlight and (activity[0].low, activity[0].high) == (0.54, 0.69)
+    assert activity[0].highlight
+    assert (activity[0].low, activity[0].high) == (0.54, 0.69)
     problem = bars(RESULT, "problem")
     assert [b.highlight for b in problem] == [False, True]
     assert problem[1].name == "FieldMind, 24 ms per entry"

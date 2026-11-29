@@ -85,7 +85,7 @@ def test_adapter_that_differs_from_its_tar_is_flagged(shipped_root: Path) -> Non
 def test_build_names_a_missing_file(shipped_root: Path) -> None:
     (shipped_root / "models" / "fm-problem-q8_0.gguf").unlink()
 
-    with pytest.raises(FileNotFoundError, match="fm-problem-q8_0.gguf"):
+    with pytest.raises(FileNotFoundError, match=r"fm-problem-q8_0\.gguf"):
         build(shipped_root, offline_runner(), None)
 
 

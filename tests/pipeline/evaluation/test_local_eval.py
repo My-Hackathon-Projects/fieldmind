@@ -32,7 +32,8 @@ def test_run_sends_the_key_and_reads_labels() -> None:
 
 
 def test_a_server_error_is_raised_not_hidden() -> None:
-    endpoint = Endpoint("http://test", "k", httpx.MockTransport(lambda request: httpx.Response(503)))
+    endpoint = Endpoint("http://test", "k",
+                        httpx.MockTransport(lambda request: httpx.Response(503)))
     with pytest.raises(httpx.HTTPStatusError):
         asyncio.run(run([Row("RIH", "ok")], endpoint, PROMPT))
 

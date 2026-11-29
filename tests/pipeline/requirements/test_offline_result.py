@@ -21,9 +21,9 @@ COMMIT = "a" * 40
 RUN = offline.OfflineRun(
     date="2026-11-29T00:30:00", commit=COMMIT, dirty=False, command=offline.E2E_COMMAND,
     profile="(deny network-outbound)",
-    probes=(offline.Probe(offline.LOOPBACK, True, "connected"),
-            offline.Probe("1.1.1.1:443", False, "Operation not permitted")),
-    features=tuple(offline.Feature(name, True, "200") for name in offline.FEATURES))
+    probes=(offline.Probe(offline.LOOPBACK, connected=True, detail="connected"),
+            offline.Probe("1.1.1.1:443", connected=False, detail="Operation not permitted")),
+    features=tuple(offline.Feature(name, ok=True, detail="200") for name in offline.FEATURES))
 
 
 def at_head(commit: str = COMMIT) -> Runner:
@@ -61,7 +61,8 @@ def test_offline_is_manual_until_a_run_is_recorded(tmp_path: Path,
 
 
 def test_offline_fails_when_the_sandbox_leaks(tmp_path: Path, make_ctx: MakeContext) -> None:
-    leaked = replace(RUN, probes=(*RUN.probes, offline.Probe("8.8.8.8:53", True, "connected")))
+    leak = offline.Probe("8.8.8.8:53", connected=True, detail="connected")
+    leaked = replace(RUN, probes=(*RUN.probes, leak))
     offline.write_run(leaked, tmp_path / "e2e.json")
 
     assert offline.runs_offline(make_ctx(tmp_path, run=at_head())).status is Status.FAIL
@@ -69,8 +70,8 @@ def test_offline_fails_when_the_sandbox_leaks(tmp_path: Path, make_ctx: MakeCont
 
 
 def test_offline_fails_when_loopback_was_blocked(tmp_path: Path, make_ctx: MakeContext) -> None:
-    blocked = replace(RUN, probes=(offline.Probe(offline.LOOPBACK, False, "refused"),
-                                   RUN.probes[1]))
+    refused = offline.Probe(offline.LOOPBACK, connected=False, detail="refused")
+    blocked = replace(RUN, probes=(refused, RUN.probes[1]))
     offline.write_run(blocked, tmp_path / "e2e.json")
 
     assert offline.runs_offline(make_ctx(tmp_path, run=at_head())).status is Status.FAIL
@@ -78,14 +79,15 @@ def test_offline_fails_when_loopback_was_blocked(tmp_path: Path, make_ctx: MakeC
 
 def test_offline_fails_on_a_failed_feature(tmp_path: Path, make_ctx: MakeContext) -> None:
     broken = replace(RUN, features=tuple(
-        offline.Feature(f.name, False, "503") if f.name == "/api/ask" else f
+        offline.Feature(f.name, ok=False, detail="503") if f.name == "/api/ask" else f
         for f in RUN.features[:-1]))
     offline.write_run(broken, tmp_path / "e2e.json")
 
     result = offline.runs_offline(make_ctx(tmp_path, run=at_head()))
 
     assert result.status is Status.FAIL
-    assert "/api/ask" in result.how and "/api/stt" in result.how
+    assert "/api/ask" in result.how
+    assert "/api/stt" in result.how
 
 
 def test_a_malformed_result_file_fails(tmp_path: Path, make_ctx: MakeContext) -> None:
@@ -108,7 +110,8 @@ def test_a_result_outside_the_repository_is_shown_by_file_name(tmp_path: Path,
     document = markdown(evaluate(entries, make_ctx(repo, run=at_head(), e2e_result=outside)))
 
     assert "`e2e-offline.json`" in document
-    assert "machine-local" not in document and str(tmp_path) not in document
+    assert "machine-local" not in document
+    assert str(tmp_path) not in document
 
 
 def test_a_run_at_another_commit_must_be_repeated(tmp_path: Path, make_ctx: MakeContext) -> None:
@@ -117,7 +120,8 @@ def test_a_run_at_another_commit_must_be_repeated(tmp_path: Path, make_ctx: Make
     for check in (offline.runs_offline, offline.runs_on_own_hardware):
         result = check(make_ctx(tmp_path, run=at_head("b" * 40)))
         assert result.status is Status.MANUAL
-        assert "re-run make e2e" in result.how and "aaaaaaaaaaaa" in result.how
+        assert "re-run make e2e" in result.how
+        assert "aaaaaaaaaaaa" in result.how
 
 
 def test_a_run_on_a_dirty_tree_must_be_repeated(tmp_path: Path, make_ctx: MakeContext) -> None:
@@ -137,7 +141,7 @@ def test_a_result_without_a_commit_counts_as_stale(tmp_path: Path, make_ctx: Mak
     assert offline.runs_offline(make_ctx(tmp_path, run=at_head())).status is Status.MANUAL
 
 
-def git_history(head: str, ancestor: bool, changed: str) -> Runner:
+def git_history(head: str, *, ancestor: bool, changed: str) -> Runner:
     """HEAD, whether the recorded commit is its ancestor, and the files changed since it."""
     def run(command: Sequence[str]) -> CommandResult:
         if command[1] == "merge-base":
@@ -155,11 +159,11 @@ def git_history(head: str, ancestor: bool, changed: str) -> Runner:
     (False, "docs/requirements.md\n", Status.MANUAL),
 ])
 def test_only_a_regenerated_table_may_follow_the_run(tmp_path: Path, make_ctx: MakeContext,
-                                                     ancestor: bool, changed: str,
+                                                     *, ancestor: bool, changed: str,
                                                      status: Status) -> None:
     offline.write_run(RUN, tmp_path / "e2e.json")
 
-    result = offline.runs_offline(make_ctx(tmp_path, run=git_history("b" * 40, ancestor,
-                                                                     changed)))
+    result = offline.runs_offline(make_ctx(tmp_path, run=git_history("b" * 40, ancestor=ancestor,
+                                                                     changed=changed)))
 
     assert result.status is status
