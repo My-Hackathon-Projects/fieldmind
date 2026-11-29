@@ -108,9 +108,9 @@ def read_json(path: Path) -> dict[str, Any]:
         data = json.loads(path.read_text())
     except (OSError, ValueError) as error:
         raise ValueError(f"cannot read {path}: {error}") from error
-    if not isinstance(data, dict):
-        raise ValueError(f"{path} must hold a JSON object")
-    return data
+    if isinstance(data, dict):
+        return data
+    raise ValueError(f"{path} must hold a JSON object")
 
 
 def _parsed(data: dict[str, Any], path: Path) -> SafetyTerms:

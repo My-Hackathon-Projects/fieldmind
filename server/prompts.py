@@ -72,10 +72,10 @@ class Prompts:
 
 def task_description(task: str) -> str:
     path = inside(DISTIL_DIR / task / JOB_FILE, DISTIL_DIR)
-    job = json.loads(path.read_text())
-    if not isinstance(job.get("task_description"), str):
-        raise ValueError(f"{path} has no task_description")
-    return str(job["task_description"])
+    description = json.loads(path.read_text()).get("task_description")
+    if isinstance(description, str):
+        return description
+    raise ValueError(f"{path} has no task_description")
 
 
 def read_glossary(path: Path) -> tuple[GlossaryTerm, ...]:

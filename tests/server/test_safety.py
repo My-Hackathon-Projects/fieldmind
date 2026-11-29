@@ -1,4 +1,5 @@
 import json
+import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -79,7 +80,7 @@ def test_a_phrase_without_words_is_rejected() -> None:
 def test_a_term_file_with_a_missing_key_names_the_file(tmp_path: Path) -> None:
     path = tmp_path / "terms.json"
     path.write_text(json.dumps({key: value for key, value in SMALL.items() if key != "terms"}))
-    with pytest.raises(ValueError, match="terms.json is missing 'terms'"):
+    with pytest.raises(ValueError, match=re.escape("terms.json is missing 'terms'")):
         load_terms(path)
 
 
