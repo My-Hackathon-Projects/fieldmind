@@ -97,7 +97,7 @@ export function renderAnswer(result) {
   const numbers = new Set(result.sources.map((source) => source.n));
   byId("ask-answer").replaceChildren(
     ...citationParts(result.answer).map((part) => citationNode(part, numbers)));
-  byId("ask-sources").replaceChildren(...result.sources.map(sourceItem));
+  byId("ask-sources").replaceChildren(...result.sources.map((source) => sourceItem(source)));
   byId("ask-result").hidden = false;
 }
 
