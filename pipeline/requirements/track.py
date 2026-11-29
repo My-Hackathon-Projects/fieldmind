@@ -41,7 +41,7 @@ SHORT_DIGEST = 12
 ITERATIONS_DOC = f"{DEMO}, Training iterations"
 LEDGER_COLUMNS = ("Hypothesis", "Change", "SLM")
 QUANT_FIELDS = ("f16", "q8_0")
-TEACHER_FIELDS = ("teacher_wrong_rows", "student_repeats_teacher", "student_matches_crew")
+TEACHER_COUNTS = ("teacher_wrong_rows", "repeats_teacher", "matches_crew")
 
 
 def _metrics_fail(ctx: Context, err: metrics.MetricsError) -> Result:
@@ -227,23 +227,37 @@ def quantisation_measured(ctx: Context) -> Result:
 
 def parity_measured(ctx: Context) -> Result:
     try:
-        values = metrics.per_task(metrics.load(ctx.metrics), "parity")
+        data = metrics.load(ctx.metrics)
+        agreeing = {task: metrics.count(metrics.section(data, "parity_details", task),
+                                        "agreeing_rows", f"parity_details.{task}")
+                    for task in TASKS}
+        scored = {task: metrics.scored_rows(data, task).rows for task in TASKS}
+        summary = "; ".join(f"{task} {rows} of {scored[task]} "
+                            f"({metrics.percent(rows, scored[task])})"
+                            for task, rows in agreeing.items())
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
-    summary = "; ".join(f"{task} {share:.1%}" for task, share in values.items())
     return Result(Status.PASS, f"laptop Q8_0 labels agree with distil's own predictions on the "
                                f"same rows: {summary}", (shown(ctx, ctx.metrics),))
 
 
+def _teacher_errors(data: dict[str, Any], task: str) -> str:
+    where = f"teacher_errors.{task}.student"
+    found = metrics.section(data, "teacher_errors", task).get("student")
+    if not isinstance(found, dict):
+        raise metrics.MetricsError(f"metrics.json has no {where}")
+    wrong, repeats, crew = (metrics.count(found, key, where) for key in TEACHER_COUNTS)
+    return (f"{task}: of {wrong} rows the teacher gets wrong, the student repeats the teacher's "
+            f"label on {repeats} ({metrics.percent(repeats, wrong)}) and matches the crew on "
+            f"{crew} ({metrics.percent(crew, wrong)})")
+
+
 def teacher_errors_measured(ctx: Context) -> Result:
     try:
-        values = metrics.task_numbers(metrics.load(ctx.metrics), "teacher_errors", TEACHER_FIELDS)
+        data = metrics.load(ctx.metrics)
+        summary = "; ".join(_teacher_errors(data, task) for task in TASKS)
     except metrics.MetricsError as err:
         return _metrics_fail(ctx, err)
-    summary = "; ".join(f"{task}: of {v['teacher_wrong_rows']:.0f} rows the teacher gets wrong, "
-                        f"the student repeats the teacher's label on "
-                        f"{v['student_repeats_teacher']:.1%} and matches the crew on "
-                        f"{v['student_matches_crew']:.1%}" for task, v in values.items())
     return Result(Status.PASS, summary, (shown(ctx, ctx.metrics),))
 
 

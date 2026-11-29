@@ -1,6 +1,7 @@
 """Proof that the shipped GGUFs are the distil labs trainings, and differ from the base model."""
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,7 @@ from typing import Any
 from pipeline.digest import sha256_file
 from pipeline.requirements import metrics
 from pipeline.requirements.gguf import compare
+from pipeline.requirements.markdown import table_rows
 from pipeline.requirements.model import (
     EVALUATE_HINT,
     README,
@@ -20,24 +22,30 @@ from pipeline.requirements.model import (
 from pipeline.requirements.provenance import (
     ADAPTER_FILES,
     BASE_GGUF,
-    BUILD_COMMAND,
     BYTE_IDENTICAL,
     IDS_FILE,
     MANIFEST,
     NOT_RECORDED,
-    REBUILD_COMMAND,
+    ROW_LABEL,
     SAME_WEIGHTS,
     SHIPPED,
     read_ids,
     tar_member_digests,
 )
 
-BILLING_COMMAND = "distil billing manage"
+BUILD_HINT = "make provenance"
+REBUILD_HINT = "make provenance with REBUILD_DIR set to an empty folder"
+BILLING_PAGE = "the distil labs billing page"
 # A training is charged its estimate when submitted, so a dry run of the same Dataset and config
 # prices it again without starting anything.
 COST_SOURCE = ("the distil labs CLI does not report a past training's cost; price the same Dataset "
-               "and config with distil slm create-from-dataset --dry-run, or read the billing "
-               f"page ({BILLING_COMMAND})")
+               f"and config with a dry run of the training, or read {BILLING_PAGE}")
+COST_COLUMN = "Cost $"
+CURRENCY = "US dollars"
+# A run-log cost: an amount in US dollars, then an optional note in brackets.
+COST = re.compile(r"^(?P<amount>\d+(?:\.\d+)?)\s*(?:\((?P<note>.*)\))?$")
+# A note that gives no reason of its own but points at another lineage row, such as "as M1".
+SAME_AS = re.compile(r"^as (?P<row>\w+)$")
 # Hugging Face module name of a LoRA target: the GGUF tensor kind it becomes.
 GGUF_KINDS = {"q_proj": "attn_q.weight", "k_proj": "attn_k.weight", "v_proj": "attn_v.weight",
               "o_proj": "attn_output.weight"}
@@ -52,7 +60,7 @@ class ManifestError(ValueError):
 def load_manifest(root: Path) -> dict[str, Any]:
     path = root / MANIFEST
     if not path.is_file():
-        raise ManifestError(f"{MANIFEST} not found; run {BUILD_COMMAND}")
+        raise ManifestError(f"{MANIFEST} not found; run {BUILD_HINT}")
     data = json.loads(path.read_text())
     if not isinstance(data, dict):
         raise ManifestError(f"{MANIFEST} must hold a JSON object")
@@ -64,7 +72,7 @@ def model_records(manifest: dict[str, Any]) -> dict[str, dict[str, Any]]:
     missing = [model.task for model in SHIPPED if model.task not in records]
     if missing:
         raise ManifestError(f"{MANIFEST} has no record for {', '.join(missing)}; "
-                            f"run {BUILD_COMMAND}")
+                            f"run {BUILD_HINT}")
     return {model.task: records[model.task] for model in SHIPPED}
 
 
@@ -90,7 +98,7 @@ def _traced(ctx: Context, steps: tuple[str, ...], what: str) -> Result:
     evidence = (str(MANIFEST), *(f["path"] for f in files))
     if changed:
         return Result(Status.FAIL, f"sha256 differs from {MANIFEST}: {', '.join(changed)}; "
-                                   f"rebuild or run {BUILD_COMMAND}", evidence)
+                                   f"rebuild or run {BUILD_HINT}", evidence)
     if missing:
         return skip_missing(missing)
     return Result(Status.PASS, f"{what}: {len(files)} files re-hashed, every sha256 matches "
@@ -108,7 +116,7 @@ def ids_recorded(ctx: Context) -> Result:
     problems = []
     for model in SHIPPED:
         if records[model.task].get("slm_id") != model.slm_id:
-            problems.append(f"{MANIFEST} names another {model.task} id; run {BUILD_COMMAND}")
+            problems.append(f"{MANIFEST} names another {model.task} id; run {BUILD_HINT}")
         if model.slm_id not in readme:
             problems.append(f"README does not name the {model.task} id {model.slm_id}")
         if ids is not None and ids.get(model.ids_name) != model.slm_id:
@@ -116,7 +124,7 @@ def ids_recorded(ctx: Context) -> Result:
     evidence = (str(README), str(MANIFEST), str(IDS_FILE))
     if problems:
         return Result(Status.FAIL, "; ".join(problems), evidence)
-    shipped = ", ".join(f"{m.task} {m.slm_id} ({m.ids_name})" for m in SHIPPED)
+    shipped = ", ".join(f"{m.task} {m.slm_id} ({m.description})" for m in SHIPPED)
     cross = (f"and in {IDS_FILE}" if ids is not None
              else f"({IDS_FILE} not present, so not cross-checked)")
     return Result(Status.PASS, f"distil labs trainings {shipped} are named in the README, "
@@ -132,14 +140,32 @@ class TrainingFacts:
     to_check: tuple[str, ...]
 
 
-def training_facts(task: str, record: dict[str, Any], run_log: Path) -> TrainingFacts:
+def cost_words(cost: str, log_text: str | None) -> str:
+    """A run-log cost with its unit, and a note that points at another row replaced by that
+    row's note."""
+    found = COST.match(cost)
+    if found is None:
+        return cost
+    note = found["note"]
+    same = SAME_AS.match(note or "")
+    if same is not None:
+        rows = {row[ROW_LABEL]: row[COST_COLUMN]
+                for row in table_rows(log_text or "", (ROW_LABEL, COST_COLUMN))}
+        other = COST.match(rows.get(same["row"], ""))
+        note = (other["note"] if other is not None and other["note"]
+                else f"the same cost as row {same['row']} of the run log")
+    return f"{found['amount']} {CURRENCY}" + (f" ({note})" if note else "")
+
+
+def training_facts(task: str, record: dict[str, Any], run_log: Path,
+                   log_text: str | None = None) -> TrainingFacts:
     found = record.get("lineage", {})
     platform = record.get("platform") or {}
     cost, logged = found.get("cost_usd"), found.get("parent_id")
     dataset = logged if logged not in (None, NOT_RECORDED) else platform.get("dataset_id")
     problems, to_check = [], []
     if cost is None:
-        problems.append(f"{task} training has no cost entry; run {BUILD_COMMAND}")
+        problems.append(f"{task} training has no cost entry; run {BUILD_HINT}")
     elif cost == NOT_RECORDED:
         to_check.append(f"{task} training cost is not recorded in {run_log}: {COST_SOURCE}")
     if dataset in (None, NOT_RECORDED):
@@ -147,7 +173,8 @@ def training_facts(task: str, record: dict[str, Any], run_log: Path) -> Training
     elif platform.get("dataset_id") not in (None, dataset):
         problems.append(f"{run_log} names Dataset {dataset} for the {task} training, distil "
                         f"labs names {platform['dataset_id']}")
-    return TrainingFacts(f"{task} training {record.get('slm_id')} cost {cost}, Dataset "
+    shown_cost = cost_words(cost, log_text) if isinstance(cost, str) else cost
+    return TrainingFacts(f"{task} training {record.get('slm_id')} cost {shown_cost}, Dataset "
                          f"{dataset}", tuple(problems), tuple(to_check))
 
 
@@ -157,12 +184,14 @@ def configs_recorded(ctx: Context) -> Result:
     except ManifestError as err:
         return Result(Status.FAIL, str(err), (str(MANIFEST),))
     files = [c for r in records.values() for c in r.get("configs", [])]
-    facts = [training_facts(m.task, records[m.task], m.run_log) for m in SHIPPED]
+    facts = [training_facts(m.task, records[m.task], m.run_log,
+                            (ctx.root / m.run_log).read_text()
+                            if (ctx.root / m.run_log).is_file() else None) for m in SHIPPED]
     problems = [problem for fact in facts for problem in fact.problems]
     changed, missing = rehash(ctx.root, files)
     evidence = (str(MANIFEST), *(str(m.run_log) for m in SHIPPED), *(f["path"] for f in files))
     if changed:
-        problems.append(f"changed since the manifest: {', '.join(changed)}; run {BUILD_COMMAND}")
+        problems.append(f"changed since the manifest: {', '.join(changed)}; run {BUILD_HINT}")
     if problems:
         return Result(Status.FAIL, "; ".join(problems), evidence)
     if missing:
@@ -172,7 +201,7 @@ def configs_recorded(ctx: Context) -> Result:
     to_check = [note for fact in facts for note in fact.to_check]
     if to_check:
         return Result(Status.MANUAL, how + "; " + "; ".join(to_check),
-                      (*evidence, BILLING_COMMAND))
+                      (*evidence, BILLING_PAGE))
     return Result(Status.PASS, how, evidence)
 
 
@@ -203,7 +232,7 @@ def rebuild_reproduces(ctx: Context) -> Result:
         return Result(Status.FAIL, str(err), (str(MANIFEST),))
     rebuild = manifest.get("rebuild")
     if not isinstance(rebuild, dict):
-        return Result(Status.FAIL, f"no rebuild recorded; run {REBUILD_COMMAND}",
+        return Result(Status.FAIL, f"no rebuild recorded; run {REBUILD_HINT}",
                       (str(MANIFEST),))
     outcomes = {}
     for result in rebuild.get("results", []):
@@ -212,10 +241,10 @@ def rebuild_reproduces(ctx: Context) -> Result:
         outcomes[result["task"]] = "stale" if stale else result["outcome"]
     good = {BYTE_IDENTICAL, SAME_WEIGHTS}
     summary = ", ".join(f"{task} {outcome}" for task, outcome in outcomes.items())
-    evidence = (str(MANIFEST), REBUILD_COMMAND)
+    evidence = (str(MANIFEST), REBUILD_HINT)
     if set(outcomes) != {m.task for m in SHIPPED} or not set(outcomes.values()) <= good:
         return Result(Status.FAIL, f"rebuild from model.tar: {summary or 'none'}; run "
-                                   f"{REBUILD_COMMAND}", evidence)
+                                   f"{REBUILD_HINT}", evidence)
     return Result(Status.PASS, f"merged weights, f16 and Q8_0 rebuilt from model.tar on "
                                f"{rebuild.get('date')} with merge_lora, convert_hf_to_gguf.py "
                                f"and llama-quantize: {summary}", evidence)
@@ -259,7 +288,8 @@ def behaviour_differs(ctx: Context) -> Result:
     except metrics.MetricsError as err:
         return Result(Status.FAIL, f"{err}; {EVALUATE_HINT}", evidence)
     same = [task for task, lift in lifts.items() if lift.student == lift.base]
-    summary = "; ".join(f"{task} {lift.metric} base {lift.base:.3f}, student {lift.student:.3f}"
+    summary = "; ".join(f"{task} {lift.metric_name} base {lift.base:.3f}, student "
+                        f"{lift.student:.3f}"
                         for task, lift in lifts.items())
     if same:
         return Result(Status.FAIL, f"student scores the same as the base model: {summary}",

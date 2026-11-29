@@ -230,10 +230,12 @@ def test_quantisation_parity_and_teacher_errors(tmp_path: Path, metrics_file: Pa
     ctx = make_ctx(tmp_path, metrics=metrics_file)
 
     assert "activity f16 0.610, Q8_0 0.600 (-0.010)" in track.quantisation_measured(ctx).how
-    assert "activity 90.0%; problem 95.0%" in track.parity_measured(ctx).how
+    assert ("activity 360 of 400 (90.0%); problem 395 of 400 (98.8%)"
+            in track.parity_measured(ctx).how)
     errors = track.teacher_errors_measured(ctx)
     assert errors.status is Status.PASS
-    assert "of 200 rows the teacher gets wrong" in errors.how
+    assert ("activity: of 141 rows the teacher gets wrong, the student repeats the teacher's "
+            "label on 54 (38.3%) and matches the crew on 60 (42.6%)") in errors.how
 
 
 def test_student_against_teacher_needs_the_demo_script(tmp_path: Path, metrics_file: Path,

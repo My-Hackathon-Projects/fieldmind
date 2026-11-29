@@ -26,6 +26,8 @@ def test_ids_pass_when_readme_manifest_and_ids_agree(shipped_root: Path,
 
     assert result.status is Status.PASS
     assert SHIPPED[0].slm_id in result.how
+    assert f"({SHIPPED[0].description})" in result.how
+    assert SHIPPED[0].ids_name not in result.how
     assert "ids.sh" in result.how
 
 
@@ -65,14 +67,29 @@ def test_every_proof_fails_without_the_manifest(shipped_root: Path,
     for check in checks:
         result = check(make_ctx(shipped_root))
         assert result.status is Status.FAIL
-        assert "provenance build" in result.how
+        assert "make provenance" in result.how
 
 
 def test_configs_pass_with_costs(shipped_root: Path, make_ctx: MakeContext) -> None:
     result = distillation.configs_recorded(make_ctx(shipped_root))
 
     assert result.status is Status.PASS
-    assert "cost 1.35, Dataset dataset-id" in result.how
+    assert "cost 1.35 US dollars, Dataset dataset-id" in result.how
+
+
+def test_a_cost_note_that_points_at_another_row_is_written_out(
+        shipped_root: Path, make_ctx: MakeContext) -> None:
+    log = shipped_root / SHIPPED[1].run_log
+    log.write_text(log.read_text().replace(
+        "| D3 | Dataset |", "| M1 | Training | m1-id | D3 | first | 0.42 (covers both tasks) | "
+        "done |\n| D3 | Dataset |"))
+    _lineage(shipped_root, "problem", cost_usd="1.35 (as M1)")
+
+    result = distillation.configs_recorded(make_ctx(shipped_root))
+
+    assert "problem training 2142df14-dfe8-44c9-baca-3550ce79518b cost 1.35 US dollars (covers " \
+           "both tasks)" in result.how
+    assert "M1" not in result.how
 
 
 def _lineage(root: Path, task: str, **values: Any) -> None:
@@ -95,9 +112,8 @@ def test_an_unrecorded_cost_is_left_for_a_person(shipped_root: Path,
     assert result.status is Status.MANUAL
     assert ("activity training cost is not recorded in distil/runs/activity/log.md: the distil "
             "labs CLI does not report a past training's cost; price the same Dataset and config "
-            "with distil slm create-from-dataset --dry-run, or read the billing page (distil "
-            "billing manage)") in result.how
-    assert "distil billing manage" in result.evidence
+            "with a dry run of the training, or read the distil labs billing page") in result.how
+    assert "the distil labs billing page" in result.evidence
 
 
 def test_a_missing_cost_entry_fails(shipped_root: Path, make_ctx: MakeContext) -> None:
@@ -202,7 +218,7 @@ def test_rebuild_fails_until_one_is_recorded(shipped_root: Path, make_ctx: MakeC
     result = distillation.rebuild_reproduces(make_ctx(shipped_root))
 
     assert result.status is Status.FAIL
-    assert "--rebuild-dir" in result.how
+    assert "REBUILD_DIR" in result.how
 
 
 def test_rebuild_passes_when_byte_identical(shipped_root: Path, make_ctx: MakeContext) -> None:

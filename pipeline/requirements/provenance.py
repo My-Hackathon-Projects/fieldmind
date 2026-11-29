@@ -61,10 +61,12 @@ def run_log(task: str) -> Path:
 
 @dataclass(frozen=True)
 class ShippedModel:
-    """A shipped classifier: its distil SLM id, its name in ids.sh and its training inputs."""
+    """A shipped classifier: its distil SLM id, what it was trained on, its name in ids.sh and
+    its training inputs."""
 
     task: str
     slm_id: str
+    description: str
     ids_name: str
     training_inputs: tuple[Path, ...]
 
@@ -108,9 +110,11 @@ class ChainStep:
 
 SHIPPED = (
     ShippedModel("activity", "0fa3da26-cde7-4a80-8df4-ba90bb5d6b80",
+                 "Qwen3-0.6B trained on all real training rows plus 500 generated rows",
                  "MIX_activity_real_all_syn_500",
                  (Path("distil/runs/activity/mix-sweep/config.yaml"),)),
-    ShippedModel("problem", "2142df14-dfe8-44c9-baca-3550ce79518b", "PRB_SLM_ALL_Q06",
+    ShippedModel("problem", "2142df14-dfe8-44c9-baca-3550ce79518b",
+                 "Qwen3-0.6B trained on all real training rows", "PRB_SLM_ALL_Q06",
                  (Path("distil/runs/problem/model-training/realall-Qwen3-0.6B/input/config.yaml"),
                   Path("distil/runs/problem/model-training/realall-Qwen3-0.6B/input/"
                        "job_description.json"))),

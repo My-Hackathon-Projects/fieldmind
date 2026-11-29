@@ -13,6 +13,7 @@ Shape (optional keys may be missing):
 import json
 import re
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ CLEAN_HOLDOUT = "clean_holdout"
 CLEAN_METHODS = ("laptop", "base")
 METRIC_NAMES = {"mcc": "MCC"}
 INTERVAL_ENDS = 2
+SHARE_STEP = Decimal("0.1")
 SHA256_HEX = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -178,3 +180,17 @@ def clean_lift(data: dict[str, Any], task: str) -> CleanLift:
                      base=number(values, "base", f"{where}.lift"),
                      student=number(values, "student", f"{where}.lift"),
                      ci=(float(interval[0]), float(interval[1])))
+
+
+def percent(part: int, whole: int) -> str:
+    """part of whole as a percentage, rounded half up to one decimal: 395 of 400 is 98.8%."""
+    if whole <= 0:
+        raise MetricsError(f"a share needs a positive whole, got {whole}")
+    return f"{(Decimal(part) * 100 / Decimal(whole)).quantize(SHARE_STEP, ROUND_HALF_UP)}%"
+
+
+def count(values: dict[str, Any], key: str, where: str) -> int:
+    value = values.get(key)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise MetricsError(f"metrics.json has no whole number {where}.{key}")
+    return value

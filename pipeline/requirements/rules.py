@@ -12,8 +12,10 @@ DOCS = Path("docs")
 GENERATED_DOC = DOCS / "REQUIREMENTS.md"
 REQUIREMENT_FILES = (Path("requirements.in"), Path("requirements-build.in"))
 REPO_VIEW = ("gh", "repo", "view", "--json", "visibility,url")
+VISIBILITY_EVIDENCE = "the repository visibility that GitHub reports"
 PUBLIC = "PUBLIC"
 FIRST_COMMIT = ("git", "log", "--max-parents=0", "--format=%cI")
+FIRST_COMMIT_EVIDENCE = "the date of the first commit in the git history"
 # Big Berlin Hack began on 28 November 2026 in Berlin, which is at UTC+1 in November.
 HACKATHON_START = datetime(2026, 11, 28, tzinfo=timezone(timedelta(hours=1)))
 NOTICE = Path("NOTICE")
@@ -47,17 +49,17 @@ EXTERNAL_TOOLS = {
 
 def public_repository(ctx: Context) -> Result:
     done = ctx.run(REPO_VIEW)
-    command = " ".join(REPO_VIEW)
+    source = VISIBILITY_EVIDENCE
     if done.returncode != 0:
         return Result(Status.FAIL, f"could not read the repository visibility: "
-                                   f"{done.stderr.strip()}", (command,))
+                                   f"{done.stderr.strip()}", (source,))
     view = json.loads(done.stdout)
     visibility, url = view.get("visibility", "unknown"), view.get("url", "")
     if visibility != PUBLIC:
         return Result(Status.FAIL, f"the GitHub repository is {visibility}; the rules ask for a "
                                    "public repository (making it public is the team's decision)",
-                      (command, url))
-    return Result(Status.PASS, f"the GitHub repository is {visibility}", (command, url))
+                      (source, url))
+    return Result(Status.PASS, f"the GitHub repository is {visibility}", (source, url))
 
 
 def readme_setup(ctx: Context) -> Result:
@@ -145,18 +147,18 @@ def team_size(ctx: Context) -> Result:
 
 def built_at_hackathon(ctx: Context) -> Result:
     done = ctx.run(FIRST_COMMIT)
-    command = " ".join(FIRST_COMMIT)
+    source = FIRST_COMMIT_EVIDENCE
     if done.returncode != 0:
         return Result(Status.FAIL, f"could not read the first commit: {done.stderr.strip()}",
-                      (command,))
+                      (source,))
     try:
         first = min(datetime.fromisoformat(line) for line in done.stdout.split())
     except ValueError as err:
         return Result(Status.FAIL, f"could not read the first commit date from "
-                                   f"{done.stdout.strip()!r}: {err}", (command,))
+                                   f"{done.stdout.strip()!r}: {err}", (source,))
     start = f"{HACKATHON_START:%d %B %Y}"
     if first < HACKATHON_START:
         return Result(Status.FAIL, f"first commit {first.isoformat()} is before the hackathon "
-                                   f"started on {start}", (command,))
+                                   f"started on {start}", (source,))
     return Result(Status.PASS, f"first commit {first.isoformat()}, on or after the hackathon "
-                               f"start on {start}", (command,))
+                               f"start on {start}", (source,))
