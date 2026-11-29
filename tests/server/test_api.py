@@ -9,11 +9,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.routing import APIRoute, APIRouter
 from fastapi.testclient import TestClient
 
 from pipeline.config import SAFETY_TERMS_FILE
 from server.api import Services
-from server.app import create_app
+from server.app import build_app, create_app
 from server.llm import ModelError, ModelUnavailableError
 from server.prompts import Source, load_prompts
 from server.question import Question
@@ -930,3 +931,18 @@ def test_a_phone_entry_is_kept_for_later_when_a_model_server_is_down() -> None:
     assert resp.status_code == 503
     assert api.store.inserted == []
     assert api.retriever.added == []
+
+
+def test_every_route_is_in_the_api_reference() -> None:
+    reference = (Path(__file__).parents[2] / "docs" / "TECHNICAL_DESIGN.md").read_text()
+    # FastAPI keeps each included router whole; its routes carry their full paths.
+    routers = [getattr(included, "original_router", None)
+               for included in build_app(SETTINGS).routes]
+    routes = [route for router in routers if isinstance(router, APIRouter)
+              for route in router.routes if isinstance(route, APIRoute)]
+    assert routes
+    for route in routes:
+        methods = set(route.methods or ()) - {"HEAD"}
+        documented = (route.path.split("{")[0] if "{" in route.path
+                      else f"{min(methods)} {route.path}")
+        assert documented in reference, f"{route.path} is missing from the API table"

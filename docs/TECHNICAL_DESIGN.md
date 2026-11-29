@@ -95,6 +95,39 @@ minute; an entry the laptop refuses for good (too large or invalid) is kept asid
 The laptop labels each entry again with its own models and stores it once: a resent identifier is
 answered from the store, so a retry after a lost reply cannot duplicate an entry.
 
+## API
+
+The laptop serves a JSON API over HTTPS on port 8443. Every path under /api needs the pairing token
+as a bearer token in the Authorization header, except the health check; the phone gets the
+token from the pairing QR code.
+
+| Method and path | Token | Request | Response |
+| --- | --- | --- | --- |
+| GET /api/health | no | nothing | whether each model server is up, and the voice backend in use |
+| GET /api/wellbores | yes | nothing | the wellbore names known to the store |
+| GET /api/stats | yes | nothing | problem hours and entry counts by wellbore and activity, for the Dashboard |
+| GET /api/ondevice | yes | nothing | for each classifier: its model file address, system prompt and labels; plus the alert threshold and safety terms, so the phone decides as the laptop does |
+| POST /api/classify | yes | the entry text, up to two earlier entries of the same report, and an optional wellbore (with one, the entry is stored) | the activity label, problem or OK with its reasons, confidence and safety terms, three similar past entries, and the time taken |
+| POST /api/entries | yes | an entry the phone logged while the laptop was away: its client id, wellbore, text, earlier entries and time | the stored entry and whether it is new; a resent id is answered from the store, so each entry is stored once |
+| POST /api/incidents | yes | the entry text | the nearest past crew-flagged incidents from training wells, each with what happened and what the report logged next, and the fixed sentence that no close match is claimed |
+| POST /api/ask | yes | a question and an optional wellbore | an answer that cites numbered entries, the sources, and the time taken |
+| POST /api/tts | yes | the text to speak | the speech as a WAV file |
+| POST /api/stt | yes | a recording (WAV, WebM or MP4 audio) as the request body | the transcript and the time taken |
+| GET /api/hidden | yes | optional wellbore, reason (model, safety term or both), offset and page size | a page of report days with entries the crew logged as OK that FieldMind flags, or a not-ready message |
+| GET or HEAD /models/activity.gguf and /models/problem.gguf | no | nothing | the two classifier files for the phone; public because the phone's model loader cannot send the token |
+
+Everything else is the phone app itself, served as static files.
+
+**Limits.** An entry is at most 2,000 characters, a question 500 and spoken text 1,200; a recording is
+at most 5 MiB. Each client may make 30 API requests in 10 seconds, at most two slow requests (Ask,
+speech to text and text to speech) run at once, and the store accepts at most 10,000 logged entries.
+Each limit has an FM variable in server/settings.py.
+
+**Errors.** Every error is JSON with a detail message: 401 without a valid token, 408 when a body
+arrives too slowly, 413 when it is too large, 422 for an invalid request or an unusable recording,
+429 past the rate or slow-request limit, 502 when a model server returns an error, 503 when a model
+server or voice backend is unreachable, and 507 when the store is full.
+
 ## Configuration
 
 Every setting is read from the environment or a local .env file, with defaults that run offline:
