@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 
+from pipeline.config import GLOSSARY_FILE
 from pipeline.data import glossary
 
 MIN_DEFINITION_CHARS = 10
@@ -10,7 +11,7 @@ MAX_DEFINITION_CHARS = 140
 
 
 def entries() -> list[dict[str, Any]]:
-    data: list[dict[str, Any]] = json.loads(glossary.GLOSSARY_FILE.read_text())
+    data: list[dict[str, Any]] = json.loads(GLOSSARY_FILE.read_text())
     return data
 
 

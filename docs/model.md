@@ -377,8 +377,8 @@ What justifies the shipped choice:
 
 The model alone learned the Volve crews' convention, which flags mostly equipment trouble, so it
 says ok to many plain kicks, stuck pipe and losses. The app alerts when P(problem) from the model's
-first token is at least 0.25 (`server/problem_threshold.json`), or when the entry names a safety
-term (`server/safety_terms.json`: kicks, stuck pipe, losses, overpull with a tonnage and similar,
+first token is at least 0.25 (`config/problem_threshold.json`), or when the entry names a safety
+term (`config/safety_terms.json`: kicks, stuck pipe, losses, overpull with a tonnage and similar,
 with drills, other senses and negations ignored). Two ignore phrases ("kicking off", "loss of
 power") were removed from that list on 29 November 2026 because each occurred only in a test-well
 comment; this flags one more test-well entry and changes no event count.
@@ -509,8 +509,8 @@ It checks that:
 - no well is in both splits, sidetracks and re-entries stay with their parent, and no report has
   entries in both splits;
 - the problem threshold was chosen on training wells only (`problem_alerts.validation_entries`),
-  and `server/problem_threshold.json` names those wells and no test well;
-- `server/glossary.json` and `server/safety_terms.json` name no test well, and every term or quoted
+  and `config/problem_threshold.json` names those wells and no test well;
+- `config/glossary.json` and `config/safety_terms.json` name no test well, and every term or quoted
   example in them that occurs in test-well text also occurs in training-well text.
 
 Existing overlap is pinned by fingerprint (a hash of the normalised text, so no Volve text is

@@ -11,12 +11,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from pipeline.config import SAFETY_TERMS_FILE
 from server.api import Services
 from server.app import create_app
 from server.llm import ModelError, ModelUnavailableError
 from server.prompts import Source, load_prompts
 from server.question import Question
-from server.safety import MODEL_REASON, SAFETY_REASON, SAFETY_TERMS_FILE, load_threshold
+from server.safety import MODEL_REASON, SAFETY_REASON, load_threshold
 from server.settings import Settings, load_settings
 from server.store import Entry, FieldLogFullError
 from server.voice.base import Transcript, UnusableRecordingError, VoiceError

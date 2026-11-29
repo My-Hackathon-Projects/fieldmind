@@ -9,7 +9,8 @@ import re
 from collections.abc import Mapping
 from functools import cache
 
-from server.prompts import GLOSSARY_FILE, GlossaryTerm, read_glossary
+from pipeline.config import GLOSSARY_FILE
+from server.prompts import GlossaryTerm, read_glossary
 
 # Drillers say these in full; other glossary terms, such as BOP or MWD, are said letter by letter.
 SPOKEN_IN_FULL = ("POOH", "POH", "RIH", "TIH", "M/U", "P/U", "L/D", "L/O", "R/U", "R/D", "R/B",

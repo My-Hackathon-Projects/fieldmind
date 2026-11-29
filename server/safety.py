@@ -13,9 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-SERVER_DIR = Path(__file__).resolve().parent
-SAFETY_TERMS_FILE = SERVER_DIR / "safety_terms.json"
-THRESHOLD_FILE = SERVER_DIR / "problem_threshold.json"
+from pipeline.config import SAFETY_TERMS_FILE, THRESHOLD_FILE
+
 MODEL_REASON = "crew-convention model"
 SAFETY_REASON = "safety term"
 # The same pattern in web/js/ondevice.js: a number (decimal point or comma), a word, or a mark

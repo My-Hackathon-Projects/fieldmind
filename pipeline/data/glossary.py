@@ -2,7 +2,7 @@
 
 Run: python -m pipeline.data.glossary   (or: make glossary)
 Needs TAVILY_API_KEY in .env and internet.
-Searches every term in server/glossary.json and writes the evidence to data/glossary_raw.json,
+Searches every term in config/glossary.json and writes the evidence to data/glossary_raw.json,
 which is used to check and refine the definitions. Tavily never runs while the app runs.
 """
 
@@ -12,9 +12,8 @@ from typing import Any, Protocol
 
 from dotenv import load_dotenv
 
-from pipeline.config import DATA_DIR, ROOT
+from pipeline.config import DATA_DIR, GLOSSARY_FILE, ROOT
 
-GLOSSARY_FILE = ROOT / "server" / "glossary.json"
 RESULTS_PER_TERM = 3
 SNIPPET_CHARS = 400
 
@@ -52,7 +51,7 @@ def main() -> None:
     out = DATA_DIR / "glossary_raw.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(collect(TavilyClient(api_key=key), load_terms()), indent=2) + "\n")
-    print(f"wrote {out}; check server/glossary.json against it")
+    print(f"wrote {out}; check {GLOSSARY_FILE.relative_to(ROOT)} against it")
 
 
 if __name__ == "__main__":

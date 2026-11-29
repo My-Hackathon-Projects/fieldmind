@@ -49,7 +49,7 @@ waits until each is healthy, then serves the API and the app over HTTPS. Ctrl+C 
 | Request limits and pairing | Rate limit, pairing token, slow-request count, body size and read deadline, before any body is read | `server/limits.py`, `server/ratelimit.py`, `server/auth.py`, `server/upload.py`, `server/pairing.py` |
 | Settings | Every variable (`FM_TOKEN`, `FM_HOST_IP`, ports, limits), read from the environment or `.env` | `server/settings.py` |
 | Model client | Asks the llama-servers for the activity label, the problem probability and the answer | `server/llm.py`, `server/prompts.py`, `pipeline/inference/chat.py` |
-| Problem decision | Problem when the model's probability is at least the threshold or the entry names a safety term | `server/safety.py`, `server/problem_threshold.json`, `server/safety_terms.json` |
+| Problem decision | Problem when the model's probability is at least the threshold or the entry names a safety term | `server/safety.py`, `config/problem_threshold.json`, `config/safety_terms.json` |
 | Store | Every report entry and every field entry in chDB, with wellbores checked against an allow list | `server/store.py`, `pipeline/data/load_chdb.py` |
 | Retrieval | Similar past entries for a new entry, and the sources for a question | `server/retrieval.py`, `server/ranking.py`, `server/drilltext.py`, `server/question.py` |
 | Speech | faster-whisper hears, Phonon speaks, with drilling shorthand spoken as words; Gradium's cloud voice only when chosen | `server/voice/` |
@@ -128,7 +128,7 @@ flowchart LR
     HF["Hugging Face dataset<br/>make raw-data, pinned revision"] --> PREP["make data<br/>clean, label, context,<br/>split by whole well"]
     PREP --> BASE["make baselines<br/>keyword rules, TF-IDF"]
     PREP --> DL["distil labs<br/>teacher, synthetic data,<br/>training"]
-    TAV["Tavily<br/>make glossary"] --> GL["server/glossary.json"]
+    TAV["Tavily<br/>make glossary"] --> GL["config/glossary.json"]
     DL --> GG["make gguf<br/>merge, GGUF, Q8_0"]
     GG --> PROV["make provenance<br/>distil/provenance.json"]
     PREP --> DB["make db<br/>data/fieldmind.chdb"]

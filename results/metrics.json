@@ -6171,8 +6171,8 @@
   "<local runs>/validation-probabilities.jsonl": "0e21b1d106c273902af8f82efea657832e283424258e767cf71aa88206757a47",
   "logs/verification/work/metrics/m5-refresh/test-probabilities.jsonl": "a63b020e740028cad8326683869005c7dfebe2f5999a7824f92795e7e46f2002",
   "logs/verification/work/metrics/m5-refresh/validation-probabilities.jsonl": "f79037c5559f9d493990565d027fd4acda286c0fc325a8eb77fd14ed62fb76d4",
-  "server/safety_terms.json": "d2650e58896555d1f59208c5b0d03eb696c94ec1f8c5d8757cee0e445172f492",
-  "server/problem_threshold.json": "5ddc52a449bde43114e1fd7203aa538f00204a228ff7b3b696a4476a8fbd1757",
+  "config/safety_terms.json": "d2650e58896555d1f59208c5b0d03eb696c94ec1f8c5d8757cee0e445172f492",
+  "config/problem_threshold.json": "5ddc52a449bde43114e1fd7203aa538f00204a228ff7b3b696a4476a8fbd1757",
   "results/hidden-problems.json": "9253396c3bf820e8ec326e4a143c64ea28e342a2826177a7538c68e46b37c6a6"
  }
 }

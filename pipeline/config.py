@@ -2,6 +2,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+CONFIG_DIR = ROOT / "config"
+GLOSSARY_FILE = CONFIG_DIR / "glossary.json"
+SAFETY_TERMS_FILE = CONFIG_DIR / "safety_terms.json"
+THRESHOLD_FILE = CONFIG_DIR / "problem_threshold.json"
 DATA_DIR = ROOT / "data"
 DISTIL_DIR = ROOT / "distil"
 MODELS_DIR = ROOT / "models"

@@ -24,8 +24,10 @@ from pipeline.config import (
     HIDDEN_PROBLEMS_FILE,
     LABELS_FILE,
     METRICS_FILE,
+    SAFETY_TERMS_FILE,
     TARGET_COLUMN,
     TASKS,
+    THRESHOLD_FILE,
     PrepareConfig,
 )
 from pipeline.data.distil_export import read_rows
@@ -94,7 +96,7 @@ from pipeline.evaluation.sources import (
     require,
     scored_rows_file,
 )
-from server.safety import SAFETY_TERMS_FILE, THRESHOLD_FILE, load_terms, load_threshold
+from server.safety import load_terms, load_threshold
 
 CLEAN_HOLDOUT = ("The test-well entries outside the 400 scored rows. distil labs scored every "
                  "teacher prompt round, the synthetic top-up and the student sizes on the 400 rows "

@@ -15,8 +15,9 @@ import ptts
 from faster_whisper import WhisperModel
 from numpy.typing import NDArray
 
+from pipeline.config import GLOSSARY_FILE
 from pipeline.paths import owner_only
-from server.prompts import GLOSSARY_FILE, read_glossary
+from server.prompts import read_glossary
 from server.settings import ROOT
 from server.timing import elapsed_ms
 from server.voice.base import (

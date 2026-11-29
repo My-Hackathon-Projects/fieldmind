@@ -226,7 +226,7 @@ internet; `make serve` runs offline.
 | Gradium | Phonon 31m-en reads answers aloud on the laptop; optional cloud voice | `server/voice/local.py`, `server/voice/gradium.py` | Run time |
 | ClickHouse chDB | In-process store of every report and field entry, and the dashboard | `server/store.py`, `pipeline/data/load_chdb.py` | Run time (loaded by `make db`) |
 | Aikido | Scans the code, secrets and dependencies and runs a penetration test from its dashboard | [docs/security.md](docs/security.md), `make scan` | Build time |
-| Tavily | Searches public definitions for the drilling glossary | `pipeline/data/glossary.py`, `server/glossary.json` | Build time |
+| Tavily | Searches public definitions for the drilling glossary | `pipeline/data/glossary.py`, `config/glossary.json` | Build time |
 
 Aikido after the last scan on 29 November 2026: 0 open issues for the repository. All 15
 penetration test findings were fixed in code and closed with their commits

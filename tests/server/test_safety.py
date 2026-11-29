@@ -6,10 +6,10 @@ from typing import Any
 
 import pytest
 
+from pipeline.config import SAFETY_TERMS_FILE
 from server.safety import (
     MODEL_REASON,
     SAFETY_REASON,
-    SAFETY_TERMS_FILE,
     clauses,
     decide,
     load_rules,

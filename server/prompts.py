@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from pipeline.config import GLOSSARY_FILE
 from pipeline.data.labels import PROBLEM, PROBLEM_LABELS
 from pipeline.paths import inside
 from server.settings import ROOT
@@ -20,7 +21,6 @@ ACTIVITY = "activity"
 DISTIL_DIR = ROOT / "distil"
 JOB_FILE = "job_description.json"
 LABELS_FILE = "labels.json"
-GLOSSARY_FILE = ROOT / "server" / "glossary.json"
 NO_ENTRIES = "none"
 FOLLOWING_MARK = "then:"
 FOLLOWING_INDENT = "    "

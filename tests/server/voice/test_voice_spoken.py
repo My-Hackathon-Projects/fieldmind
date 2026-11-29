@@ -1,6 +1,7 @@
 import pytest
 
-from server.prompts import GLOSSARY_FILE, read_glossary
+from pipeline.config import GLOSSARY_FILE
+from server.prompts import read_glossary
 from server.voice.spoken import NOT_IN_GLOSSARY, spoken
 
 

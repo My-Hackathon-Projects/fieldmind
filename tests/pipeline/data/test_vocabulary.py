@@ -3,8 +3,7 @@ import json
 import pandas as pd
 import pytest
 
-from pipeline.config import ACTIVITIES_FILE
-from pipeline.data.glossary import GLOSSARY_FILE
+from pipeline.config import ACTIVITIES_FILE, GLOSSARY_FILE
 from pipeline.data.vocabulary import abbreviation_counts, is_abbreviation
 
 COVERAGE_SHARE = 0.005
@@ -34,4 +33,4 @@ def test_glossary_covers_every_common_abbreviation() -> None:
     threshold = COVERAGE_SHARE * len(comments)
     missing = {token: n for token, n in abbreviation_counts(comments).items()
                if n >= threshold and token.lower() not in covered | NOT_GLOSSARY_TERMS}
-    assert not missing, f"add these to server/glossary.json: {missing}"
+    assert not missing, f"add these to {GLOSSARY_FILE.name}: {missing}"

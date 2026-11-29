@@ -15,7 +15,16 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from pipeline.config import ACTIVITIES_FILE, DISTIL_DIR, LABELS_FILE, ROOT, TASKS
+from pipeline.config import (
+    ACTIVITIES_FILE,
+    DISTIL_DIR,
+    GLOSSARY_FILE,
+    LABELS_FILE,
+    ROOT,
+    SAFETY_TERMS_FILE,
+    TASKS,
+    THRESHOLD_FILE,
+)
 from pipeline.data.distil_export import read_rows
 from pipeline.data.split import TEST, TRAIN
 from pipeline.evaluation.leakage import (
@@ -31,9 +40,6 @@ from pipeline.evaluation.leakage import (
 from pipeline.evaluation.problem_alerts import VALIDATION_SLOTS, validation_entries
 
 KNOWN = Path(__file__).resolve().parent / "fixtures" / "known_overlap.json"
-GLOSSARY = ROOT / "server" / "glossary.json"
-SAFETY_TERMS = ROOT / "server" / "safety_terms.json"
-THRESHOLD = ROOT / "server" / "problem_threshold.json"
 # A sidetrack ("F-11 A") or re-entry ("F-11 T2", "F-11 AT2") belongs to its parent slot.
 SIDETRACK = re.compile(r"(\s+[A-Z]?T\d+|\s+[A-Z])$")
 TEST_WELL_NAME = re.compile(r"F[-_ ]?1[01]\b")
@@ -154,20 +160,20 @@ def test_the_problem_threshold_was_chosen_on_training_wells() -> None:
     assert set(validation["split"]) == {TRAIN}
     test_slots = set(json.loads(LABELS_FILE.read_text())["test_well_slots"])
     assert not {slot(w) for w in validation["wellbore"]} & test_slots
-    about = json.loads(THRESHOLD.read_text())["about"]
+    about = json.loads(THRESHOLD_FILE.read_text())["about"]
     for name in VALIDATION_SLOTS:
         assert name.removeprefix("NO 15/9-") in about
     assert not TEST_WELL_NAME.search(about)
 
 
 def test_glossary_and_safety_terms_name_no_test_well() -> None:
-    for path in (GLOSSARY, SAFETY_TERMS):
+    for path in (GLOSSARY_FILE, SAFETY_TERMS_FILE):
         assert not TEST_WELL_NAME.search(path.read_text()), path.name
 
 
 def phrases() -> list[str]:
-    terms = json.loads(SAFETY_TERMS.read_text())
-    glossary = json.loads(GLOSSARY.read_text())
+    terms = json.loads(SAFETY_TERMS_FILE.read_text())
+    glossary = json.loads(GLOSSARY_FILE.read_text())
     return sorted({*(p for t in terms["terms"] for p in t["phrases"]),
                    *terms["overpull"]["phrases"], *terms["ignored"],
                    *(e["term"] for e in glossary), *(a for e in glossary for a in e["aliases"]),
