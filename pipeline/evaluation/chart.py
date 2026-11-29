@@ -1,8 +1,8 @@
 """One chart for docs/DATASET_AND_MODELS.md: activity macro-F1 and problem F1 per contestant on
 the same 400 scored rows, with 95% intervals, FieldMind highlighted with its laptop latency.
 
-Run with an environment that has matplotlib (the project's does not; the figure is a build step):
-  <python with matplotlib> -m pipeline.evaluation.chart [results/metrics.json] [figure.png]
+matplotlib is a build dependency, pinned in requirements-build.txt (make install-build):
+  python -m pipeline.evaluation.chart [results/metrics.json] [figure.png]
 Reads only results/metrics.json.
 """
 

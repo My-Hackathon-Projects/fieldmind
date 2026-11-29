@@ -2,6 +2,7 @@
 accelerate
 datasets
 huggingface_hub
+matplotlib
 peft
 tavily-python
 torch
